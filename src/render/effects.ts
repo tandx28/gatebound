@@ -86,18 +86,23 @@ class Motes {
   }
 
   add(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, color: number): void {
-    if (this.items.length >= this.max) this.items.shift();
+    // Full: the new mote is dropped rather than shifting the whole list along (a cost paid every mote, every frame).
+    if (this.items.length >= this.max) return;
     this.items.push({ x, y, z, vx, vy, vz, life, max: life, r: ((color >> 16) & 255) / 255, g: ((color >> 8) & 255) / 255, b: (color & 255) / 255 });
   }
 
   step(dt: number): void {
+    // Move every mote and close up the gaps the spent ones leave, in place: no new array each frame.
+    let kept = 0;
     for (const m of this.items) {
       m.life -= dt;
+      if (m.life <= 0) continue;
       m.x += m.vx * dt;
       m.y += m.vy * dt;
       m.z += m.vz * dt;
+      this.items[kept++] = m;
     }
-    this.items = this.items.filter((m) => m.life > 0);
+    this.items.length = kept;
     this.items.forEach((m, i) => {
       const a = clamp01(m.life / m.max) * clamp01((m.max - m.life) * 8);
       this.pos[i * 3] = m.x;

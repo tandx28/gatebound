@@ -79,8 +79,11 @@ function disposeTree(root: THREE.Object3D): void {
     const m = o as THREE.Mesh;
     // A model's geometry belongs to every copy of it.
     if (m.geometry && !o.userData.shared) m.geometry.dispose();
+    // Each copy of a skinned figure has its own skeletons, each holding a bone
+    // texture on the GPU: without this every enemy that came and went leaked them.
+    (o as THREE.SkinnedMesh).skeleton?.dispose();
     const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+    if (Array.isArray(mat)) mat.forEach((x) => !x.userData.shared && x.dispose());
     // Fire shares one material among every flame of its colour.
     else if (mat && !mat.userData.shared) mat.dispose();
   });
@@ -279,7 +282,9 @@ export class Scene3D {
   onContext: (state: "lost" | "restored") => void = () => {};
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // The picture is drawn into the composer's own target, so the canvas's own
+    // anti-aliasing would never be used; the composer's target smooths edges instead.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     // A browser may drop the graphics context (memory pressure, a driver
     // reset, a sleeping laptop). Without this the view stays blank for good.
     canvas.addEventListener("webglcontextlost", (e) => {
@@ -400,7 +405,8 @@ export class Scene3D {
     this.camera.lookAt(this.target);
     this.camera.updateMatrixWorld();
 
-    this.composer = new EffectComposer(this.renderer);
+    // A multisampled target, so edges are smoothed even through bloom and grading.
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     // A light touch: only what is truly bright (telegraphs, eyes, blades) glows.
     this.bloom = new UnrealBloomPass(new THREE.Vector2(VIEW_W, VIEW_H), 0.2, 0.4, 0.9);
@@ -457,6 +463,13 @@ export class Scene3D {
     this.sun.castShadow = q === "high";
     this.bloom.enabled = q !== "low";
     this.grade.enabled = q !== "low";
+    // Edge smoothing costs memory and fill: full on High, half on Medium, none on Low.
+    const samples = q === "high" ? 4 : q === "medium" ? 2 : 0;
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (target.samples === samples) continue;
+      target.samples = samples;
+      target.dispose();
+    }
     // How many torches cast light depends on the level: have the room built again.
     this.builtRoom = -2;
     // Materials are compiled with or without shadows: have them rebuilt.
