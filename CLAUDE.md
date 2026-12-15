@@ -53,7 +53,11 @@ Conventions that everything relies on:
 - Sound: the simulation calls `sfx(w, id)`, which pushes an id onto
   `w.sounds`; the shell plays and clears them. Ids are the keys of `RECIPES`
   in `src/audio/sfx.ts`. All sound and music is synthesised; there are no
-  audio files.
+  audio files. Everything plays through the `Mixer` (`src/audio/mixer.ts`):
+  an effects bus and a music bus into a compressor and a limiter. A recipe
+  sets its own voice cap, pitch variation (zero for anything with a tune)
+  and, for the biggest moments only, how far it ducks the music. A new
+  skill id needs a recipe or a `SKILL_SOUND` entry; `sfx.test.ts` checks.
 - Buttons: `src/game/ui.ts` returns rectangles with string ids such as
   `buy:3` or `echo:toggle:2`. `hud.ts` draws them; `hubAction` in
   `profile.ts` acts on the id. Layout lives in `ui.ts` so tests can check it.
@@ -161,7 +165,9 @@ src/render/
                         its built shapes until it arrives
 src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
                         createSession, frame(input) → Snapshot; build:sim bundles it
-src/audio/              sfx.ts (effects), compose.ts + director.ts + music.ts
+src/audio/              sfx.ts (effects), mixer.ts (buses, ducking, voice limits),
+                        compose.ts + director.ts + music.ts (songs, cross-fades,
+                        loop variations, the boss layer)
 public/models/          trimmed .glb files (CC0) and their LICENSE.txt
 public/                 favicon.svg, icon-512.png, og.jpg (social card), manifest,
                         robots.txt, sitemap.xml: absolute URLs point at the live site

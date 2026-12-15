@@ -69,6 +69,8 @@ const music = new Music();
 // Audio may only start from a user gesture.
 window.addEventListener("keydown", () => audio.unlock());
 window.addEventListener("mousedown", () => audio.unlock());
+// A hidden tab goes quiet instead of piling up sounds to play all at once on return.
+document.addEventListener("visibilitychange", () => audio.setHidden(document.hidden));
 
 /** Settings live apart from the save: they describe the device, not the hunter. */
 function loadSettings(): void {
@@ -209,9 +211,9 @@ function serviceWorld(): void {
       // Settings simply will not persist on this device.
     }
   }
-  audio.setVolume(world.settings.sfx);
+  audio.setLevels(world.settings.sfx, world.settings.music);
   for (const id of world.sounds.splice(0)) audio.play(id);
-  music.update(audio.context(), musicState(world), world.settings.music);
+  music.update(audio.mixer(), musicState(world));
 }
 
 /** Fit the fixed 16:9 view inside the window, sharp on high-density screens. */

@@ -87,7 +87,9 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
   Trials tab holds the Tower (an endless climb), the Time Trial (the tower
   against a clock) and the Boss Rush (every master at Rank S, timed).
 - Every key can be moved (System, or the pause menu: Controls).
-- Generated music with its own song per gate, and synthesised sound effects.
+- Generated music with its own song per gate, cross-fading between scenes,
+  varying on each pass and adding war drums in boss fights; synthesised,
+  layered sound effects through a compressed, limited mix.
 - Progress saves in the browser. Saving inside a gate resumes at the room.
 
 ## Controls

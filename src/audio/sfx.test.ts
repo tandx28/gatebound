@@ -1,0 +1,174 @@
+// @ts-expect-error The project has no Node typings; the test runner provides the module.
+import * as fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { SKILL_IDS, SKILL_SOUND } from "../game/config";
+import { clampLevel, duckLevel, MAX_VOICES, mergeDuck, variation, VoiceLimiter } from "./mixer";
+import { recipeOf, RECIPES, SOUND_IDS, Sfx } from "./sfx";
+
+const GAME = new URL("../game/", import.meta.url);
+
+/** Every sound id the simulation names in its source: `sfx(w, …)` calls and cutscene `sound:` fields. */
+function idsInGameSource(): Set<string> {
+  const ids = new Set<string>();
+  const files: string[] = fs.readdirSync(GAME);
+  for (const file of files) {
+    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+    const text: string = fs.readFileSync(new URL(file, GAME), "utf8");
+    for (const call of text.matchAll(/sfx\(w,\s*([^;]*?)\);/g)) {
+      // Only the strings a call can play: first, or after `?` or `:` (not those it compares against).
+      for (const s of call[1].matchAll(/(?:^|[?:])\s*"([a-z]+)"/g)) ids.add(s[1]);
+    }
+    for (const s of text.matchAll(/sound:\s*"([a-z]+)"/g)) ids.add(s[1]);
+  }
+  return ids;
+}
+
+describe("sound recipes", () => {
+  it("cover every sound id the game plays", () => {
+    const ids = idsInGameSource();
+    // Sanity: the scan found the common ones, so it is not silently empty.
+    for (const known of ["hit", "crit", "swing", "dash", "levelup", "bosskill", "buy"]) expect(ids.has(known)).toBe(true);
+    for (const id of ids) expect(SOUND_IDS, id).toContain(id);
+  });
+
+  it("give every skill a sound, its own or the one it borrows", () => {
+    for (const id of SKILL_IDS) {
+      const sound = SKILL_SOUND[id] ?? id;
+      expect(recipeOf(sound), `${id} -> ${sound}`).not.toBeNull();
+    }
+  });
+
+  it("do not find built-in object names as sounds", () => {
+    for (const id of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(recipeOf(id)).toBeNull();
+  });
+
+  it("have sane timing, caps and variation", () => {
+    for (const [id, r] of Object.entries(RECIPES)) {
+      expect(r.dur, id).toBeGreaterThan(0);
+      expect(r.dur, id).toBeLessThan(2.5);
+      if (r.max !== undefined) expect(r.max, id).toBeGreaterThanOrEqual(1);
+      // More than a semitone either way would change what the sound is.
+      expect(r.cents ?? 0, id).toBeLessThanOrEqual(150);
+      if (r.duck) {
+        expect(r.duck[0], id).toBeGreaterThan(0);
+        expect(r.duck[0], id).toBeLessThanOrEqual(0.7);
+        expect(r.duck[1], id).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it("keep rewards and fanfares in tune", () => {
+    for (const id of ["levelup", "quest", "gateclear", "roomclear", "chime", "buy", "stone", "surge"]) {
+      expect(RECIPES[id].cents ?? 0, id).toBe(0);
+    }
+  });
+
+  it("duck the music under the biggest moments only", () => {
+    for (const id of ["bosskill", "phase", "death", "levelup", "gateclear"]) expect(RECIPES[id].duck, id).toBeDefined();
+    for (const id of ["hit", "swing", "click", "dash", "block", "crit"]) expect(RECIPES[id].duck, id).toBeUndefined();
+  });
+});
+
+describe("without Web Audio", () => {
+  it("unlocking, playing and setting levels do nothing and never throw", () => {
+    const s = new Sfx();
+    expect(() => {
+      s.unlock();
+      s.setLevels(0.5, Number.NaN);
+      s.play("hit");
+      s.play("no such sound");
+      s.setHidden(true);
+    }).not.toThrow();
+    expect(s.played).toBe(0);
+    expect(s.mixer()).toBeNull();
+  });
+
+  it("plays nothing before the unlock, even with a context available", () => {
+    const s = new Sfx();
+    s.play("levelup");
+    expect(s.played).toBe(0);
+    expect(s.context()).toBeNull();
+  });
+});
+
+describe("mixer rules", () => {
+  it("clamps levels into 0 to 1 and treats junk as silence", () => {
+    expect(clampLevel(0.4)).toBe(0.4);
+    expect(clampLevel(-1)).toBe(0);
+    expect(clampLevel(7)).toBe(1);
+    expect(clampLevel(Number.NaN)).toBe(0);
+    expect(clampLevel(Infinity)).toBe(0);
+    expect(clampLevel("0.5")).toBe(0);
+  });
+
+  it("ducks while held, then returns to full", () => {
+    expect(duckLevel(1, 2, 0.5)).toBeCloseTo(0.5);
+    expect(duckLevel(2, 2, 0.5)).toBe(1);
+    // Never silent, never louder than normal.
+    expect(duckLevel(0, 1, 5)).toBeCloseTo(0.1);
+    expect(duckLevel(0, 1, -1)).toBe(1);
+  });
+
+  it("merges overlapping ducks by the later end and the deeper cut", () => {
+    let d = mergeDuck(0, { until: 0, depth: 0 }, 0.4, 1);
+    expect(d).toEqual({ until: 1, depth: 0.4 });
+    d = mergeDuck(0.5, d, 0.6, 0.2);
+    expect(d.until).toBe(1);
+    expect(d.depth).toBe(0.6);
+    // Once the first has ended, a new one stands alone.
+    d = mergeDuck(3, d, 0.3, 0.5);
+    expect(d).toEqual({ until: 3.5, depth: 0.3 });
+  });
+
+  it("varies pitch and level within the bounds asked for", () => {
+    let i = 0;
+    const seq = [0, 1, 0.5, 0.5];
+    const rand = () => seq[i++ % seq.length];
+    const low = variation(rand, 100, 0.1);
+    expect(low.pitch).toBeCloseTo(Math.pow(2, -100 / 1200));
+    expect(low.gain).toBeCloseTo(1.1);
+    const mid = variation(rand, 100, 0.1);
+    expect(mid.pitch).toBeCloseTo(1);
+    expect(mid.gain).toBeCloseTo(1);
+    // No spread asked for: exactly as written.
+    expect(variation(Math.random, 0, 0)).toEqual({ pitch: 1, gain: 1 });
+  });
+});
+
+describe("voice limiting", () => {
+  const opts = { gap: 0.045, max: 3 };
+
+  it("lets the same sound through once per instant", () => {
+    const v = new VoiceLimiter();
+    expect(v.allow("hit", 0, 0.1, opts)).toBe(true);
+    expect(v.allow("hit", 0, 0.1, opts)).toBe(false);
+    expect(v.allow("hit", 0.02, 0.1, opts)).toBe(false);
+    expect(v.allow("hit", 0.05, 0.1, opts)).toBe(true);
+  });
+
+  it("caps copies of one sound while they ring, then frees them", () => {
+    const v = new VoiceLimiter();
+    expect(v.allow("kill", 0, 1, opts)).toBe(true);
+    expect(v.allow("kill", 0.1, 1, opts)).toBe(true);
+    expect(v.allow("kill", 0.2, 1, opts)).toBe(true);
+    expect(v.allow("kill", 0.3, 1, opts)).toBe(false);
+    expect(v.allow("kill", 1.05, 1, opts)).toBe(true);
+  });
+
+  it("caps all voices, but an urgent sound still plays", () => {
+    const v = new VoiceLimiter(4);
+    for (let i = 0; i < 4; i++) expect(v.allow(`s${i}`, 0, 1, opts)).toBe(true);
+    expect(v.count(0.5)).toBe(4);
+    expect(v.allow("other", 0.5, 1, opts)).toBe(false);
+    expect(v.allow("bosskill", 0.5, 1, { ...opts, urgent: true })).toBe(true);
+    expect(v.count(2)).toBe(0);
+  });
+
+  it("a frame with fifty hits starts only one", () => {
+    const v = new VoiceLimiter();
+    let started = 0;
+    for (let i = 0; i < 50; i++) if (v.allow("hit", 1, 0.14, { gap: 0.03, max: 5 })) started += 1;
+    expect(started).toBe(1);
+    expect(MAX_VOICES).toBeGreaterThan(8);
+  });
+});
