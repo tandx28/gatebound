@@ -309,6 +309,8 @@ export class Scene3D {
     this.scene.background = new THREE.Color(0x07080c);
     this.scene.fog = new THREE.Fog(0x07080c, 1300, 2800);
     this.floorTex = flagstones();
+    // Every room is the same size, so the floor's tiling is set once.
+    this.floorTex.repeat.set(ROOM.w / 400, ROOM.h / 400);
     this.wallTex = masonry();
 
     // A dim cool sky, a warm key light from the camera's side so faces are
@@ -528,9 +530,9 @@ export class Scene3D {
     const isBoss = room?.kind === "boss";
 
     // Stone flags, faintly coloured by the gate's rank; a boss room runs dark and red.
-    const floorMap = this.floorTex.clone();
-    floorMap.needsUpdate = true;
-    floorMap.repeat.set(ROOM.w / 400, ROOM.h / 400);
+    // One floor texture for every room, uploaded once: a copy per room made the
+    // GPU re-upload it at every door, and the copies were never freed.
+    const floorMap = this.floorTex;
     const shade = new THREE.Color(isBoss ? 0x6a4a50 : RANK_STONE[w.rank]).lerp(new THREE.Color(tint), isBoss ? 0.05 : 0.1);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ROOM.w, ROOM.h),
