@@ -78,7 +78,10 @@ Conventions that everything relies on:
 - A new weapon item needs a `FORMS` entry in `src/render/weapons.ts` of its
   own type (a test checks every weapon has one). Glow strength follows rarity:
   gems and runes only below rare, the edge from rare, the pattern animates from
-  legendary, moving parts only on mythics.
+  legendary, moving parts only on mythics. It also needs a model in
+  `tools/blender/weapons.py` (mirror its FORMS entry there and run `npm run
+  models -- weapons`): the game copies it and re-skins each part by its
+  material's role name; without one it falls back to the code-built form.
 - Anything drawn only for play (auras, rings, aim line, footprints, marks)
   is hidden while `w.cutscene` runs.
 - `GateKind` "practice" (`enterPractice`, `w.practice`) is the ultimate
@@ -158,7 +161,10 @@ src/render/
   rigs.ts               built figures and poses for every kind
   models.ts             KayKit model specs, loading, animation
   weapons.ts            one built form per named weapon (FORMS), glow patterns,
-                        animateWeapon for glow and mythic moving parts
+                        animateWeapon for glow and mythic moving parts; re-skins
+                        the Blender model when there is one (fromModel)
+  weaponModels.ts       loads weapons.glb after the figures; weapons.ts builds
+                        from code until it arrives
   preview.ts            the turning weapon on the shop/gear tabs: own small scene,
                         drawn by the main renderer into PREVIEW_VIEW (ui.ts)
   props.ts              loads props.glb (Blender pillars); decor.ts falls back to
@@ -176,7 +182,7 @@ vite.config.ts          relative base, three.js in its own chunk, and the
 docs/                   screenshot.jpg for the README, LAUNCH.md (post drafts)
 LICENSE, CONTRIBUTING.md, SECURITY.md, .github/ISSUE_TEMPLATE/
 tools/trim_models.py    cuts source .glb files down to the clips in use
-tools/blender/          Blender scripts: lib.py, creatures.py, props.py, art.py,
+tools/blender/          Blender scripts: lib.py, creatures.py, props.py, weapons.py, art.py,
                         build.py (npm run models), preview.py (a picture per clip)
 public/models/gen/      the .glb files those scripts make; rebuild, never hand-edit
 vite.sim.config.ts      dist-sim/: the simulation alone, checked in Node by

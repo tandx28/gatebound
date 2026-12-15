@@ -9,6 +9,7 @@ import { createWorld, step, toSelect } from "./game/world";
 import { fileButtonAt } from "./game/ui";
 import { drawHud } from "./render/hud";
 import { loadModels } from "./render/models";
+import { loadWeapons } from "./render/weaponModels";
 import { Scene3D } from "./render/scene3d";
 
 const stage = document.getElementById("stage") as HTMLDivElement;
@@ -34,7 +35,11 @@ world.specialScenes = true;
 // The game starts with built figures and swaps to the models when they arrive;
 // if they never do, it carries on as it is.
 loadModels(`${import.meta.env.BASE_URL}models/`).then(
-  () => scene.refreshFigures(),
+  () => {
+    scene.refreshFigures();
+    // The weapons come after the figures; each in use is rebuilt from its model when they arrive.
+    void loadWeapons(`${import.meta.env.BASE_URL}models/`);
+  },
   (err) => console.warn("Models did not load; using built figures.", err),
 );
 
