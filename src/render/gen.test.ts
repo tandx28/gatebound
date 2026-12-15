@@ -27,4 +27,17 @@ describe("the Blender-made models", () => {
     for (const family of ["drum", "pier", "cave"]) for (let style = 0; style < 4; style++) expect(names.has(`pillar_${family}_${style}`), `${family} ${style}`).toBe(true);
     expect(names.has("wall_block")).toBe(true);
   });
+
+  it("props.glb holds the walls, doorways, floor trims and every prop the rooms dress with", () => {
+    const g = gltf("public/models/gen/props.glb");
+    const names = new Set(g.nodes.map((n) => n.name));
+    const shapes = ["wall_0", "wall_1", "wall_2", "wall_low", "wall_cave", "wall_buttress", "door_arch", "door_low", "floor_trim"];
+    for (const prop of ["sarcophagus", "bones", "spear_rack", "crate", "barrel", "brazier", "statue", "banner", "rubble", "crystals", "rocks", "candles", "sconce"]) shapes.push(`prop_${prop}`);
+    for (const name of shapes) expect(names.has(name), name).toBe(true);
+    // Fires are lit where the models mark them: the brazier, the sconce and each candle.
+    expect([...names].filter((n) => n?.startsWith("flame")).length).toBeGreaterThanOrEqual(8);
+    // The materials the rooms swap for their own are named as decor.ts and scene3d.ts expect.
+    const mats = new Set((g.materials ?? []).map((m) => m.name));
+    for (const m of ["stone", "accent", "masonry", "wood", "iron", "bone", "cloth", "crystal", "wax", "dark"]) expect(mats.has(m), m).toBe(true);
+  });
 });

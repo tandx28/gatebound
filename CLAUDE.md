@@ -157,8 +157,9 @@ src/render/
                         animateWeapon for glow and mythic moving parts
   preview.ts            the turning weapon on the shop/gear tabs: own small scene,
                         drawn by the main renderer into PREVIEW_VIEW (ui.ts)
-  props.ts              loads props.glb (Blender pillars); decor.ts falls back to
-                        its built shapes until it arrives
+  props.ts              loads props.glb (Blender pillars, walls, doorway arches,
+                        floor trims, wall props; "flame" empties mark fires);
+                        decor.ts and buildRoom fall back to built shapes until it arrives
 src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
                         createSession, frame(input) → Snapshot; build:sim bundles it
 src/audio/              sfx.ts (effects), compose.ts + director.ts + music.ts

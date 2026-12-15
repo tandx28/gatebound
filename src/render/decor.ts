@@ -4,7 +4,7 @@ import { ROOM } from "../game/config";
 import type { Side } from "../game/dungeon";
 import { WALL_STYLE, type Pillar, type Theme } from "../game/rooms";
 import { flame } from "./fire";
-import { propCopy } from "./props";
+import { PROP_SCALE, propCopy, propFlames, propsReady } from "./props";
 
 /**
  * How a room is dressed: its torches, what stands along its walls, the shape
@@ -77,7 +77,7 @@ export function pillarFor(theme: Theme, p: Pillar, wallTex: THREE.Texture, tint:
   // The Blender-made shape of this style, if the props have loaded.
   const family = theme === "cavern" ? "cave" : theme === "crypt" || theme === "armoury" ? "pier" : "drum";
   const wall = style === WALL_STYLE;
-  const made = propCopy(wall ? "wall_block" : `pillar_${family}_${style}`, stone, glow(theme === "cavern" ? look.fire : tint, theme === "shrine" ? 1 : 0.5));
+  const made = propCopy(wall ? "wall_block" : `pillar_${family}_${style}`, { stone, accent: glow(theme === "cavern" ? look.fire : tint, theme === "shrine" ? 1 : 0.5) });
   if (made) {
     // Modelled one unit across: a block 1.2 high, a pillar 4.4 high.
     const h = wall ? 50 + rng() * 18 : tall;
@@ -221,6 +221,24 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
   const bone = new THREE.MeshStandardMaterial({ color: 0xcfc8b4, roughness: 0.8 });
   const W = ROOM.w;
   const H = ROOM.h;
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0a0b0e, roughness: 1 });
+  const rock = new THREE.MeshStandardMaterial({ color: look.stone, roughness: 1 });
+  // What the Blender-made dressing's materials become in this room (props.py names them).
+  const mats: Record<string, THREE.Material> = { stone, wood, iron, bone, dark };
+  /**
+   * The Blender-made shape `name`, at the game's size, added to `g` at (x, y, z)
+   * and turned by `turn`; null while the props have not loaded, so the caller
+   * builds its own shape instead.
+   */
+  const model = (g: THREE.Group, name: string, x = 0, y = 0, z = 0, turn = 0, size = 1, own: Record<string, THREE.Material> = {}): THREE.Object3D | null => {
+    const made = propCopy(name, { ...mats, ...own });
+    if (!made) return null;
+    made.scale.setScalar(PROP_SCALE * size);
+    made.position.set(x, y, z);
+    made.rotation.y = turn;
+    g.add(made);
+    return made;
+  };
 
   // A spot along a wall is free unless a door opens there.
   const clear = (side: Side, at: number): boolean => doors[side] === undefined || Math.abs(at - (side === "n" || side === "s" ? W : H) / 2) > ROOM.doorHalf + 70;
@@ -232,9 +250,27 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
     torches.push({ x, y: y + size * 2, z, color: look.fire, base: strength, phase: rng() * 10 });
   };
 
+  const place = (side: Side, at: number, depth: number): [number, number, number] => {
+    // x, z, and the turn that faces the thing into the room.
+    if (side === "n") return [at, depth, 0];
+    if (side === "w") return [depth, at, Math.PI / 2];
+    return [W - depth, at, -Math.PI / 2];
+  };
+
   // Torches in iron brackets along the far wall and the two side walls.
   const torch = (side: Side, at: number) => {
     if (!clear(side, at)) return;
+    // The Blender sconce, set on the wall's face; its flame where the model marks it.
+    const sconce = new THREE.Group();
+    const [sx, sz, turn] = place(side, at, 3);
+    sconce.position.set(sx, 58, sz);
+    sconce.rotation.y = turn;
+    if (model(sconce, "prop_sconce")) {
+      const [spot] = propFlames(sconce);
+      group.add(sconce);
+      if (spot) fire(spot.x, spot.y, spot.z, 5, 26000);
+      return;
+    }
     const x = side === "n" ? at : side === "w" ? 9 : W - 9;
     const z = side === "n" ? 9 : at;
     group.add(solid(new THREE.BoxGeometry(side === "n" ? 5 : 16, 4, side === "n" ? 16 : 5), iron, x, 58, z));
@@ -249,23 +285,27 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
     }
   }
 
-  // Buttresses, so the walls are not one flat face.
-  for (const at of [70, 380, 1020, 1330]) if (clear("n", at)) group.add(solid(new THREE.BoxGeometry(34, wallH + 6, 16), stone, at, (wallH + 6) / 2, 8));
+  // Buttresses, so the walls are not one flat face. A cavern's rock wall has none once its rock is modelled.
+  // A little darker than the props: the shades in its vertex colours are already light.
+  const masonry = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.stone).multiplyScalar(0.75), roughness: 0.95, vertexColors: true });
+  const buttress = (side: Side, at: number) => {
+    if (!clear(side, at) || (theme === "cavern" && propsReady())) return;
+    const [x, z, turn] = place(side, at, 0);
+    // Modelled for a wall 80 high, its weathered top standing a little above the cornice.
+    if (model(group, "wall_buttress", x, 0, z, turn, 1, { masonry })) return;
+    const along = side === "n";
+    group.add(solid(new THREE.BoxGeometry(along ? 34 : 16, wallH + 6, along ? 16 : 34), stone, side === "n" ? at : side === "w" ? 8 : W - 8, (wallH + 6) / 2, side === "n" ? 8 : at));
+  };
+  for (const at of [70, 380, 1020, 1330]) buttress("n", at);
   for (const at of [90, 450, 810]) {
-    if (clear("w", at)) group.add(solid(new THREE.BoxGeometry(16, wallH + 6, 34), stone, 8, (wallH + 6) / 2, at));
-    if (clear("e", at)) group.add(solid(new THREE.BoxGeometry(16, wallH + 6, 34), stone, W - 8, (wallH + 6) / 2, at));
+    buttress("w", at);
+    buttress("e", at);
   }
 
   // Things standing against the walls. Each takes a spot; none stands in a doorway.
   const spots: [Side, number][] = [];
   for (const at of [130, 300, 450, 950, 1100, 1270]) spots.push(["n", at]);
   for (const at of [150, 330, 570, 750]) spots.push(["w", at], ["e", at]);
-  const place = (side: Side, at: number, depth: number): [number, number, number] => {
-    // x, z, and the turn that faces the thing into the room.
-    if (side === "n") return [at, depth, 0];
-    if (side === "w") return [depth, at, Math.PI / 2];
-    return [W - depth, at, -Math.PI / 2];
-  };
   const put = (side: Side, at: number, depth: number, build: (g: THREE.Group) => void) => {
     const [x, z, turn] = place(side, at, depth);
     const g = new THREE.Group();
@@ -282,6 +322,7 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
       if (pick < 0.6) {
         // A sarcophagus, lid a little askew.
         put(side, at, 30, (g) => {
+          if (model(g, "prop_sarcophagus")) return;
           g.add(solid(new THREE.BoxGeometry(76, 22, 32), stone, 0, 11, 0));
           const lid = solid(new THREE.BoxGeometry(80, 6, 36), stone, 3, 25, 2);
           lid.rotation.y = 0.08;
@@ -290,6 +331,7 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
       } else {
         // A scatter of bones.
         put(side, at, 34, (g) => {
+          if (model(g, "prop_bones", 0, 0, 0, rng() * 0.6 - 0.3)) return;
           for (let i = 0; i < 5; i++) {
             const b = solid(new THREE.CylinderGeometry(1.4, 1.4, 14 + rng() * 8, 5), bone, (rng() - 0.5) * 40, 1.6, (rng() - 0.5) * 24);
             b.rotation.set(Math.PI / 2, 0, rng() * 3);
@@ -302,6 +344,7 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
       if (pick < 0.45) {
         // A rack of spears.
         put(side, at, 14, (g) => {
+          if (model(g, "prop_spear_rack")) return;
           g.add(solid(new THREE.BoxGeometry(60, 4, 6), wood, 0, 18, 0), solid(new THREE.BoxGeometry(60, 4, 6), wood, 0, 46, 0));
           for (let i = -2; i <= 2; i++) {
             g.add(solid(new THREE.CylinderGeometry(1, 1, 62, 5), wood, i * 12, 31, 4));
@@ -311,6 +354,12 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
       } else {
         // Crates and a barrel.
         put(side, at, 26, (g) => {
+          // Modelled 30 across: a crate, a smaller one on it, and a barrel.
+          if (model(g, "prop_crate", -16, 0, 0, rng() * 0.2)) {
+            model(g, "prop_crate", -14, 30, 2, 0.4, 0.73);
+            model(g, "prop_barrel", 22, 0, 4, rng() * 6);
+            return;
+          }
           g.add(solid(new THREE.BoxGeometry(30, 30, 30), wood, -16, 15, 0));
           const top = solid(new THREE.BoxGeometry(22, 22, 22), wood, -14, 41, 2);
           top.rotation.y = 0.4;
@@ -323,6 +372,9 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
         // A cluster of crystal that lights the rock around it.
         put(side, at, 30, (g) => {
           const crystal = new THREE.MeshStandardMaterial({ color: look.fire, emissive: look.fire, emissiveIntensity: 1.8, roughness: 0.15 });
+          // The modelled cluster has more and broader faces to glow, so each glows less, or bloom swamps the wall.
+          const dim = new THREE.MeshStandardMaterial({ color: look.fire, emissive: look.fire, emissiveIntensity: 0.7, roughness: 0.15 });
+          if (model(g, "prop_crystals", 0, 0, 0, rng() * 0.8 - 0.4, 1, { crystal: dim, stone: rock })) return;
           for (let i = 0; i < 4; i++) {
             const c = solid(new THREE.ConeGeometry(5 + rng() * 4, 26 + rng() * 26, 5), crystal, (rng() - 0.5) * 30, 14, (rng() - 0.5) * 18);
             c.rotation.set((rng() - 0.5) * 0.7, 0, (rng() - 0.5) * 0.7);
@@ -335,21 +387,28 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
       } else {
         // Fallen rock.
         put(side, at, 34, (g) => {
-          const rock = new THREE.MeshStandardMaterial({ color: look.stone, roughness: 1, flatShading: true });
-          for (let i = 0; i < 4; i++) g.add(solid(new THREE.DodecahedronGeometry(8 + rng() * 12), rock, (rng() - 0.5) * 50, 8, (rng() - 0.5) * 26));
+          if (model(g, "prop_rocks", 0, 0, 0, rng() * 0.6 - 0.3, 1, { stone: rock })) return;
+          const fallen = new THREE.MeshStandardMaterial({ color: look.stone, roughness: 1, flatShading: true });
+          for (let i = 0; i < 4; i++) g.add(solid(new THREE.DodecahedronGeometry(8 + rng() * 12), fallen, (rng() - 0.5) * 50, 8, (rng() - 0.5) * 26));
         });
       }
     } else if (theme === "shrine" || theme === "throne") {
       if (pick < 0.5) {
         // A brazier on a stand.
+        let spot: THREE.Vector3 | undefined;
         put(side, at, 42, (g) => {
+          if (model(g, "prop_brazier")) {
+            [spot] = propFlames(g);
+            return;
+          }
           g.add(solid(new THREE.CylinderGeometry(3, 6, 30, 8), iron, 0, 15, 0), solid(new THREE.CylinderGeometry(13, 7, 9, 10), iron, 0, 34, 0));
         });
         const [x, z] = place(side, at, 42);
-        fire(x, 37, z, theme === "throne" ? 9 : 7, 30000);
+        fire(spot?.x ?? x, spot?.y ?? 37, spot?.z ?? z, theme === "throne" ? 9 : 7, 30000);
       } else {
         // A standing figure of stone, worn faceless.
         put(side, at, 30, (g) => {
+          if (model(g, "prop_statue")) return;
           g.add(solid(new THREE.BoxGeometry(30, 12, 30), stone, 0, 6, 0), solid(new THREE.CylinderGeometry(9, 13, 58, 8), stone, 0, 41, 0), solid(new THREE.SphereGeometry(9, 10, 8), stone, 0, 78, 0));
         });
       }
@@ -358,15 +417,21 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
         // A banner in the gate's colour, hung from the wall.
         put(side, at, 17, (g) => {
           const cloth = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.9, side: THREE.DoubleSide, emissive: tint, emissiveIntensity: 0.12 });
+          if (model(g, "prop_banner", 0, 0, 0, 0, 1, { cloth })) return;
           g.add(solid(new THREE.BoxGeometry(34, 2.5, 2.5), iron, 0, 74, 0), solid(new THREE.PlaneGeometry(28, 50), cloth, 0, 48, 0.5));
         });
       } else if (pick < 0.75) {
         put(side, at, 26, (g) => {
+          if (model(g, "prop_barrel", -14, 0, 0, rng() * 6)) {
+            model(g, "prop_crate", 16, 0, 2, rng() * 0.3, 0.87);
+            return;
+          }
           g.add(solid(new THREE.CylinderGeometry(12, 11, 30, 10), wood, -14, 15, 0), solid(new THREE.BoxGeometry(26, 26, 26), wood, 16, 13, 2));
         });
       } else {
         // Rubble from the wall.
         put(side, at, 30, (g) => {
+          if (model(g, "prop_rubble", 0, 0, 0, rng() * 0.6 - 0.3)) return;
           for (let i = 0; i < 5; i++) g.add(solid(new THREE.BoxGeometry(8 + rng() * 14, 6 + rng() * 8, 8 + rng() * 10), stone, (rng() - 0.5) * 50, 4, (rng() - 0.5) * 24));
         });
       }
@@ -441,6 +506,16 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
     for (let i = 0; i < 4; i++) {
       const cx = rng() < 0.5 ? 90 + rng() * 120 : W - 90 - rng() * 120;
       const cz = 90 + rng() * (H - 180);
+      const cluster = new THREE.Group();
+      if (model(cluster, "prop_candles", cx, 0, cz, rng() * Math.PI * 2, 1, { wax })) {
+        group.add(cluster);
+        for (const spot of propFlames(cluster)) {
+          const f = flame(look.fire, 1.2, 4);
+          f.position.copy(spot);
+          group.add(f);
+        }
+        continue;
+      }
       for (let k = 0; k < 4; k++) {
         const h = 6 + rng() * 10;
         const x = cx + (rng() - 0.5) * 30;
