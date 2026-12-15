@@ -31,6 +31,25 @@ export interface Song {
   kick: boolean[];
   snare: boolean[];
   hat: boolean[];
+  /** One bar of low drums for the boss layer; empty for other kinds. */
+  toms: boolean[];
+}
+
+/**
+ * How one pass through the loop differs from the plain song, so a fight
+ * that lasts minutes does not hear the same four bars over and over.
+ */
+export interface LoopPlan {
+  /** The lead drops an octave, warmer, for this pass. */
+  leadDown: boolean;
+  /** The lead is silent for the first two bars: the answer without the call. */
+  leadRest: boolean;
+  /** The arpeggio runs each bar's figure backwards. */
+  arpReverse: boolean;
+  /** A snare roll through the last beat, leading into the next pass. */
+  fill: boolean;
+  /** Kick and bass sit out the first bar: a breath before the next round. */
+  breakdown: boolean;
 }
 
 const SCALES: [string, number[]][] = [
@@ -54,6 +73,7 @@ const BASS_RHYTHMS = ["x...x...x...x...", "x..x..x.x..x..x.", "x.x...x.x.x...x."
 const KICKS = ["x...x...x...x...", "x.....x.x...x...", "x..x..x.x..x....", "x...x..xx...x..."];
 const SNARES = ["....x.......x...", "....x.......x..x", "....x..x....x..."];
 const HATS = ["x.x.x.x.x.x.x.x.", "xxxxxxxxxxxxxxxx", "..x...x...x...x.", "x.xxx.xxx.xxx.xx"];
+const TOMS = ["x..x..x...x.x...", "x.....x.x.x.....", "x..x..x..x..x.x."];
 const ARP_SHAPES = [
   [0, 1, 2, 1],
   [0, 2, 1, 2],
@@ -131,6 +151,8 @@ export function compose(seed: number, kind: SongKind): Song {
     kick: mask(kind === "calm" ? "................" : KICKS[pick(rng, KICKS.length)]),
     snare: mask(kind === "calm" ? "................" : SNARES[pick(rng, SNARES.length)]),
     hat: mask(kind === "calm" ? "................" : HATS[kind === "boss" ? 1 + pick(rng, 1) : pick(rng, HATS.length)]),
+    // Drawn last, so adding it did not change any song that already existed.
+    toms: mask(kind === "boss" ? TOMS[pick(rng, TOMS.length)] : "................"),
   };
 }
 
@@ -138,4 +160,24 @@ export function compose(seed: number, kind: SongKind): Song {
 export function chordNotes(song: Song, bar: number): number[] {
   const d = song.chords[bar % BARS];
   return [d, d + 2, d + 4].map((x) => degreeNote(song.root + 12, song.scale, x));
+}
+
+/**
+ * The plan for pass `loop` (0 = the first time through) of a song. The first
+ * pass is always the plain song; later ones vary in a cycle of eight, with a
+ * little seeded chance on top so two gates do not vary alike.
+ */
+export function loopPlan(song: Song, loop: number): LoopPlan {
+  const plain = { leadDown: false, leadRest: false, arpReverse: false, fill: false, breakdown: false };
+  if (loop <= 0) return plain;
+  const rng = seeded(song.seed * 7919 + loop * 104729 + 1);
+  const n = loop % 8;
+  return {
+    leadDown: n === 3 || n === 7 ? rng() < 0.7 : false,
+    leadRest: n === 2 || n === 6,
+    arpReverse: n % 2 === 1 && rng() < 0.6,
+    // Calm songs have no drums to roll on, nor any to drop.
+    fill: song.kind !== "calm" && n % 2 === 1,
+    breakdown: song.kind !== "calm" && n === 4,
+  };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { seeded } from "../engine/rng";
 import { makeEnemy } from "../game/enemies";
 import { createWorld, enterArena, enterGate, enterPenalty, enterRoom, type World } from "../game/world";
-import { BARS, chordNotes, compose, degreeNote, midiToHz, SONG_STEPS, STEPS_PER_BAR, type SongKind } from "./compose";
+import { BARS, chordNotes, compose, degreeNote, loopPlan, midiToHz, SONG_STEPS, STEPS_PER_BAR, type SongKind } from "./compose";
 import { dungeonSeed, layerGains, LAYERS, musicState, type Scene } from "./director";
 
 const KINDS: SongKind[] = ["calm", "gate", "boss"];
@@ -284,6 +284,42 @@ describe("layerGains", () => {
     for (const scene of ["title", "board", "rest"] as Scene[]) {
       const g = layerGains(scene, 1);
       expect(g.drums + g.snare + g.lead).toBe(0);
+    }
+  });
+});
+
+describe("loop variations", () => {
+  it("the first pass is always the plain song", () => {
+    for (const kind of KINDS) {
+      const p = loopPlan(compose(9, kind), 0);
+      expect(Object.values(p).every((x) => x === false)).toBe(true);
+    }
+  });
+
+  it("later passes differ from each other, so the loop does not repeat exactly", () => {
+    const s = compose(12, "gate");
+    const plans = new Set(Array.from({ length: 8 }, (_, i) => JSON.stringify(loopPlan(s, i))));
+    expect(plans.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("is deterministic for a song and pass", () => {
+    const s = compose(33, "boss");
+    for (let i = 0; i < 16; i++) expect(loopPlan(s, i)).toEqual(loopPlan(s, i));
+  });
+
+  it("calm songs never roll or drop drums they do not have", () => {
+    const s = compose(4, "calm");
+    for (let i = 0; i < 16; i++) {
+      expect(loopPlan(s, i).fill).toBe(false);
+      expect(loopPlan(s, i).breakdown).toBe(false);
+    }
+  });
+
+  it("only boss songs have the war drums of the boss layer", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(compose(seed, "boss").toms.some(Boolean)).toBe(true);
+      expect(compose(seed, "gate").toms.some(Boolean)).toBe(false);
+      expect(compose(seed, "boss").toms.length).toBe(STEPS_PER_BAR);
     }
   });
 });
