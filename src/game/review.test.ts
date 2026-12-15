@@ -59,6 +59,23 @@ describe("bugs found in review", () => {
     expect(REDACTOR.shrink.from).toBeGreaterThan(Math.hypot(ROOM.w / 2, ROOM.h / 2));
   });
 
+  it("leaving during the clearing countdown keeps the cleared gate and its loot", async () => {
+    const { applySave } = await import("./save");
+    const w = createWorld(seeded(8));
+    enterGate(w, "E");
+    w.run.gold = 500;
+    w.clearT = 1.5;
+    const data = parseSave(toSave(w))!;
+    expect(data.gate).not.toBeNull();
+    const back = createWorld(seeded(8));
+    applySave(back, data);
+    back.mode = "gate";
+    const c = new FakeControls();
+    for (let i = 0; i < 4 / STEP && back.mode === "gate"; i++) step(back, c, STEP);
+    expect(back.mode).toBe("cleared");
+    expect(back.profile.gold).toBeGreaterThanOrEqual(500);
+  });
+
   it("a hostile save cannot name an echo after something every object inherits", () => {
     const w = createWorld(seeded(4));
     const raw = JSON.parse(JSON.stringify(toSave(w)));

@@ -729,14 +729,16 @@ export function snapshotGate(w: World): GateSnapshot | null {
   const inGate = w.mode === "gate" || (w.mode === "title" && w.afterTitle === "gate");
   // Only real gates resume; the single-room trials start over.
   const resumable = w.gateKind === "normal" || w.gateKind === "key";
-  if (!inGate || !w.dungeon || !resumable || w.clearT > 0) return null;
+  // A gate in its clearing countdown is saved as won, so leaving in those two
+  // seconds finishes it on the next load instead of losing it.
+  if (!inGate || !w.dungeon || !resumable) return null;
   return JSON.parse(
     JSON.stringify({
       rank: w.rank,
       kind: w.gateKind,
       sealed: w.sealed,
       // A gate held open for a boss's remnant counts as beaten.
-      bossDead: w.bossDead || w.remnantHold,
+      bossDead: w.bossDead || w.remnantHold || w.clearT > 0,
       dungeon: w.dungeon,
       roomId: w.roomId,
       run: w.run,
