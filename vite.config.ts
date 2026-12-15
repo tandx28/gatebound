@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { configDefaults } from "vitest/config";
 
 /**
  * The Content-Security-Policy for the published page. GitHub Pages cannot
@@ -38,6 +39,8 @@ function contentSecurityPolicy(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [contentSecurityPolicy()],
+  // Agents' worktrees live under .claude/; their copies of the tests are not this checkout's.
+  test: { exclude: [...configDefaults.exclude, ".claude/**"] },
   build: {
     rollupOptions: {
       output: {

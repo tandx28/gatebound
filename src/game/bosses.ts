@@ -1,4 +1,4 @@
-import { KINDS, MULTI, NIGHTMARE, RANK_IDS, RANKS, ROOM } from "./config";
+import { KINDS, MULTI, NIGHTMARE, RANK_IDS, RANKS, RING_WARNING, ROOM } from "./config";
 import { spawnEnemy } from "./enemies";
 import { burst, sfx, type Enemy, type World } from "./state";
 
@@ -61,9 +61,10 @@ function perform(w: World, e: Enemy, move: BossMove, tier: number, stage: number
     const turn = w.rng() * Math.PI * 2;
     for (let i = 0; i < n; i++) {
       const a = turn + (i / n) * Math.PI * 2;
-      w.projectiles.push({ x: e.x, y: e.y, radius: 9, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, damage: e.dmg * BOSS_EXTRA.bolt, life: 4.5 });
+      // Each bolt waits inside the boss first, harmless, under the warning ring, so a hunter in close can step away.
+      w.projectiles.push({ x: e.x, y: e.y, radius: 9, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, damage: e.dmg * BOSS_EXTRA.bolt, life: 4.5 + RING_WARNING, wait: RING_WARNING });
     }
-    w.fx.push({ kind: "ring", x: e.x, y: e.y, radius: e.radius + 50, t: 0.4, total: 0.4, color: "#ff5a60" });
+    w.fx.push({ kind: "ring", x: e.x, y: e.y, radius: e.radius + 50, t: RING_WARNING, total: RING_WARNING, color: "#ff5a60" });
   } else if (move === "cross") {
     // Four lines of blasts run out from the boss, one after another.
     const turn = w.rng() < 0.5 ? 0 : Math.PI / 4;

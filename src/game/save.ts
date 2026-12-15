@@ -119,6 +119,9 @@ function parseGate(raw: unknown): GateSnapshot | null {
   run.usedPotion = rr.usedPotion === true;
   run.tookDamage = rr.tookDamage === true;
   run.overLevel = rr.overLevel === true;
+  // Books found in the gate, and the basic attacks used in it (a struck line hangs on that count).
+  run.books = strings(rr.books).filter((id): id is SkillId => (SKILL_IDS as string[]).includes(id)).slice(0, 12);
+  run.swings = int(rr.swings, 0, 1e9, 0);
 
   return {
     rank,
@@ -169,7 +172,7 @@ export function parseSave(raw: unknown): SaveData | null {
   for (const id of SKILL_IDS) profile.skillRanks[id] = int(rsk[id], 1, SKILL_RANK.max, 1);
   if (Array.isArray(rf.echoes)) {
     for (const e of rf.echoes.slice(0, ECHO.roster) as unknown[]) {
-      if (!isObj(e) || !KINDS[e.kind as EnemyKind] || !RANK_IDS.includes(e.rank as Rank)) continue;
+      if (!isObj(e) || typeof e.kind !== "string" || !has(KINDS, e.kind) || !RANK_IDS.includes(e.rank as Rank)) continue;
       profile.echoes.push({ kind: e.kind as EnemyKind, rank: e.rank as Rank, active: e.active === true });
     }
   }
@@ -212,7 +215,9 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.activeWeapon = rf.activeWeapon === 1 && profile.equipped.weapon2 ? 1 : 0;
   if (!profile.equipped.weapon && profile.equipped.weapon2) profile.activeWeapon = 1;
   // Drops can repeat, so the bag may hold several of one thing; it only has a size.
-  profile.inventory = cleanItems(rf.inventory).slice(0, DROPS.bagSize);
+  // Mythics and taken-off gear may overfill the bag; a load must never drop them.
+  // The cap only stops a hostile save from carrying thousands.
+  profile.inventory = cleanItems(rf.inventory).slice(0, DROPS.bagSize * 4);
 
   const rb = isObj(rf.bag) ? rf.bag : {};
   for (const id of BAG_IDS) profile.bag[id] = int(rb[id], 0, BAG[id].max, 0);

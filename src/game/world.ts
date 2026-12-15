@@ -458,6 +458,8 @@ export function enterPractice(w: World, power: PowerId): void {
   if (!has(ULTIMATES, power)) return;
   const cd = w.player.ultCd;
   beginArena(w, w.profile.hunterRank, "practice", false);
+  // The showcase is the hunter's alone: echoes would fight the targets.
+  w.allies = [];
   w.practice = { power, cd, t: PRACTICE.lead, fired: false, age: 0 };
   w.player.ultCd = 0;
   PRACTICE.dummies.forEach((kind, i) => {
@@ -498,6 +500,11 @@ function stepPractice(w: World, dt: number): void {
   if (!pr) return;
   pr.age += dt;
   w.player.mantleT = Math.max(w.player.mantleT, 0.5);
+  // The targets stay targets: a hit's flinch must not wake them into a fight.
+  for (const e of w.enemies) {
+    e.state = "recover";
+    e.t = 1e6;
+  }
   pr.t -= dt;
   if (pr.t > 0) return;
   if (!pr.fired) {
@@ -653,6 +660,8 @@ function stepGlyphs(w: World): void {
     if (w.glyphNext >= GLYPH_ORDER.length) {
       w.profile.marginFound = true;
       w.dirty = true;
+      // The climb so far is banked, as a Return Stone would: the margin starts a new run.
+      settleRetreat(w);
       enterMargin(w);
     }
     return;
@@ -1828,6 +1837,11 @@ function stepHazards(w: World, dt: number): void {
   const p = w.player;
 
   for (const s of w.projectiles) {
+    // Still warning: it neither moves nor harms.
+    if (s.wait && s.wait > 0) {
+      s.wait -= dt;
+      continue;
+    }
     if (s.home) {
       // A homing quill turns toward the hunter, but only so fast: it can be outrun sideways.
       const want = Math.atan2(p.y - s.y, p.x - s.x);

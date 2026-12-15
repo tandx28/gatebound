@@ -168,6 +168,8 @@ export interface Projectile extends Circle {
   splash?: number;
   /** Turns toward the hunter at this many radians a second (the Redactor's quills). */
   home?: number;
+  /** Seconds it hangs still and harmless before it flies: a warning. */
+  wait?: number;
 }
 
 export type ShotLook = "arrow" | "charged" | "orb" | "fire" | "ice" | "bolt" | "venom" | "blood" | "quill";

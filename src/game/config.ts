@@ -521,7 +521,9 @@ export const REDACTOR = {
   footnote: { warn: 1.1, radius: 130, share: 0.3 },
   melee: { range: 90, windup: 0.7, radius: 120, share: 0.3 },
   /** The last stage: the floor closes in to this radius and hurts anyone outside it. */
-  shrink: { from: 760, to: 360, time: 25, share: 0.1 },
+  // Starts beyond the room's farthest corner (about 832 from the middle), so
+  // nobody is hurt the moment it appears; it closes in from there.
+  shrink: { from: 880, to: 360, time: 27, share: 0.1 },
 };
 
 export function towerRank(floor: number): Rank {

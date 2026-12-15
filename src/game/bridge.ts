@@ -77,8 +77,9 @@ class FrameControls implements Controls {
     this.mouseX = num(input.pointer.x);
     this.mouseY = num(input.pointer.y);
     this.attackHeld = input.attackHeld === true;
-    for (const code of input.pressed) if (typeof code === "string") this.queued.add(code);
-    this.down = new Set(input.held.filter((c) => typeof c === "string"));
+    const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+    for (const code of list(input.pressed)) if (typeof code === "string") this.queued.add(code);
+    this.down = new Set(list(input.held).filter((c): c is string => typeof c === "string"));
   }
 
   axis(): { x: number; y: number } {
@@ -139,11 +140,15 @@ export function createSession(seed: number, saveText?: string): Session {
       controls.load(input);
       // Fixed steps, as the web version's loop runs them; at most a quarter second per frame.
       carry = Math.min(carry + Math.max(0, num(seconds)), 0.25);
+      let stepped = false;
       while (carry >= STEP) {
         step(world, controls, STEP);
         carry -= STEP;
+        stepped = true;
       }
-      controls.endFrame();
+      // Presses wait for a step to see them, as on the web: an engine running
+      // faster than 120 frames a second must not lose its dashes and clicks.
+      if (stepped) controls.endFrame();
       const shot = snapshot(world);
       world.sounds = [];
       return shot;

@@ -76,6 +76,8 @@ import {
   type PowerId,
   type SupplyId,
 } from "./items";
+// Used only inside hubAction, at run time: the ui <-> profile import cycle is harmless there.
+import { bagPage } from "./ui";
 import { MAIN, newQuests, questEvent, type QuestEvent, type Reward } from "./quests";
 import {
   BAG_KINDS,
@@ -917,7 +919,8 @@ export function settleClear(w: World): void {
   run.settled = true;
   w.dirty = true;
   // A struck line: any gate cleared with skills alone, whatever its kind.
-  if (run.swings === 0) earnLine(w, 0);
+  // Only a real gate: not a penalty zone or a break, which can be outlasted without a fight.
+  if (run.swings === 0 && w.gateKind !== "penalty" && w.gateKind !== "break") earnLine(w, 0);
 
   if (w.gateKind === "penalty") {
     pr.penaltyPending = false;
@@ -1020,7 +1023,7 @@ export function settleDeath(w: World): void {
   run.books = [];
   if (w.gateKind === "tower") run.summary.unshift(`You fell on floor ${w.towerFloor} of the tower. Best: floor ${pr.towerBest}.`);
   if (w.gateKind === "clock") run.summary.unshift(`You fell on floor ${w.towerFloor} of the time trial. Best: floor ${pr.clockBest}.`);
-  if (w.gateKind === "rush") run.summary.unshift(`You fell to master ${w.rushIdx + 1} of ${RANK_IDS.length} in the boss rush.`);
+  if (w.gateKind === "rush") run.summary.unshift(`You fell to master ${w.rushIdx + 1} of ${RUSH.rounds.length} in the boss rush.`);
   // Dying in the penalty zone still settles the debt; so does a lost break.
   if (w.gateKind === "penalty") pr.penaltyPending = false;
   if (w.gateKind === "break") {
@@ -1219,7 +1222,8 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
     }
     case "page":
       if (arg !== "+" && arg !== "-") return null;
-      w.invPage = Math.max(0, w.invPage + (arg === "+" ? 1 : -1));
+      // Never past the last page, so one click back always moves.
+      w.invPage = Math.max(0, Math.min(bagPage(w).pages - 1, w.invPage + (arg === "+" ? 1 : -1)));
       return null;
     case "ultpick": {
       // Step Y to the next ultimate among the worn mythics.
@@ -1330,6 +1334,11 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       const slot = arg as EquipSlot;
       const old = EQUIP_SLOTS.includes(slot) ? pr.equipped[slot] : undefined;
       if (!old) return null;
+      // A full bag has no room for it: it stays worn rather than be lost.
+      if (pr.inventory.length >= DROPS.bagSize) {
+        w.notices.push({ title: "BAG FULL", body: "Sell or drop something first.", life: 3 });
+        return null;
+      }
       delete pr.equipped[slot];
       pr.inventory.push(old);
       // Never left holding an empty hand while the other slot has a weapon.

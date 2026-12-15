@@ -6,3 +6,4 @@ dist
 *.zip
 dist-sim
 __pycache__/
+.claude/worktrees/
