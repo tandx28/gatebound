@@ -1,12 +1,14 @@
+// @ts-expect-error Node's own types are not installed; vitest runs these tests in Node.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CREATURES } from "./models";
 
 /** The JSON part of a .glb file: names of its nodes, materials and clips. */
 function gltf(file: string): { nodes: { name?: string }[]; materials?: { name?: string }[]; animations?: { name?: string }[] } {
-  const buf = readFileSync(file);
-  const length = buf.readUInt32LE(12);
-  return JSON.parse(buf.subarray(20, 20 + length).toString("utf8"));
+  const buf: Uint8Array = readFileSync(file);
+  // A .glb: a 12-byte header, then the JSON chunk's length, its type, and the JSON.
+  const length = new DataView(buf.buffer, buf.byteOffset, buf.byteLength).getUint32(12, true);
+  return JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + length)));
 }
 
 describe("the Blender-made models", () => {
