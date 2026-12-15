@@ -519,6 +519,8 @@ describe("penalty zone", () => {
     const w = createWorld(seeded(5));
     w.profile.penaltyPending = true;
     w.profile.gold = 100;
+    // Not the first penalty zone, which is deliberately gentler (see polish.test.ts).
+    w.profile.penalties = 1;
     enterPenalty(w);
     return { w, c: new FakeControls() };
   }
