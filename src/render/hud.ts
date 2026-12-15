@@ -6,6 +6,7 @@ import {
   NGPLUS,
   ECHO,
   KINDS,
+  BINDABLE,
   ORDER_TEXT,
   PENALTY,
   PLAYER,
@@ -80,22 +81,181 @@ type Ctx = CanvasRenderingContext2D;
 /** Sim position and height to view coordinates. */
 export type Project = (x: number, y: number, height?: number) => { x: number; y: number };
 
+/** Text colours, brightest first. DIM is still readable on the panels (about 3.5:1). */
+const TEXT = "#cfe4ff";
+const TEXT2 = "#9fc8ff";
+const MUTED = "#7a96c4";
+const DIM = "#5a6f96";
+/** Spacing scale: every padding and gap on the overlay is one of these. */
+const PAD = 12;
+
 /** Cursor position in view coordinates, for hover states. */
 const mouse = { x: 0, y: 0 };
 
-function panel(ctx: Ctx, x: number, y: number, w: number, h: number): void {
-  ctx.fillStyle = "rgba(8,16,34,0.82)";
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+
+/**
+ * A System window: a dark gradient body, a thin edge, a lit top line and
+ * bracket corners. Every panel on the overlay uses it, so they read as one set.
+ */
+function panel(ctx: Ctx, x: number, y: number, w: number, h: number, edge = BLUE): void {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "rgba(14,26,52,0.9)");
+  g.addColorStop(1, "rgba(5,10,22,0.9)");
+  ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = BLUE;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * 0.55;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.globalAlpha = a;
+  // A faint lit line just inside the top edge, as on a bevelled plate.
+  ctx.fillStyle = "rgba(160,210,255,0.08)";
+  ctx.fillRect(x + 1, y + 1, w - 2, 1);
+  corners(ctx, x, y, w, h, edge === BLUE ? CYAN : edge);
 }
 
+/** Bracket corners: short bright strokes at each corner of a box. */
+function corners(ctx: Ctx, x: number, y: number, w: number, h: number, color: string): void {
+  const k = Math.min(10, w / 4, h / 4);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const [cx, cy, dx, dy] of [
+    [x, y, 1, 1],
+    [x + w, y, -1, 1],
+    [x, y + h, 1, -1],
+    [x + w, y + h, -1, -1],
+  ]) {
+    ctx.moveTo(cx + dx * k, cy + dy);
+    ctx.lineTo(cx + dx, cy + dy);
+    ctx.lineTo(cx + dx, cy + dy * k);
+  }
+  ctx.stroke();
+}
+
+/** A gauge: a recessed track, the fill with a sheen on its top half. */
 function bar(ctx: Ctx, x: number, y: number, w: number, h: number, frac: number, color: string): void {
-  ctx.fillStyle = "#1a2540";
+  ctx.fillStyle = "#0c1428";
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = color;
-  ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+  const fw = w * clamp01(frac);
+  ctx.fillRect(x, y, fw, h);
+  if (h >= 4 && fw > 0) {
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(x, y, fw, Math.ceil(h / 2.5));
+  }
+  ctx.strokeStyle = "rgba(58,160,255,0.28)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+}
+
+/** Cut `text` to `max` pixels in the current font, ending in an ellipsis when it was cut. */
+function fit(ctx: Ctx, text: string, max: number): string {
+  if (max <= 0) return "";
+  if (ctx.measureText(text).width <= max) return text;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ctx.measureText(`${text.slice(0, mid).trimEnd()}…`).width <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  return `${text.slice(0, lo).trimEnd()}…`;
+}
+
+/** A keycap: the key's name in a small box. Returns its width so text can follow it. */
+function keycap(ctx: Ctx, key: string, x: number, baseline: number, color = TEXT2): number {
+  ctx.save();
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.textAlign = "left";
+  const w = Math.max(16, ctx.measureText(key).width + 8);
+  ctx.fillStyle = "rgba(4,8,18,0.85)";
+  ctx.fillRect(x, baseline - 11, w, 15);
+  ctx.strokeStyle = color;
+  ctx.globalAlpha *= 0.6;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, baseline - 10.5, w - 1, 14);
+  ctx.restore();
+  ctx.save();
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillStyle = color;
+  ctx.fillText(key, x + (w - ctx.measureText(key).width) / 2, baseline);
+  ctx.restore();
+  return w;
+}
+
+/** A keycap and a label after it, on one baseline; right-aligned when `right` is set. */
+function keyed(ctx: Ctx, key: string, label: string, x: number, baseline: number, color: string, right = false): void {
+  ctx.font = `bold 12px ${FONT}`;
+  ctx.save();
+  ctx.font = `bold 10px ${FONT}`;
+  const kw = Math.max(16, ctx.measureText(key).width + 8);
+  ctx.restore();
+  const lw = ctx.measureText(label).width;
+  const x0 = right ? x - kw - 6 - lw : x;
+  keycap(ctx, key, x0, baseline, color);
+  ctx.textAlign = "left";
+  ctx.fillStyle = color;
+  ctx.fillText(label, x0 + kw + 6, baseline);
+}
+
+/**
+ * What the gauges showed last frame, so they ease toward the state instead of
+ * jumping, and a hit leaves a pale chip that drains after it. Drawing only:
+ * nothing here feeds back into the game.
+ */
+const shown = {
+  world: null as World | null,
+  at: 0,
+  hp: 1,
+  hpLag: 1,
+  mana: 1,
+  xp: 0,
+  level: 0,
+  flash: 0,
+  bossHp: 1,
+  bossLag: 1,
+  boss: null as object | null,
+};
+
+/** Move `from` toward `to` at a rate that does not depend on the frame rate. */
+const ease = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
+
+function updateShown(w: World): void {
+  const now = performance.now();
+  const p = w.player;
+  const hp = clamp01(p.hp / p.d.maxHp);
+  const mana = clamp01(p.mana / p.d.maxMana);
+  const need = xpToNext(p.prog.level);
+  const xp = need === Infinity ? 1 : clamp01(p.prog.xp / need);
+  if (shown.world !== w) {
+    Object.assign(shown, { world: w, hp, hpLag: hp, mana, xp, level: p.prog.level, flash: 0 });
+    shown.at = now;
+  }
+  const dt = Math.min(0.1, (now - shown.at) / 1000);
+  shown.at = now;
+  if (hp < shown.hp - 0.001) shown.flash = 1;
+  shown.flash = Math.max(0, shown.flash - dt * 2.5);
+  shown.hp = ease(shown.hp, hp, dt, 18);
+  // The chip waits a moment, then drains; a heal moves it up at once.
+  shown.hpLag = hp > shown.hpLag ? hp : shown.flash > 0.4 ? shown.hpLag : ease(shown.hpLag, hp, dt, 4);
+  shown.mana = ease(shown.mana, mana, dt, 14);
+  // A new level starts the bar from empty instead of sweeping it backwards.
+  if (p.prog.level !== shown.level) {
+    shown.level = p.prog.level;
+    shown.xp = 0;
+  }
+  shown.xp = ease(shown.xp, xp, dt, 8);
+  const boss = w.enemies.find((e) => e.boss);
+  if (boss) {
+    const f = clamp01(boss.hp / boss.maxHp);
+    if (shown.boss !== boss) Object.assign(shown, { boss, bossHp: f, bossLag: f });
+    shown.bossHp = ease(shown.bossHp, f, dt, 16);
+    shown.bossLag = f > shown.bossLag ? f : ease(shown.bossLag, f, dt, 2.5);
+  } else shown.boss = null;
 }
 
 function drawWorldLabels(ctx: Ctx, w: World, project: Project): void {
@@ -144,26 +304,71 @@ function drawWorldLabels(ctx: Ctx, w: World, project: Project): void {
 function drawVitals(ctx: Ctx, w: World): void {
   const p = w.player;
   const need = xpToNext(p.prog.level);
-  panel(ctx, 20, 20, 280, 112);
+  const x = 20;
+  const y = 20;
+  panel(ctx, x, y, 280, 112);
+  // A hit flashes the window's edge red for a moment.
+  if (shown.flash > 0) {
+    ctx.strokeStyle = `rgba(255,70,90,${shown.flash * 0.9})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, 278, 110);
+  }
+  const lx = x + 14;
+  const bx = x + 46;
+  const bw = 220;
   ctx.textAlign = "left";
-  ctx.font = `bold 13px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
-  ctx.fillText(`LV ${p.prog.level}`, 34, 42);
-  ctx.fillStyle = "#9fc8ff";
-  ctx.fillText(`HP ${p.hp} / ${p.d.maxHp}`, 96, 42);
-  bar(ctx, 34, 50, 252, 10, p.hp / p.d.maxHp, p.hp / p.d.maxHp > 0.34 ? "#ff5a60" : "#ff2030");
-  bar(ctx, 34, 66, 252, 6, p.mana / p.d.maxMana, "#4f7bff");
-  bar(ctx, 34, 78, 252, 4, 1 - p.dashCd / PLAYER.dashCooldown, p.dashCd > 0 ? "#2f6f8f" : CYAN);
-  bar(ctx, 34, 88, 252, 4, need === Infinity ? 1 : p.prog.xp / need, GOLD);
-  ctx.font = `10px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
-  ctx.fillText(need === Infinity ? "MAX LEVEL" : `EXP ${p.prog.xp} / ${need}`, 34, 108);
+  ctx.font = `bold 14px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  ctx.fillText(`LV ${p.prog.level}`, lx, y + 21);
   if (p.prog.points > 0) {
     // Pulse so unspent points are hard to miss.
-    ctx.fillStyle = `rgba(255,216,74,${0.6 + 0.4 * Math.sin(performance.now() / 180)})`;
-    ctx.textAlign = "right";
-    ctx.fillText(`[C] ${p.prog.points} POINT${p.prog.points > 1 ? "S" : ""}`, 286, 108);
+    const k = 0.6 + 0.4 * Math.sin(performance.now() / 180);
+    keyed(ctx, keyName(boundKey(w, "KeyC")), `${p.prog.points} POINT${p.prog.points > 1 ? "S" : ""}`, x + 266, y + 21, `rgba(255,216,74,${k})`, true);
   }
+  const label = (text: string, baseline: number) => {
+    ctx.textAlign = "left";
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.fillStyle = MUTED;
+    ctx.fillText(text, lx, baseline);
+  };
+  const value = (text: string, baseline: number) => {
+    ctx.textAlign = "right";
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(4,6,11,0.85)";
+    ctx.strokeText(text, bx + bw - 4, baseline);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, bx + bw - 4, baseline);
+  };
+
+  // Health: the pale chip is what the last hit took, draining after it.
+  const low = p.hp / p.d.maxHp <= 0.34;
+  label("HP", y + 42);
+  bar(ctx, bx, y + 32, bw, 13, shown.hpLag, "rgba(255,220,220,0.55)");
+  ctx.fillStyle = low ? "#ff2030" : "#ff5a60";
+  ctx.fillRect(bx, y + 32, bw * shown.hp, 13);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(bx, y + 32, bw * shown.hp, 5);
+  if (shown.flash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${shown.flash * 0.35})`;
+    ctx.fillRect(bx, y + 32, bw, 13);
+  }
+  value(`${low ? "LOW  " : ""}${p.hp} / ${p.d.maxHp}`, y + 42);
+
+  label("MP", y + 60);
+  bar(ctx, bx, y + 51, bw, 11, shown.mana, "#4f7bff");
+  value(`${Math.floor(p.mana)} / ${p.d.maxMana}`, y + 60);
+
+  const dashReady = p.dashCd <= 0;
+  label("DASH", y + 74);
+  bar(ctx, bx, y + 69, bw, 4, 1 - p.dashCd / PLAYER.dashCooldown, dashReady ? CYAN : "#2f6f8f");
+
+  label("EXP", y + 86);
+  bar(ctx, bx, y + 81, bw, 4, shown.xp, GOLD);
+  ctx.textAlign = "left";
+  ctx.font = `10px ${FONT}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText(need === Infinity ? "MAX LEVEL" : `${p.prog.xp.toLocaleString("en-US")} / ${need.toLocaleString("en-US")} to level ${p.prog.level + 1}`, bx, y + 102);
 }
 
 /** Ailments on the player, as small labelled chips by the health panel. */
@@ -183,163 +388,216 @@ function drawAilments(ctx: Ctx, w: World): void {
   ctx.font = `bold 11px ${FONT}`;
   for (const [label, color] of chips) {
     const cw = ctx.measureText(label).width + 16;
-    ctx.fillStyle = "rgba(4,6,11,0.8)";
-    ctx.fillRect(x, 234, cw, 22);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x + 0.5, 234.5, cw, 22);
+    panel(ctx, x, 234, cw, 22, color);
     ctx.fillStyle = color;
     ctx.fillText(label, x + 8, 249);
     x += cw + 8;
   }
 }
 
+/** One square of the skill bar, as the bar needs it drawn. */
+interface Slot {
+  key: string;
+  name: string;
+  /** Edge and key colour when ready. */
+  accent: string;
+  /** Fraction of the cooldown still to run, 0 when ready. */
+  cd: number;
+  /** Seconds left, shown while cooling. */
+  left: number;
+  state: "ready" | "lit" | "poor" | "locked" | "empty";
+  /** Top-right corner: skill rank, or the level it opens at. */
+  corner?: string;
+  /** Pulse the edge: an ultimate that is charged. */
+  pulse?: boolean;
+}
+
+const SLOT = 60;
+const SLOT_GAP = 10;
+
+function drawSlot(ctx: Ctx, x: number, y: number, s: Slot): void {
+  const off = s.state === "locked" || s.state === "empty";
+  panel(ctx, x, y, SLOT, SLOT, off ? "#2a3a5c" : s.state === "lit" ? GOLD : s.accent === TEXT ? BLUE : s.accent);
+  const cx = x + SLOT / 2;
+  const cy = y + SLOT / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 1, y + 1, SLOT - 2, SLOT - 2);
+  ctx.clip();
+  if (s.state === "poor") {
+    // Not enough mana: a red wash, and the words, not the colour alone.
+    ctx.fillStyle = "rgba(255,60,80,0.18)";
+    ctx.fillRect(x, y, SLOT, SLOT);
+  }
+  if (s.cd > 0) {
+    // The cooldown sweeps clockwise from twelve o'clock, uncovering the slot.
+    ctx.fillStyle = "rgba(2,4,10,0.72)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, SLOT, -Math.PI / 2 + (1 - s.cd) * Math.PI * 2, Math.PI * 1.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  if (s.pulse) {
+    ctx.strokeStyle = `rgba(255,90,122,${0.5 + 0.5 * Math.sin(performance.now() / 160)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1.5, y + 1.5, SLOT - 3, SLOT - 3);
+  }
+
+  ctx.textAlign = "center";
+  if (s.cd > 0) {
+    // Cooling: the seconds in the middle, the key small in the corner.
+    keycap(ctx, s.key, x + 4, y + 15, MUTED);
+    ctx.font = `bold 17px ${FONT}`;
+    ctx.fillStyle = TEXT;
+    ctx.textAlign = "center";
+    ctx.fillText(s.left >= 10 ? String(Math.ceil(s.left)) : s.left.toFixed(1), cx, cy + 10);
+  } else {
+    ctx.font = `bold ${s.key.length > 2 ? 14 : 20}px ${FONT}`;
+    ctx.fillStyle = off ? DIM : s.state === "lit" ? GOLD : s.state === "poor" ? "#8a9cc0" : s.accent;
+    ctx.fillText(fit(ctx, s.key, SLOT - 8), cx, cy + (s.state === "ready" || s.state === "lit" ? 7 : 2));
+  }
+  if (s.state === "poor" || s.state === "locked" || s.state === "empty") {
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.fillStyle = s.state === "poor" ? "#ff8a96" : DIM;
+    ctx.fillText(s.state === "poor" ? "NO MP" : s.state === "locked" ? "LOCKED" : "EMPTY", cx, y + SLOT - 7);
+  }
+  if (s.corner) {
+    ctx.textAlign = "right";
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.fillStyle = s.state === "locked" ? DIM : GOLD;
+    ctx.fillText(s.corner, x + SLOT - 5, y + 13);
+  }
+  // The name under the square, cut to the square and its gap.
+  ctx.textAlign = "center";
+  ctx.font = `10px ${FONT}`;
+  ctx.fillStyle = off ? DIM : s.state === "lit" ? GOLD : MUTED;
+  ctx.fillText(fit(ctx, s.name, SLOT + SLOT_GAP - 2), cx, y + SLOT + 13);
+}
+
 function drawSkills(ctx: Ctx, w: World): void {
   const p = w.player;
-  const size = 58;
-  const gap = 12;
-  // Only the open slots, then the class power on H once there is a class.
-  const open = w.profile.loadout.map((id, i) => ({ id, i })).filter(({ i }) => slotOpen(w.profile, i));
-  const power = w.profile.classUnlocked;
-  const ult = w.practice?.power ?? ultimateOf(w.profile);
-  const count = open.length + (power ? 1 : 0) + (ult ? 1 : 0);
-  if (ult) {
-    // The mythic's ultimate on Y: rose-red, and burning when ready.
-    const x = VIEW_W / 2 + (size * count + gap * (count - 1)) / 2 - size;
-    const yy = VIEW_H - 96;
-    panel(ctx, x, yy, size, size);
-    const cd = w.player.ultCd;
-    if (cd > 0) {
-      ctx.fillStyle = "rgba(4,6,11,0.7)";
-      const h = size * Math.min(1, cd / ULT.charge);
-      ctx.fillRect(x + 1, yy + size - h, size - 1, h);
-    } else {
-      ctx.strokeStyle = `rgba(255,90,122,${0.5 + 0.5 * Math.sin(performance.now() / 160)})`;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 1.5, yy + 1.5, size - 2, size - 2);
-    }
-    ctx.textAlign = "center";
-    ctx.font = `bold 20px ${FONT}`;
-    ctx.fillStyle = cd > 0 ? "#56719c" : "#ff8fa3";
-    ctx.fillText(keyName(boundKey(w, "KeyY")), x + size / 2, yy + 28);
-    ctx.font = `9px ${FONT}`;
-    ctx.fillStyle = "#c07088";
-    ctx.fillText(cd > 0 ? `${Math.ceil(cd)} s` : "ULTIMATE", x + size / 2, yy + 46);
-  }
-  const x0 = VIEW_W / 2 - (size * count + gap * (count - 1)) / 2;
-  const y = VIEW_H - 96;
-  if (power) {
-    const x = x0 + open.length * (size + gap);
-    const c = CLASSES[w.profile.cls];
-    panel(ctx, x, y, size, size);
-    const cd = w.armyCd;
-    if (cd > 0) {
-      ctx.fillStyle = "rgba(4,6,11,0.7)";
-      const h = size * Math.min(1, cd / c.cooldown);
-      ctx.fillRect(x + 1, y + size - h, size - 1, h);
-    }
-    const lit = w.player.bulwarkT > 0 || w.player.overflowT > 0 || w.legionT > 0;
-    ctx.textAlign = "center";
-    ctx.font = `bold 20px ${FONT}`;
-    ctx.fillStyle = cd > 0 ? "#56719c" : lit ? GOLD : "#b9a4ff";
-    ctx.fillText(keyName(boundKey(w, "KeyH")), x + size / 2, y + 28);
-    // The power's whole name, shrunk to fit the box like the skills' names.
-    const label = cd > 0 ? cd.toFixed(1) : c.power.toUpperCase();
-    ctx.font = `10px ${FONT}`;
-    if (ctx.measureText(label).width > size - 6) ctx.font = `${Math.max(6, Math.floor((10 * (size - 6)) / ctx.measureText(label).width))}px ${FONT}`;
-    ctx.fillStyle = "#8f80c8";
-    ctx.fillText(label, x + size / 2, y + 46);
-  }
-  open.forEach(({ id, i }, n) => {
-    const x = x0 + n * (size + gap);
-    panel(ctx, x, y, size, size);
-    ctx.textAlign = "center";
+  const slots: Slot[] = [];
+  // The open slots, then the class power on H once there is a class, then the ultimate.
+  w.profile.loadout.forEach((id, i) => {
+    if (!slotOpen(w.profile, i)) return;
+    const slot = SKILL_SLOTS[i];
+    const key = BINDABLE.some(([a]) => a === slot.code) ? keyName(boundKey(w, slot.code)) : slot.key;
     if (!id) {
-      ctx.fillStyle = "#34507f";
-      ctx.font = `bold 14px ${FONT}`;
-      ctx.fillText(SKILL_SLOTS[i].key, x + size / 2, y + 28);
-      ctx.font = `10px ${FONT}`;
-      ctx.fillText("EMPTY", x + size / 2, y + 44);
+      slots.push({ key, name: "", accent: TEXT, cd: 0, left: 0, state: "empty" });
       return;
     }
     const s = SKILLS[id];
-    const locked = p.prog.level < s.level;
-    const cd = p.skillCd[id];
-    const poor = p.mana < s.mana;
-    if (locked) {
-      ctx.fillStyle = "#4a5f85";
-      ctx.font = `bold 11px ${FONT}`;
-      ctx.fillText("LOCKED", x + size / 2, y + 28);
-      ctx.font = `10px ${FONT}`;
-      ctx.fillText(`LV ${s.level}`, x + size / 2, y + 44);
+    const rank = w.profile.skillRanks[id];
+    if (p.prog.level < s.level) {
+      slots.push({ key, name: s.name, accent: TEXT, cd: 0, left: 0, state: "locked", corner: `LV${s.level}` });
       return;
     }
-    if (cd > 0) {
-      ctx.fillStyle = "rgba(4,6,11,0.7)";
-      const h = size * Math.min(1, cd / s.cooldown);
-      ctx.fillRect(x + 1, y + size - h, size - 1, h);
-    }
+    const cd = p.skillCd[id];
     const lit = (id === "surge" && p.surgeT > 0) || (id === "rally" && w.rallyT > 0) || (id === "domain" && w.domainT > 0);
-    ctx.font = `bold ${SKILL_SLOTS[i].key.length > 1 ? 14 : 20}px ${FONT}`;
-    ctx.fillStyle = cd > 0 || poor ? "#56719c" : lit ? GOLD : "#cfe4ff";
-    ctx.fillText(SKILL_SLOTS[i].key, x + size / 2, y + 28);
-    // Skill rank, raised by skill books.
-    const rank = w.profile.skillRanks[id];
-    if (rank > 1) {
-      ctx.textAlign = "right";
-      ctx.font = `bold 10px ${FONT}`;
-      ctx.fillStyle = GOLD;
-      ctx.fillText(rank === 2 ? "II" : "III", x + size - 5, y + 13);
-      ctx.textAlign = "center";
-    }
-    const label = cd > 0 ? cd.toFixed(1) : s.name.toUpperCase();
-    // Long names shrink to fit the box rather than spill into the next one.
-    ctx.font = `10px ${FONT}`;
-    if (ctx.measureText(label).width > size - 6) ctx.font = `${Math.max(6, Math.floor((10 * (size - 6)) / ctx.measureText(label).width))}px ${FONT}`;
-    ctx.fillStyle = poor ? "#ff5a60" : "#6f8fbf";
-    ctx.fillText(label, x + size / 2, y + 46);
+    slots.push({
+      key,
+      name: s.name,
+      accent: TEXT,
+      cd: cd > 0 ? clamp01(cd / s.cooldown) : 0,
+      left: cd,
+      state: p.mana < s.mana ? "poor" : lit ? "lit" : "ready",
+      corner: rank > 1 ? (rank === 2 ? "II" : "III") : undefined,
+    });
   });
+  if (w.profile.classUnlocked) {
+    const c = CLASSES[w.profile.cls];
+    const lit = w.player.bulwarkT > 0 || w.player.overflowT > 0 || w.legionT > 0;
+    slots.push({ key: keyName(boundKey(w, "KeyH")), name: c.power, accent: "#b9a4ff", cd: w.armyCd > 0 ? clamp01(w.armyCd / c.cooldown) : 0, left: w.armyCd, state: lit ? "lit" : "ready" });
+  }
+  const ult = w.practice?.power ?? ultimateOf(w.profile);
+  if (ult) {
+    // The mythic's ultimate: rose-red, and burning when ready.
+    const cd = w.player.ultCd;
+    slots.push({ key: keyName(boundKey(w, "KeyY")), name: ULTIMATES[ult].name, accent: "#ff8fa3", cd: cd > 0 ? clamp01(cd / ULT.charge) : 0, left: cd, state: "ready", pulse: cd <= 0 });
+  }
+  const x0 = VIEW_W / 2 - (SLOT * slots.length + SLOT_GAP * (slots.length - 1)) / 2;
+  slots.forEach((s, n) => drawSlot(ctx, x0 + n * (SLOT + SLOT_GAP), SKILL_BAR_Y, s));
 }
+
+/** Top of the skill bar; its names sit under it, the help line under those. */
+const SKILL_BAR_Y = VIEW_H - 100;
 
 function drawMinimap(ctx: Ctx, w: World): void {
   const d = w.dungeon;
   if (!d || d.rooms.length < 2) return;
   const cw = 26;
   const ch = 18;
-  const gap = 6;
+  const gap = 8;
   const xs = d.rooms.map((r) => r.gx);
   const ys = d.rooms.map((r) => r.gy);
   const minX = Math.min(...xs);
   const minY = Math.min(...ys);
   const cols = Math.max(...xs) - minX + 1;
   const rows = Math.max(...ys) - minY + 1;
-  const pw = Math.max(118, cols * (cw + gap) + 22);
-  const ph = rows * (ch + gap) + 44;
+  const pw = Math.max(132, cols * (cw + gap) - gap + PAD * 2);
+  const ph = rows * (ch + gap) - gap + 40 + PAD;
   const px = VIEW_W - 20 - pw;
-  panel(ctx, px, 20, pw, ph);
+  const py = 20;
+  panel(ctx, px, py, pw, ph);
   ctx.textAlign = "left";
   ctx.font = `bold 11px ${FONT}`;
   ctx.fillStyle = RANK_CSS[w.rank];
-  ctx.fillText(`RANK ${w.rank} GATE`, px + 12, 38);
+  ctx.fillText(`RANK ${w.rank} GATE`, px + PAD, py + 20);
+  ctx.textAlign = "right";
+  ctx.font = `10px ${FONT}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText(`${d.rooms.filter((r) => r.cleared).length}/${d.rooms.length}`, px + pw - PAD, py + 20);
+  ctx.strokeStyle = "rgba(58,160,255,0.2)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(px + PAD, py + 28.5);
+  ctx.lineTo(px + pw - PAD, py + 28.5);
+  ctx.stroke();
 
+  const ox = px + PAD;
+  const oy = py + 40;
+  // Only rooms seen, or next to one seen, are drawn.
+  const known = (id: number) => {
+    const r = d.rooms[id];
+    return r.visited || Object.values(r.doors).some((n) => d.rooms[n!].visited);
+  };
+  const at = (r: { gx: number; gy: number }) => ({ x: ox + (r.gx - minX) * (cw + gap), y: oy + (r.gy - minY) * (ch + gap) });
+  // Corridors first, so rooms sit on top of them.
+  ctx.fillStyle = "#34507f";
   for (const r of d.rooms) {
-    // Only rooms seen, or next to one seen, are drawn.
-    const known = r.visited || Object.values(r.doors).some((id) => d.rooms[id!].visited);
-    if (!known) continue;
-    const x = px + 12 + (r.gx - minX) * (cw + gap);
-    const y = 48 + (r.gy - minY) * (ch + gap);
+    if (!known(r.id)) continue;
+    const { x, y } = at(r);
+    if (r.doors.e !== undefined && known(r.doors.e)) ctx.fillRect(x + cw, y + ch / 2 - 1, gap, 2);
+    if (r.doors.s !== undefined && known(r.doors.s)) ctx.fillRect(x + cw / 2 - 1, y + ch, 2, gap);
+  }
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 220);
+  for (const r of d.rooms) {
+    if (!known(r.id)) continue;
+    const { x, y } = at(r);
     const here = r.id === w.roomId;
-    ctx.fillStyle = here ? CYAN : r.kind === "boss" ? "#ff3355" : r.visited ? "#34507f" : "#182338";
+    const boss = r.kind === "boss";
+    ctx.fillStyle = here ? "rgba(94,230,255,0.35)" : boss ? "rgba(255,51,85,0.28)" : r.visited ? "#1e3358" : "#0c1428";
     ctx.fillRect(x, y, cw, ch);
-    if (r.kind === "boss" && !here) {
-      ctx.fillStyle = "#04060b";
-      ctx.textAlign = "center";
-      ctx.font = `bold 11px ${FONT}`;
+    ctx.strokeStyle = here ? CYAN : boss ? RED : r.visited ? "#4a6fa8" : "#2a3a5c";
+    ctx.lineWidth = here ? 2 : 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+    ctx.textAlign = "center";
+    ctx.font = `bold 11px ${FONT}`;
+    if (here) {
+      // You are here: a dot as well as the colour.
+      ctx.fillStyle = `rgba(230,250,255,${pulse})`;
+      ctx.beginPath();
+      ctx.arc(x + cw / 2, y + ch / 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (boss) {
+      ctx.fillStyle = "#ffb0bc";
       ctx.fillText("!", x + cw / 2, y + 13);
+    } else if (r.cleared) {
+      ctx.fillStyle = "#4a6fa8";
+      ctx.fillRect(x + cw / 2 - 4, y + ch / 2 - 1, 8, 2);
     }
-    ctx.fillStyle = "#34507f";
-    if (r.doors.e !== undefined) ctx.fillRect(x + cw, y + ch / 2 - 1, gap, 2);
-    if (r.doors.s !== undefined) ctx.fillRect(x + cw / 2 - 1, y + ch, 2, gap);
   }
 }
 
@@ -348,39 +606,90 @@ function drawBossBar(ctx: Ctx, w: World): void {
   if (!boss) return;
   const bw = 520;
   const x = VIEW_W / 2 - bw / 2;
+  const phases = PHASES[boss.kind] ?? 2;
   ctx.textAlign = "center";
-  ctx.font = `bold 14px ${FONT}`;
+  ctx.font = `bold 15px ${FONT}`;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(4,6,11,0.85)";
+  const name = KINDS[boss.kind].name.toUpperCase();
+  ctx.strokeText(name, VIEW_W / 2, 36);
   ctx.fillStyle = "#ffd0d4";
-  ctx.fillText(KINDS[boss.kind].name.toUpperCase(), VIEW_W / 2, 38);
-  ctx.fillStyle = "rgba(4,6,11,0.8)";
-  ctx.fillRect(x - 2, 46, bw + 4, 14);
-  bar(ctx, x, 48, bw, 10, boss.hp / boss.maxHp, boss.phase === 2 ? "#ff2030" : "#ff5a60");
+  ctx.fillText(name, VIEW_W / 2, 36);
+  // Stage pips at the right end of the name line: one lit for each stage reached.
+  for (let i = 0; i < phases; i++) {
+    const px = x + bw - (phases - i) * 14 + 4;
+    ctx.fillStyle = i < boss.phase ? "#ff5a60" : "#0c1428";
+    ctx.strokeStyle = i < boss.phase ? "#ffb0b4" : "#5a3040";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + 5, 26);
+    ctx.lineTo(px + 10, 31);
+    ctx.lineTo(px + 5, 36);
+    ctx.lineTo(px, 31);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // The stage in words too, at the left end.
+  ctx.textAlign = "left";
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.fillStyle = "#c08890";
+  ctx.fillText(`STAGE ${boss.phase} / ${phases}`, x, 36);
+  ctx.fillStyle = "rgba(4,6,11,0.85)";
+  ctx.fillRect(x - 3, 43, bw + 6, 16);
+  bar(ctx, x, 46, bw, 10, shown.bossLag, "rgba(255,220,220,0.5)");
+  ctx.fillStyle = boss.phase >= 2 ? "#ff2030" : "#ff5a60";
+  ctx.fillRect(x, 46, bw * shown.bossHp, 10);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(x, 46, bw * shown.bossHp, 4);
+  corners(ctx, x - 3, 43, bw + 6, 16, "#ff5a60");
   // A tick at each phase change.
   ctx.fillStyle = "#04060b";
-  const phases = PHASES[boss.kind] ?? 2;
-  for (let i = 1; i < phases; i++) ctx.fillRect(x + (bw * i) / phases - 1, 48, 2, 10);
+  for (let i = 1; i < phases; i++) ctx.fillRect(x + (bw * i) / phases - 1, 46, 2, 10);
   if (boss.guard > 0) {
     ctx.textAlign = "center";
-    ctx.font = `bold 10px ${FONT}`;
+    ctx.font = `bold 11px ${FONT}`;
     ctx.fillStyle = "#d0d8e8";
     ctx.fillText("GUARD UP: break it", VIEW_W / 2, 72);
   }
 }
 
+/** When each notice was first drawn, so it can slide in; drawing only. */
+const noticeSeen = new WeakMap<object, number>();
+
+/**
+ * System notices, newest last, stacked under the boss bar. Each fits its
+ * text (wrapping a long body) and the stack moves up smoothly as one goes.
+ */
 function drawNotices(ctx: Ctx, w: World): void {
-  w.notices.slice(0, NOTICES_SHOWN).forEach((n, i) => {
-    const y = 130 + i * 84;
-    ctx.globalAlpha = Math.min(1, n.life * 2);
-    panel(ctx, VIEW_W / 2 - 250, y, 500, 70);
-    ctx.textAlign = "center";
-    ctx.font = `bold 18px ${FONT}`;
-    ctx.fillStyle = GOLD;
-    ctx.fillText(n.title, VIEW_W / 2, y + 28);
+  const now = performance.now();
+  const nw = 520;
+  const x = VIEW_W / 2 - nw / 2;
+  let y = w.mode === "select" ? 118 : Math.max(118, alertsBottom + 6);
+  for (const n of w.notices.slice(0, NOTICES_SHOWN)) {
+    if (!noticeSeen.has(n)) noticeSeen.set(n, now);
+    const age = (now - noticeSeen.get(n)!) / 1000;
+    const enter = clamp01(age / 0.22);
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#cfe4ff";
-    ctx.fillText(n.body, VIEW_W / 2, y + 52);
-  });
-  ctx.globalAlpha = 1;
+    const body = wrap(ctx, n.body, nw - PAD * 4).slice(0, 3);
+    const h = 44 + body.length * 18;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, n.life * 2) * enter;
+    ctx.translate(0, (1 - enter) * -14);
+    panel(ctx, x, y, nw, h, GOLD);
+    // A short gold rule under the title, as on a System window.
+    ctx.fillStyle = "rgba(255,216,74,0.35)";
+    ctx.fillRect(VIEW_W / 2 - 60, y + 34, 120, 1);
+    ctx.textAlign = "center";
+    ctx.font = `bold 17px ${FONT}`;
+    ctx.fillStyle = GOLD;
+    ctx.fillText(fit(ctx, n.title, nw - PAD * 2), VIEW_W / 2, y + 26);
+    ctx.font = `13px ${FONT}`;
+    ctx.fillStyle = TEXT;
+    body.forEach((t, i) => ctx.fillText(t, VIEW_W / 2, y + 54 + i * 18));
+    ctx.restore();
+    y += (h + 8) * Math.min(1, n.life * 2);
+  }
 }
 
 function drawStatus(ctx: Ctx, w: World): void {
@@ -398,7 +707,7 @@ function drawStatus(ctx: Ctx, w: World): void {
   const right = s.x + s.w - 36;
   ctx.textAlign = "center";
   ctx.font = `bold 22px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.fillText("STATUS", VIEW_W / 2, s.y + 44);
   ctx.strokeStyle = "rgba(58,160,255,0.4)";
   ctx.beginPath();
@@ -408,7 +717,7 @@ function drawStatus(ctx: Ctx, w: World): void {
 
   ctx.font = `14px ${FONT}`;
   ctx.textAlign = "left";
-  ctx.fillStyle = "#9fc8ff";
+  ctx.fillStyle = TEXT2;
   // Two columns that never meet: who the hunter is on the left, the gauges on the right.
   const col = s.x + 290;
   ctx.fillText(`LEVEL  ${p.prog.level}`, left, s.y + 92);
@@ -430,16 +739,16 @@ function drawStatus(ctx: Ctx, w: World): void {
     const y = statRowY(i);
     ctx.textAlign = "left";
     ctx.font = `10px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(String(i + 1), left, y);
     ctx.font = `15px ${FONT}`;
-    ctx.fillStyle = "#cfe4ff";
+    ctx.fillStyle = TEXT;
     ctx.fillText(STAT_NAMES[key], left + 20, y);
     ctx.textAlign = "right";
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillText(String(p.prog.stats[key]), s.x + 280, y);
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(readouts[key], right, y);
 
     if (p.prog.points > 0) {
@@ -452,19 +761,29 @@ function drawStatus(ctx: Ctx, w: World): void {
       ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w, b.h);
       ctx.textAlign = "center";
       ctx.font = `bold 16px ${FONT}`;
-      ctx.fillStyle = hover ? GOLD : "#cfe4ff";
+      ctx.fillStyle = hover ? GOLD : TEXT;
       ctx.fillText("+", b.x + b.w / 2, b.y + 19);
     }
   });
 
   ctx.textAlign = "left";
   ctx.font = `bold 14px ${FONT}`;
-  ctx.fillStyle = p.prog.points > 0 ? GOLD : "#6f8fbf";
+  ctx.fillStyle = p.prog.points > 0 ? GOLD : MUTED;
   ctx.fillText(`AVAILABLE POINTS  ${p.prog.points}`, left, s.y + s.h - 56);
   ctx.textAlign = "center";
   ctx.font = `12px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
   ctx.fillText("1-5 or click [+] to spend a point   ·   C to close", VIEW_W / 2, s.y + s.h - 24);
+}
+
+/** A section heading: a small cyan mark, then the words in bold, cut to `max`. */
+function heading(ctx: Ctx, text: string, x: number, y: number, max = VIEW_W - 28 - x): void {
+  ctx.textAlign = "left";
+  ctx.font = `bold 12px ${FONT}`;
+  ctx.fillStyle = CYAN;
+  ctx.fillRect(x, y - 9, 3, 10);
+  ctx.fillStyle = MUTED;
+  ctx.fillText(fit(ctx, text, max), x + 8, y);
 }
 
 /** Break text into lines no wider than `max` pixels, using the current font. */
@@ -493,8 +812,9 @@ function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.shadowBlur = 0;
   ctx.strokeStyle = RANK_CSS[rank];
-  ctx.lineWidth = hover ? 2.5 : 1.5;
-  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
+  ctx.lineWidth = hover ? 2 : 1;
+  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  corners(ctx, r.x, r.y, r.w, r.h, RANK_CSS[rank]);
 
   // The rank letter on the left, the details beside it.
   ctx.textAlign = "center";
@@ -504,13 +824,13 @@ function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
   const x = r.x + 104;
   ctx.textAlign = "left";
   ctx.font = `bold 13px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.fillText(`RANK ${rank} GATE`, x, r.y + 30);
   ctx.font = `12px ${FONT}`;
-  ctx.fillStyle = "#9fc8ff";
+  ctx.fillStyle = TEXT2;
   ctx.fillText(`Level ${def.minLevel}+   ·   ${def.rooms} rooms`, x, r.y + 52);
   ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   // Two names to a line, so long ones stay inside the card.
   const names = [...new Set(def.kinds.map((k) => KINDS[k].name))];
   for (let i = 0; i < names.length; i += 2) ctx.fillText(names.slice(i, i + 2).join(" · "), x, r.y + 72 + (i / 2) * 14);
@@ -520,7 +840,7 @@ function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
     ctx.fillText("ABOVE YOUR LEVEL", x, r.y + 118);
   }
   ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText(`press ${RANK_KEY[rank]} or click`, x, r.y + r.h - 12);
 }
 
@@ -533,46 +853,119 @@ function drawButton(ctx: Ctx, w: World, b: Button): void {
     // A settings row: its name on the left, its value between - and +.
     ctx.textAlign = "left";
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#9fc8ff";
+    ctx.fillStyle = TEXT2;
     ctx.fillText(b.text ?? "", b.textX!, r.y + 19);
     if (b.sub) {
       ctx.textAlign = "center";
       ctx.font = `bold 13px ${FONT}`;
-      ctx.fillStyle = "#cfe4ff";
+      ctx.fillStyle = TEXT;
       ctx.fillText(b.sub, r.x + 72, r.y + 19);
     }
   }
 
   if (b.kind === "row" && b.text !== undefined) {
-    ctx.textAlign = "left";
-    ctx.font = `14px ${FONT}`;
-    ctx.fillStyle = b.on ? GOLD : b.rarity ? RARITY_CSS[b.rarity] : "#cfe4ff";
-    // Long names and descriptions are cut off at the button, never drawn under it.
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(b.textX!, r.y - 4, r.x - b.textX! - 10, b.sub2 ? 56 : 40);
-    ctx.clip();
-    ctx.fillText(b.text, b.textX!, r.y + 13);
-    ctx.font = `11px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
-    ctx.fillText(b.sub ?? "", b.textX!, r.y + 27);
-    if (b.sub2) {
-      ctx.fillStyle = "#4f6a94";
-      ctx.fillText(b.sub2, b.textX!, r.y + 42);
+    const left = b.textX!;
+    const room = r.x - left - PAD;
+    // As tall as the row's lines, but never into the next row (titles are packed closer).
+    const tall = b.sub2 ? 50 : r.h >= 28 ? 34 : 28;
+    // The whole row lights under the cursor, not only its button.
+    if (mouse.x >= left - 8 && mouse.x <= r.x + r.w + 4 && mouse.y >= r.y - 6 && mouse.y <= r.y - 6 + tall) {
+      ctx.fillStyle = "rgba(58,160,255,0.08)";
+      ctx.fillRect(left - 8, r.y - 6, r.x + r.w + 4 - (left - 8), tall);
+      ctx.fillStyle = b.enabled ? GOLD : MUTED;
+      ctx.fillRect(left - 8, r.y - 6, 2, tall);
     }
-    ctx.restore();
+    ctx.textAlign = "left";
+    const lines: [string, string, string][] = [[b.text, `14px ${FONT}`, b.on ? GOLD : b.rarity ? RARITY_CSS[b.rarity] : TEXT]];
+    if (b.sub) lines.push([b.sub, `11px ${FONT}`, MUTED]);
+    if (b.sub2) lines.push([b.sub2, `11px ${FONT}`, DIM]);
+    // Long names and descriptions end in an ellipsis before the button; the
+    // whole text shows in a tooltip while the row is pointed at.
+    let cut = false;
+    lines.forEach(([text, font, color], i) => {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      const shown = fit(ctx, text, room);
+      if (shown !== text) cut = true;
+      ctx.fillText(shown, left, r.y + 13 + (i === 0 ? 0 : i === 1 ? 14 : 29));
+    });
+    if (cut && mouse.x >= left && mouse.x < r.x && mouse.y >= r.y - 6 && mouse.y <= r.y - 6 + tall) tooltip = lines;
   }
 
+  if (b.kind === "tab") return drawTab(ctx, b, hover);
   const edge = b.danger ? RED : b.on ? GOLD : !b.enabled ? "#2a3a5c" : hover ? GOLD : BLUE;
-  ctx.fillStyle = b.danger ? `rgba(255,51,85,${hover ? 0.3 : 0.14})` : b.on ? "rgba(255,216,74,0.14)" : hover ? "rgba(255,216,74,0.2)" : "rgba(8,16,34,0.85)";
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  const tint = b.danger ? `255,51,85` : b.on || hover ? "255,216,74" : "58,160,255";
+  const k = b.danger ? (hover ? 0.3 : 0.16) : b.on ? 0.16 : hover ? 0.22 : b.enabled ? 0.1 : 0.03;
+  g.addColorStop(0, `rgba(${tint},${k})`);
+  g.addColorStop(1, `rgba(${tint},${k * 0.4})`);
+  ctx.fillStyle = "rgba(6,12,26,0.9)";
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = g;
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  if (hover || b.on) corners(ctx, r.x, r.y, r.w, r.h, edge);
   ctx.textAlign = "center";
-  ctx.font = `bold ${b.kind === "row" ? 11 : 13}px ${FONT}`;
-  ctx.fillStyle = b.danger ? "#ff8a9c" : b.on ? GOLD : !b.enabled ? "#4a5f85" : hover ? GOLD : "#cfe4ff";
-  ctx.fillText(b.label, r.x + r.w / 2, r.y + r.h / 2 + 4.5);
+  // A long label steps down a size or two before it is cut short.
+  let size = b.kind === "row" ? 11 : 13;
+  ctx.font = `bold ${size}px ${FONT}`;
+  while (size > 11 && ctx.measureText(b.label).width > r.w - 10) ctx.font = `bold ${--size}px ${FONT}`;
+  ctx.fillStyle = b.danger ? "#ff8a9c" : b.on ? GOLD : !b.enabled ? DIM : hover ? GOLD : TEXT;
+  ctx.fillText(fit(ctx, b.label, r.w - 10), r.x + r.w / 2, r.y + r.h / 2 + 4.5);
+}
+
+/** A board tab: the current one lit and joined to the line under the bar. */
+function drawTab(ctx: Ctx, b: Button, hover: boolean): void {
+  const r = b.rect;
+  if (b.on) {
+    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    g.addColorStop(0, "rgba(255,216,74,0.05)");
+    g.addColorStop(1, "rgba(255,216,74,0.2)");
+    ctx.fillStyle = "rgba(6,12,26,0.92)";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = g;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(r.x, r.y + r.h - 2, r.w, 2);
+  } else {
+    ctx.fillStyle = hover ? "rgba(20,36,70,0.9)" : "rgba(6,12,26,0.75)";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = hover ? "rgba(255,216,74,0.6)" : "rgba(58,160,255,0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  }
+  ctx.textAlign = "center";
+  ctx.font = `bold 12px ${FONT}`;
+  ctx.fillStyle = b.on ? GOLD : hover ? TEXT : MUTED;
+  ctx.fillText(fit(ctx, b.label, r.w - 8), r.x + r.w / 2, r.y + r.h / 2 + 4);
+}
+
+/** Lines of the row under the cursor whose text was cut short, to show whole. */
+let tooltip: [string, string, string][] | null = null;
+
+/** The whole text of a cut-short row, in a box by the cursor, kept on screen. */
+function drawTooltip(ctx: Ctx): void {
+  if (!tooltip) return;
+  const max = 380;
+  const lines: [string, string, string][] = [];
+  for (const [text, font, color] of tooltip) {
+    ctx.font = font;
+    for (const t of wrap(ctx, text, max)) lines.push([t, font, color === DIM ? MUTED : color]);
+  }
+  ctx.font = `14px ${FONT}`;
+  const tw = Math.min(max, Math.max(...lines.map(([t, f]) => ((ctx.font = f), ctx.measureText(t).width)))) + PAD * 2;
+  const th = lines.length * 17 + PAD + 6;
+  const x = Math.min(VIEW_W - tw - 8, mouse.x + 16);
+  const y = mouse.y + 20 + th > VIEW_H - 8 ? mouse.y - th - 8 : mouse.y + 20;
+  panel(ctx, x, y, tw, th);
+  ctx.textAlign = "left";
+  lines.forEach(([t, f, c], i) => {
+    ctx.font = f;
+    ctx.fillStyle = c;
+    ctx.fillText(t, x + PAD, y + 20 + i * 17);
+  });
 }
 
 function drawQuests(ctx: Ctx, w: World): void {
@@ -596,22 +989,22 @@ function drawQuests(ctx: Ctx, w: World): void {
     goals.forEach(([label, got, goal], i) => {
       const gx = x + i * 270;
       ctx.font = `12px ${FONT}`;
-      ctx.fillStyle = "#9fc8ff";
+      ctx.fillStyle = TEXT2;
       ctx.fillText(`${label}  ${Math.min(got, goal)} / ${goal}`, gx, y);
       bar(ctx, gx, y + 7, 230, 5, got / goal, d.done ? "#6dff9c" : CYAN);
     });
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(`Reward: ${goal.points} stat points, potions refilled`, x, y + 32);
     y += 78;
   }
   ctx.textAlign = "left";
   ctx.font = `bold 12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText(`MAIN QUEST  ${Math.min(q.main + 1, MAIN.length)} / ${MAIN.length}`, x, y - 22);
   const open = activeQuests(q);
   if (open.length === 0) {
     ctx.font = `14px ${FONT}`;
-    ctx.fillStyle = "#cfe4ff";
+    ctx.fillStyle = TEXT;
     ctx.fillText("Every quest is complete.", x, y + 10);
     return;
   }
@@ -620,27 +1013,27 @@ function drawQuests(ctx: Ctx, w: World): void {
     if (!main && (i === 0 || MAIN.includes(open[i - 1]))) {
       y += 8;
       ctx.font = `bold 12px ${FONT}`;
-      ctx.fillStyle = "#6f8fbf";
+      ctx.fillStyle = MUTED;
       ctx.fillText("SIDE QUESTS", x, y);
       y += 22;
     }
     const got = questProgress(q, def);
     ctx.font = `bold 15px ${FONT}`;
-    ctx.fillStyle = main ? GOLD : "#cfe4ff";
+    ctx.fillStyle = main ? GOLD : TEXT;
     ctx.fillText(def.title, x, y);
     ctx.font = `12px ${FONT}`;
-    ctx.fillStyle = "#9fc8ff";
+    ctx.fillStyle = TEXT2;
     ctx.fillText(def.desc, x, y + 19);
     const r = def.reward;
     const some = (n: number | undefined, word: string) => (n ? `${n} ${word}${n > 1 ? "s" : ""}` : "");
     const reward = [`${r.gold} gold`, some(r.potions, "potion"), some(r.points, "stat point"), some(r.keys, "key")]
       .filter(Boolean)
       .join(", ");
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(`Reward: ${reward}`, x, y + 37);
     bar(ctx, x + 520, y - 8, 200, 8, got / def.goal, main ? GOLD : BLUE);
     ctx.textAlign = "right";
-    ctx.fillStyle = "#cfe4ff";
+    ctx.fillStyle = TEXT;
     ctx.fillText(`${got} / ${def.goal}`, x + 800, y);
     ctx.textAlign = "left";
     y += 62;
@@ -659,17 +1052,17 @@ function drawStory(ctx: Ctx, w: World): void {
     const done = index.every((n) => n < at);
     const current = !done && index.some((n) => n === at);
     ctx.font = `bold 11px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(`CHAPTER ${i + 1}`, x, y + 6);
     ctx.font = `bold 15px ${FONT}`;
-    ctx.fillStyle = current ? GOLD : done ? "#cfe4ff" : "#4a5f85";
+    ctx.fillStyle = current ? GOLD : done ? TEXT : DIM;
     ctx.fillText(done || current ? ch.title : "· · ·", x + 96, y + 7);
     ctx.font = `12px ${FONT}`;
-    ctx.fillStyle = done ? "#6dff9c" : current ? "#9fc8ff" : "#4a5f85";
+    ctx.fillStyle = done ? "#6dff9c" : current ? TEXT2 : DIM;
     const step = MAIN[at];
     const line = done ? "Complete" : current ? `${step.title}:  ${step.desc}` : "Not yet reached";
     // Kept clear of the scene list beside it.
-    ctx.fillText(wrap(ctx, line, STORY.sceneX - x - 120)[0], x + 96, y + 27);
+    ctx.fillText(fit(ctx, line, STORY.sceneX - x - 120), x + 96, y + 27);
   });
   const y = STORY.top + CHAPTERS.length * STORY.rowH + 12;
   ctx.font = `13px ${FONT}`;
@@ -693,7 +1086,7 @@ function drawShowcase(ctx: Ctx, w: World): void {
   ctx.fillRect(0, VIEW_H - bottom, VIEW_W, bottom);
   ctx.textAlign = "left";
   ctx.font = `bold 12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText("ULTIMATE", 40, 38);
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
@@ -729,7 +1122,7 @@ function drawCutscene(ctx: Ctx, w: World): void {
 
   ctx.textAlign = "left";
   ctx.font = `bold 12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText(`CHAPTER ${scene.chapter}   ·   ${scene.title.toUpperCase()}`, 40, 38);
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
@@ -764,16 +1157,29 @@ function drawDialogue(ctx: Ctx, w: World): void {
   ctx.textAlign = "left";
   const system = line.speaker === "THE LEDGER";
   if (line.speaker) {
+    // The speaker on a tab at the window's top edge.
     ctx.font = `bold 13px ${FONT}`;
+    const sw = ctx.measureText(line.speaker).width + PAD * 2;
+    panel(ctx, x + 24, y - 14, sw, 26, system ? CYAN : GOLD);
     ctx.fillStyle = system ? CYAN : GOLD;
-    ctx.fillText(line.speaker, x + 30, y + 36);
+    ctx.fillText(line.speaker, x + 24 + PAD, y + 4);
   }
   ctx.font = `${system ? "bold " : ""}16px ${FONT}`;
-  ctx.fillStyle = system ? CYAN : "#cfe4ff";
-  wrap(ctx, line.text, 740).forEach((t, i) => ctx.fillText(t, x + 30, y + (line.speaker ? 68 : 52) + i * 24));
+  ctx.fillStyle = system ? CYAN : TEXT;
+  wrap(ctx, line.text, 740).forEach((t, i) => ctx.fillText(t, x + 30, y + 52 + i * 24));
+  // A blinking mark: there is more to read.
+  if (Math.floor(performance.now() / 450) % 2 === 0) {
+    ctx.fillStyle = system ? CYAN : GOLD;
+    ctx.beginPath();
+    ctx.moveTo(x + 30, y + 156);
+    ctx.lineTo(x + 40, y + 161);
+    ctx.lineTo(x + 30, y + 166);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText(`${d.i + 1} / ${d.lines.length}   ·   SPACE continue   ·   ESC skip`, x + 770, y + 164);
 }
 
@@ -783,17 +1189,29 @@ function drawHub(ctx: Ctx, w: World): void {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = "center";
   ctx.font = `bold 30px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.shadowColor = BLUE;
   ctx.shadowBlur = 22;
   ctx.fillText(GAME_NAME, VIEW_W / 2 + 140, 72);
   ctx.shadowBlur = 0;
   drawPurseStrip(ctx, w);
 
+  tooltip = null;
+  // The line the tabs stand on, across the board.
+  const tabs = hubButtons(w).filter((b) => b.kind === "tab");
+  if (tabs.length > 0) {
+    const ty = tabs[0].rect.y + tabs[0].rect.h + 0.5;
+    ctx.strokeStyle = "rgba(58,160,255,0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(20, ty);
+    ctx.lineTo(VIEW_W - 20, ty);
+    ctx.stroke();
+  }
+
   ctx.textAlign = "left";
   ctx.font = `bold 12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
-  for (const h of hubHeadings(w)) ctx.fillText(h.text, h.x, h.y);
+  for (const h of hubHeadings(w)) heading(ctx, h.text, h.x, h.y);
   // The preview's panel first, so its own button is drawn on top of it.
   if (w.tab === "shop" || w.tab === "gear") drawPreview(ctx, w);
   for (const b of hubButtons(w)) drawButton(ctx, w, b);
@@ -807,15 +1225,12 @@ function drawHub(ctx: Ctx, w: World): void {
   if (w.tab === "bestiary") drawBestiary(ctx, w);
   if (w.tab === "system") {
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#9fc8ff";
+    ctx.fillStyle = TEXT2;
     ctx.fillText("Progress is saved in this browser after every gate and every change here.", VIEW_W / 2, 244);
-    ctx.textAlign = "left";
-    ctx.font = `bold 12px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
-    ctx.fillText("SETTINGS", 300, 258);
+    heading(ctx, "SETTINGS", 300, 258);
     ctx.textAlign = "center";
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(`Gates cleared: ${pr.gatesCleared}   ·   Kills this session: ${w.kills}`, VIEW_W / 2, 590);
   }
   if (w.tab === "hunter") {
@@ -831,7 +1246,7 @@ function drawHub(ctx: Ctx, w: World): void {
     ctx.textAlign = "left";
     lines.forEach((line, i) => {
       ctx.font = i === 0 ? `bold 12px ${FONT}` : `12px ${FONT}`;
-      ctx.fillStyle = i === 0 ? "#6f8fbf" : "#9fc8ff";
+      ctx.fillStyle = i === 0 ? MUTED : TEXT2;
       ctx.fillText(line, HUNTER.classX, y + i * 20);
     });
     if (pr.classUnlocked && pr.cls !== "echo" && pr.echoes.length > 0) {
@@ -842,33 +1257,45 @@ function drawHub(ctx: Ctx, w: World): void {
   if (w.tab === "echoes" && pr.echoes.length === 0) {
     ctx.textAlign = "left";
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#4a5f85";
+    ctx.fillStyle = DIM;
     ctx.fillText("No echoes yet. In a gate, stand by a fallen enemy's remnant and press G.", 150, 268);
   }
   if (w.tab === "gear") {
     // The eight mythics: what each does once earned, how to earn it until then.
+    // In their own window between the bag's page buttons and the footer,
+    // the same width as the bag above it.
+    const mx = PREVIEW.x + 530;
+    const my = PREVIEW.y + 16;
+    const mw = 460;
+    const mh = PREVIEW.y + PREVIEW.h - my;
+    panel(ctx, mx, my, mw, mh);
     ctx.textAlign = "left";
-    ctx.font = `bold 12px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
-    ctx.fillText(`MYTHICS   ·   ${pr.mythics.length} of ${MYTHICS.length} earned`, 680, 552);
+    ctx.font = `bold 11px ${FONT}`;
+    ctx.fillStyle = MUTED;
+    ctx.fillText(`MYTHICS   ·   ${pr.mythics.length} of ${MYTHICS.length} earned`, mx + PAD, my + 16);
     ctx.font = `11px ${FONT}`;
     MYTHICS.forEach((m, i) => {
       const have = pr.mythics.includes(m.id);
-      ctx.fillStyle = have ? RARITY_CSS.mythic : "#4a5f85";
-      // Below the bag's page buttons, and above the footer.
-      ctx.fillText(have ? `${itemName(m.id)}:  ${POWERS[m.id]}` : `???   ${m.how}`, 680, 568 + i * 14);
+      ctx.fillStyle = have ? RARITY_CSS.mythic : DIM;
+      // "?" as well as the grey, so an unearned one reads without the colour.
+      const text = have ? `${itemName(m.id)}:  ${POWERS[m.id]}` : `?  ${m.how}`;
+      const line = fit(ctx, text, mw - PAD * 2);
+      const ly = my + 31 + i * 13;
+      ctx.fillText(line, mx + PAD, ly);
+      if (line !== text && mouse.x >= mx && mouse.x <= mx + mw && mouse.y > ly - 11 && mouse.y <= ly + 2) tooltip = [[text, `12px ${FONT}`, have ? RARITY_CSS.mythic : TEXT2]];
     });
   }
   if ((w.tab === "shop" || w.tab === "gear") && bagPage(w).shown === 0) {
     ctx.textAlign = "left";
     ctx.font = `13px ${FONT}`;
-    ctx.fillStyle = "#4a5f85";
+    ctx.fillStyle = DIM;
     ctx.fillText(pr.inventory.length === 0 ? "Nothing in your bag." : "Nothing in your bag matches. Change the filters below.", 680, 268);
   }
   ctx.textAlign = "center";
-  ctx.font = `12px ${FONT}`;
+  ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
-  ctx.fillText("Q / E  switch tab   ·   C  status and stat points", VIEW_W / 2, VIEW_H - 24);
+  ctx.fillText("Q / E  switch tab   ·   C  status and stat points", VIEW_W / 2, VIEW_H - 10);
+  drawTooltip(ctx);
 }
 
 /**
@@ -878,16 +1305,12 @@ function drawHub(ctx: Ctx, w: World): void {
 function drawPreview(ctx: Ctx, w: World): void {
   const owned = previewItem(w);
   const r = PREVIEW;
-  ctx.fillStyle = "rgba(6,10,20,0.85)";
-  ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.strokeStyle = "rgba(94,230,255,0.35)";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  panel(ctx, r.x, r.y, r.w, r.h);
   ctx.textAlign = "left";
   const textW = PREVIEW_VIEW.x - r.x - 16;
   if (!owned) {
     ctx.font = `12px ${FONT}`;
-    ctx.fillStyle = "#4a5f85";
+    ctx.fillStyle = DIM;
     ctx.fillText("Point at a weapon", r.x + 12, r.y + 28);
     ctx.fillText("to see it here.", r.x + 12, r.y + 46);
     return;
@@ -901,10 +1324,10 @@ function drawPreview(ctx: Ctx, w: World): void {
     size -= 1;
     ctx.font = `bold ${size}px ${FONT}`;
   }
-  ctx.fillStyle = def ? RARITY_CSS[def.rarity] : "#cfe4ff";
+  ctx.fillStyle = def ? RARITY_CSS[def.rarity] : TEXT;
   ctx.fillText(itemName(owned), r.x + 12, r.y + 26);
   ctx.font = `12px ${FONT}`;
-  ctx.fillStyle = "#9fc8ff";
+  ctx.fillStyle = TEXT2;
   const kind = def?.weapon ? WEAPONS[def.weapon].name : def?.slot ?? "";
   if (def) ctx.fillText(`${def.rarity.toUpperCase()}  ${kind.toUpperCase()}`, r.x + 12, r.y + 46);
   const pr = w.profile;
@@ -917,11 +1340,11 @@ function drawPreview(ctx: Ctx, w: World): void {
     ctx.fillStyle = GOLD;
     ctx.fillText(`Y  ${ult.name.toUpperCase()}`, r.x + 12, r.y + 68);
     ctx.font = `11px ${FONT}`;
-    ctx.fillStyle = "#cfe4ff";
+    ctx.fillStyle = TEXT;
     wrap(ctx, ult.about, wide).slice(0, def.weapon ? 4 : 3).forEach((line, i) => ctx.fillText(line, r.x + 12, r.y + 84 + i * 13));
     return;
   }
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   if (inHand && w.hoverItem !== owned) ctx.fillText("in your hand", r.x + 12, r.y + 68);
 }
 
@@ -959,10 +1382,10 @@ function drawPurseStrip(ctx: Ctx, w: World): void {
     }
     ctx.textAlign = "left";
     ctx.font = `bold 10px ${FONT}`;
-    ctx.fillStyle = "#6f8fbf";
+    ctx.fillStyle = MUTED;
     ctx.fillText(label, x + 14, y + 17);
     ctx.font = `bold 14px ${FONT}`;
-    ctx.fillStyle = label === "TITLE" ? "#cfe4ff" : GOLD;
+    ctx.fillStyle = label === "TITLE" ? TEXT : GOLD;
     // Clip to the cell so a long title never runs into its neighbour.
     ctx.save();
     ctx.beginPath();
@@ -990,7 +1413,7 @@ function drawSting(ctx: Ctx, w: World): void {
   ctx.font = `bold 34px ${FONT}`;
   ctx.fillText(s.title, VIEW_W / 2 + slide, 300);
   ctx.font = `14px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.fillText(s.sub, VIEW_W / 2 - slide, 328);
   ctx.globalAlpha = 1;
 }
@@ -1005,18 +1428,18 @@ function drawBestiary(ctx: Ctx, w: World): void {
     const tier = huntTier(pr, kind);
     panel(ctx, x, y, BEAST.colW - 20, BEAST.rowH - 8);
     ctx.font = `bold 14px ${FONT}`;
-    ctx.fillStyle = n === 0 ? "#4a5f85" : KINDS[kind].boss ? RARITY_CSS.epic : "#cfe4ff";
+    ctx.fillStyle = n === 0 ? DIM : KINDS[kind].boss ? RARITY_CSS.epic : TEXT;
     ctx.fillText(n === 0 ? "· · ·" : KINDS[kind].name, x + 12, y + 20);
     ctx.textAlign = "right";
     ctx.font = `12px ${FONT}`;
-    ctx.fillStyle = tier > 0 ? GOLD : "#6f8fbf";
+    ctx.fillStyle = tier > 0 ? GOLD : MUTED;
     const next = need.tiers.find((t) => n < t);
     ctx.fillText(`${n} kills${tier > 0 ? `   ·   +${Math.round(huntBonus(pr, kind) * 100)}% damage` : ""}${next ? `   ·   next at ${next}` : "   ·   mastered"}`, x + BEAST.colW - 34, y + 20);
     ctx.textAlign = "left";
     ctx.font = `11px ${FONT}`;
-    ctx.fillStyle = n >= need.lore ? "#9fc8ff" : "#4a5f85";
+    ctx.fillStyle = n >= need.lore ? TEXT2 : DIM;
     const lore = n >= need.lore ? LORE[kind] : n > 0 ? `Kill ${need.lore - n} more to learn what it is.` : "Not yet met.";
-    ctx.fillText(wrap(ctx, lore, BEAST.colW - 50)[0], x + 12, y + 40);
+    ctx.fillText(fit(ctx, lore, BEAST.colW - 50), x + 12, y + 40);
     // A bar toward the next tier.
     const from = tier > 0 ? need.tiers[tier - 1] : 0;
     bar(ctx, x + 12, y + 47, BEAST.colW - 46, 3, next ? (n - from) / (next - from) : 1, tier >= 3 ? GOLD : BLUE);
@@ -1027,79 +1450,85 @@ function drawBestiary(ctx: Ctx, w: World): void {
 function drawLines(ctx: Ctx, w: World): void {
   const pr = w.profile;
   if (!pr.ending && pr.cycle === 0 && pr.lines.length === 0) return;
+  heading(ctx, `STRUCK LINES   ·   ${pr.lines.length} of ${STRUCK_LINES.length}   ·   pages of the Ledger someone crossed out`, LINES_AT.x, LINES_AT.y);
   ctx.textAlign = "left";
-  ctx.font = `bold 12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
-  ctx.fillText(`STRUCK LINES   ·   ${pr.lines.length} of ${STRUCK_LINES.length}   ·   pages of the Ledger someone crossed out`, LINES_AT.x, LINES_AT.y);
   STRUCK_LINES.forEach((line, i) => {
     const have = pr.lines.includes(i);
     ctx.font = `11px ${FONT}`;
-    ctx.fillStyle = have ? "#e8e8f0" : "#4a5f85";
+    ctx.fillStyle = have ? "#e8e8f0" : DIM;
     const text = have ? `${line.glyph}  ${line.text}` : `?  ${line.how}`;
-    ctx.fillText(wrap(ctx, text, VIEW_W - LINES_AT.x - 30)[0], LINES_AT.x, LINES_AT.y + 20 + i * 18);
+    ctx.fillText(fit(ctx, text, VIEW_W - LINES_AT.x - 30), LINES_AT.x, LINES_AT.y + 20 + i * 18);
   });
 }
 
 function drawPurse(ctx: Ctx, w: World): void {
   const pr = w.profile;
   const p = w.player;
-  panel(ctx, 20, 140, 280, 86);
+  const k = (action: string) => keyName(boundKey(w, action));
+  const x = 20;
+  const y = 140;
+  panel(ctx, x, y, 280, 86);
+  const l = x + PAD + 2;
+  const r = x + 280 - PAD - 2;
+  const row = (i: number) => y + 21 + i * 19;
   ctx.textAlign = "left";
   ctx.font = `bold 12px ${FONT}`;
   ctx.fillStyle = GOLD;
-  ctx.fillText(`GOLD ${pr.gold}${w.run.gold > 0 && !w.run.settled ? `  +${w.run.gold}` : ""}`, 34, 159);
-  if (w.run.keys > 0) ctx.fillText(`KEY +${w.run.keys}`, 34, 178);
-  ctx.textAlign = "right";
-  ctx.fillStyle = pr.potions > 0 ? "#6dff9c" : "#4a5f85";
-  ctx.fillText(`[F] POTION x${pr.potions}`, 286, 159);
+  ctx.fillText(`${pr.gold.toLocaleString("en-US")} G${w.run.gold > 0 && !w.run.settled ? `  +${w.run.gold}` : ""}`, l, row(0));
+  keyed(ctx, k("KeyF"), `POTION x${pr.potions}`, r, row(0), pr.potions > 0 ? "#6dff9c" : DIM, true);
   // The stone is greyed out where it cannot work.
   const dead = w.sealed || !LEAVABLE.has(w.gateKind);
-  ctx.fillStyle = w.bossDead || w.remnantHold ? GOLD : pr.stones > 0 && !dead ? "#9fc8ff" : "#4a5f85";
-  ctx.fillText(w.bossDead || w.remnantHold ? "[T] LEAVE GATE" : `[T] STONE x${pr.stones}`, 286, 178);
+  const leave = w.bossDead || w.remnantHold;
+  keyed(ctx, k("KeyT"), leave ? "LEAVE GATE" : `STONE x${pr.stones}`, r, row(1), leave ? GOLD : pr.stones > 0 && !dead ? TEXT2 : DIM, true);
 
-  // The belt: mana on V, and whichever other item B is set to.
-  ctx.textAlign = "left";
-  ctx.fillStyle = pr.bag.mana > 0 ? "#4f7bff" : "#4a5f85";
-  ctx.fillText(`[V] MANA x${pr.bag.mana}`, 34, 197);
+  // The belt: mana on V, and whichever other item B is set to (Z picks the next).
+  keyed(ctx, k("KeyV"), `MANA x${pr.bag.mana}`, l, row(1), pr.bag.mana > 0 ? "#7f9fff" : DIM);
   const id = BELT[w.belt % BELT.length];
   const n = beltCount(pr, id);
   const name = { flask: "FLASK", greater: "GREATER", fury: "FURY", antidote: "ANTIDOTE" }[id];
-  ctx.textAlign = "right";
-  ctx.fillStyle = n > 0 ? "#6dff9c" : "#4a5f85";
-  ctx.fillText(`[B] ${name} x${n}  [Z]`, 286, 197);
+  const color = n > 0 ? "#6dff9c" : DIM;
+  keyed(ctx, k("KeyB"), `${name} x${n}`, l, row(2), color);
+  keyed(ctx, k("KeyZ"), "NEXT", r, row(2), MUTED, true);
+  if (w.run.keys > 0) {
+    // Keys found this run, between the belt and its switch.
+    ctx.textAlign = "center";
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.fillStyle = GOLD;
+    ctx.fillText(`KEY +${w.run.keys}`, x + 172, row(2));
+  }
 
-  // The weapon in hand, and the one X would swap to.
+  // The weapon in hand, and the one the swap key would change to.
   const other = pr.equipped[pr.activeWeapon === 1 ? "weapon" : "weapon2"];
   ctx.textAlign = "left";
-  ctx.fillStyle = "#cfe4ff";
-  ctx.fillText((p.weapon ? WEAPONS[p.weapon].name : "Bare hands").toUpperCase(), 34, 216);
-  if (other) {
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#6f8fbf";
-    ctx.fillText(`[X] ${WEAPONS[itemDef(other)!.weapon ?? "dagger"].name.toUpperCase()}`, 286, 216);
-  }
+  ctx.font = `bold 12px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  ctx.fillText((p.weapon ? WEAPONS[p.weapon].name : "Bare hands").toUpperCase(), l, row(3));
+  if (other) keyed(ctx, k("KeyX"), WEAPONS[itemDef(other)!.weapon ?? "dagger"].name.toUpperCase(), r, row(3), MUTED, true);
 }
+
+/** Where the last alert banner ended this frame, so notices start under it. */
+let alertsBottom = 0;
 
 /** Timers and warnings for the gate in progress, under the boss bar. */
 function drawAlerts(ctx: Ctx, w: World): void {
   const clock = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.ceil(Math.max(0, t)) % 60).padStart(2, "0")}`;
   let y = 74;
+  alertsBottom = 0;
   const banner = (text: string, frac: number, color: string) => {
-    const bw = 420;
+    const bw = 460;
     const x = VIEW_W / 2 - bw / 2;
-    ctx.fillStyle = "rgba(4,6,11,0.8)";
-    ctx.fillRect(x, y, bw, 30);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(x + 0.5, y + 0.5, bw, 30);
+    panel(ctx, x, y, bw, 30, color);
     ctx.fillStyle = color;
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(x, y, bw * Math.max(0, Math.min(1, frac)), 30);
+    ctx.globalAlpha = 0.2;
+    ctx.fillRect(x + 1, y + 1, (bw - 2) * clamp01(frac), 28);
     ctx.globalAlpha = 1;
+    // The time left as a thin line along the bottom too, readable without the tint.
+    ctx.fillRect(x + 1, y + 27, (bw - 2) * clamp01(frac), 2);
     ctx.textAlign = "center";
     ctx.font = `bold 13px ${FONT}`;
-    ctx.fillText(text, VIEW_W / 2, y + 20);
+    ctx.fillText(fit(ctx, text, bw - PAD * 2), VIEW_W / 2, y + 20);
     y += 36;
+    alertsBottom = y;
   };
   if (w.gateKind === "rite" && w.mode === "gate") {
     banner(`RITE OF ECHOES   ·   wave ${Math.min(w.riteWave + 1, RITE.waves.length)} of ${RITE.waves.length}`, (w.riteWave + 1) / RITE.waves.length, "#b9a4ff");
@@ -1154,10 +1583,10 @@ function drawKeys(ctx: Ctx, w: World): void {
   ctx.shadowBlur = 0;
   ctx.textAlign = "center";
   ctx.font = `bold 22px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.fillText("CONTROLS", VIEW_W / 2, p.y + 42);
   ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText(w.rebinding ? "Press the new key.   ESC cancels." : "Click an action, then press the key it should be on. Mouse buttons stay as they are.", VIEW_W / 2, p.y + 62);
   for (const b of keysButtons(w)) drawButton(ctx, w, b);
 }
@@ -1171,11 +1600,7 @@ function drawTip(ctx: Ctx, w: World): void {
   const h = 30 + lines.length * 20;
   const x = VIEW_W / 2 - 400;
   const y = VIEW_H - 150 - h;
-  ctx.fillStyle = "rgba(8,16,34,0.85)";
-  ctx.fillRect(x, y, 800, h);
-  ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x + 0.5, y + 0.5, 800, h);
+  panel(ctx, x, y, 800, h, GOLD);
   ctx.textAlign = "center";
   ctx.fillStyle = "#e6efff";
   lines.forEach((t, i) => ctx.fillText(t, VIEW_W / 2, y + 26 + i * 20));
@@ -1191,12 +1616,12 @@ function drawPause(ctx: Ctx, w: World): void {
   ctx.shadowBlur = 0;
   ctx.textAlign = "center";
   ctx.font = `bold 24px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.fillText("PAUSED", VIEW_W / 2, p.y + 44);
   for (const b of pauseButtons(w)) drawButton(ctx, w, b);
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.fillText("A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 34);
   ctx.fillText("ESC  resume", VIEW_W / 2, p.y + p.h - 16);
 }
@@ -1206,13 +1631,13 @@ function drawTitle(ctx: Ctx, w: World): void {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = "center";
   ctx.font = `bold 58px ${FONT}`;
-  ctx.fillStyle = "#cfe4ff";
+  ctx.fillStyle = TEXT;
   ctx.shadowColor = BLUE;
   ctx.shadowBlur = 36;
   ctx.fillText(GAME_NAME, VIEW_W / 2, 270);
   ctx.shadowBlur = 0;
   ctx.font = `14px ${FONT}`;
-  ctx.fillStyle = "#9fc8ff";
+  ctx.fillStyle = TEXT2;
   ctx.fillText("Your name has been entered in the Ledger.", VIEW_W / 2, 316);
 
   const r = titleButton();
@@ -1221,13 +1646,14 @@ function drawTitle(ctx: Ctx, w: World): void {
   ctx.fillStyle = hover ? "rgba(255,216,74,0.2)" : "rgba(8,16,34,0.9)";
   ctx.fillRect(r.x, r.y, r.w, r.h);
   ctx.strokeStyle = hover ? GOLD : BLUE;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w, r.h);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  corners(ctx, r.x, r.y, r.w, r.h, hover ? GOLD : CYAN);
   ctx.font = `bold 18px ${FONT}`;
-  ctx.fillStyle = hover ? GOLD : "#cfe4ff";
+  ctx.fillStyle = hover ? GOLD : TEXT;
   ctx.fillText(fresh ? "NEW GAME" : "CONTINUE", r.x + r.w / 2, r.y + 33);
   ctx.font = `12px ${FONT}`;
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   const where = w.afterTitle === "gate" && w.dungeon ? `Rank ${w.rank} gate in progress` : "At the gate board";
   if (!fresh) ctx.fillText(`Level ${w.player.prog.level}   ·   ${w.profile.gold} gold   ·   ${where}`, VIEW_W / 2, 486);
   ctx.fillText("ENTER or click to play   ·   close the tab to quit: progress is saved", VIEW_W / 2, VIEW_H - 40);
@@ -1240,7 +1666,7 @@ function drawEnd(ctx: Ctx, w: World): void {
   const top = VIEW_H / 2 - h / 2;
   ctx.fillStyle = "rgba(4,6,11,0.72)";
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  panel(ctx, VIEW_W / 2 - 260, top, 520, h);
+  panel(ctx, VIEW_W / 2 - 260, top, 520, h, dead ? "#ff5a60" : BLUE);
   ctx.textAlign = "center";
   ctx.fillStyle = dead ? "#ff5a60" : GOLD;
   ctx.font = `bold 34px ${FONT}`;
@@ -1258,23 +1684,40 @@ function drawEnd(ctx: Ctx, w: World): void {
               ? "BREAK CONTAINED"
               : "GATE CLEARED";
   ctx.fillText(heading, VIEW_W / 2, top + 58);
-  ctx.fillStyle = "#9fc8ff";
+  ctx.fillStyle = TEXT2;
   ctx.font = `13px ${FONT}`;
   ctx.fillText(`Rank ${w.rank}${w.sealed ? " sealed" : ""} gate   ·   level ${w.player.prog.level}`, VIEW_W / 2, top + 86);
   ctx.font = `15px ${FONT}`;
   lines.forEach((t, i) => {
-    ctx.fillStyle = dead ? "#ffb0b4" : "#cfe4ff";
+    ctx.fillStyle = dead ? "#ffb0b4" : TEXT;
     ctx.fillText(t, VIEW_W / 2, top + 122 + i * 24);
   });
-  ctx.fillStyle = "#6f8fbf";
+  ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
   ctx.fillText("Press Enter to return to the gate board", VIEW_W / 2, top + h - 24);
+}
+
+/**
+ * The help line under the skill bar. Only what is shown nowhere else: the
+ * skill bar, the purse and the prompts in the room already name their keys.
+ */
+function drawHelp(ctx: Ctx, w: World): void {
+  const k = (action: string) => keyName(boundKey(w, action));
+  const move = ["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join("");
+  const parts = [`${move} move`, "CLICK attack", `${k("Space")} dash`];
+  if (isCaller(w.profile)) parts.push(`${k("KeyJ")} ${ORDER_TEXT[w.armyOrder].toLowerCase()}`);
+  parts.push(`${k("KeyC")} status`, "ESC pause and keys");
+  ctx.textAlign = "center";
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = "rgba(159,200,255,0.6)";
+  ctx.fillText(parts.join("   ·   "), VIEW_W / 2, VIEW_H - 8);
 }
 
 export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, project: Project): void {
   mouse.x = mouseX;
   mouse.y = mouseY;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  updateShown(w);
 
   if (w.mode === "title") return drawTitle(ctx, w);
   if (w.cutscene) return drawCutscene(ctx, w);
@@ -1299,24 +1742,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     drawBossBar(ctx, w);
     drawAlerts(ctx, w);
     drawTip(ctx, w);
-    ctx.textAlign = "center";
-    ctx.font = `12px ${FONT}`;
-    ctx.fillStyle = "rgba(159,200,255,0.55)";
-    ctx.fillText(
-      (() => {
-        const k = (action: string) => keyName(boundKey(w, action));
-        const move = ["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join("");
-        const army = isCaller(w.profile)
-          ? ` · ${k("KeyG")} bind · ${k("KeyH")} army · ${k("KeyJ")} ${ORDER_TEXT[w.armyOrder].toLowerCase()}`
-          : w.profile.classUnlocked
-            ? ` · ${k("KeyH")} ${CLASSES[w.profile.cls].power.toLowerCase()}`
-            : "";
-        const ult = ultimateOf(w.profile) ? ` · ${k("KeyY")} ultimate` : "";
-        return `${move} move · CLICK attack · ${k("Space")} dash · ${k("KeyQ")} ${k("KeyE")} ${k("KeyR")} RMB skills · ${k("KeyF")} potion · ${k("KeyV")} mana · ${k("KeyB")} belt · ${k("KeyX")} swap · ${k("KeyT")} stone${army}${ult} · ${k("KeyC")} status · ESC pause`;
-      })(),
-      VIEW_W / 2,
-      VIEW_H - 14,
-    );
+    drawHelp(ctx, w);
   }
   drawNotices(ctx, w);
   if (w.sting && !w.cutscene) drawSting(ctx, w);
