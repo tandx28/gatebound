@@ -198,7 +198,7 @@ def cube(size=1):
 AXES = {"x": Vector((1, 0, 0)), "y": Vector((0, 1, 0)), "z": Vector((0, 0, 1))}
 
 
-def clip(arm, name, frames, pose_at):
+def clip(arm, name, frames, pose_at, scaled=()):
     """
     One animation clip. `pose_at(t)` returns, for t from 0 to 1,
     {bone: [(axis, radians), ...]} with axes in the model's own frame
@@ -208,6 +208,10 @@ def clip(arm, name, frames, pose_at):
 
     Turning about "y" by a positive angle tips a downward limb backward and a
     forward-pointing one down: forward swings are negative.
+
+    Bones named in `scaled` also have their size keyed, from "_scale":
+    {bone: factor} (1 when left out). Every clip of a model should name the
+    same bones, so a swollen part never stays swollen in the next clip.
     """
     from mathutils import Quaternion
 
@@ -231,6 +235,10 @@ def clip(arm, name, frames, pose_at):
             if pb.parent is None:
                 pb.location = local[pb.name] @ Vector(pose.get("_root", (0, 0, 0)))
                 pb.keyframe_insert("location", frame=f + 1)
+            if pb.name in scaled:
+                k = pose.get("_scale", {}).get(pb.name, 1.0)
+                pb.scale = (k, k, k)
+                pb.keyframe_insert("scale", frame=f + 1)
     # Each clip as its own track, so the exporter writes every one by name.
     track = arm.animation_data.nla_tracks.new()
     track.name = name
@@ -252,6 +260,11 @@ def export(path):
         export_image_format="NONE",
         export_skins=True,
         export_morph=False,
+        # A mesh's painted colours (lib.paint), once. Chosen by the active set,
+        # not by the material: with no images exported the exporter does not
+        # look into materials, and would leave the colours out.
+        export_vertex_color="ACTIVE",
+        export_all_vertex_colors=False,
         export_cameras=False,
         export_lights=False,
     )
@@ -283,3 +296,141 @@ def export_static(path):
         export_cameras=False,
         export_lights=False,
     )
+
+
+# Painted colour: a material whose colour is the mesh's own, so one body can
+# be darker on the back than the belly, mottled, striped or worn at the edges
+# without textures. glTF carries it as vertex colours.
+
+
+def painted(name, rough=0.8, metal=0.0):
+    """A material that takes its colour from the colours painted on the mesh."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    # White, so the painted colour is the colour (the exporter writes no factor).
+    bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    node = nt.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "Col"
+    nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+def srgb(h):
+    """A hex colour as sRGB from 0 to 1, the space painted colours are given in."""
+    return (((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255)
+
+
+def paint(obj, colour_at):
+    """
+    Paint a mesh: `colour_at(point, normal, face)` gives each face corner its
+    sRGB colour (0 to 1), from the point and the face's normal in the world
+    and the face's index. A colour that depends only on the point keeps a
+    smooth body smooth; one that depends on the face gives cut stone its facets.
+    """
+    bpy.context.view_layer.update()
+    me = obj.data
+    mw = obj.matrix_world
+    # Normals turn by the inverse transpose, so a squashed part's faces still point true.
+    turn = mw.to_3x3().inverted_safe().transposed()
+    clamp = lambda c: (*(min(1.0, max(0.0, x)) for x in c), 1.0)
+    if all(p.use_smooth for p in me.polygons):
+        # A smooth mesh is painted per point: a colour per face corner would
+        # split every vertex in the file, tripling it for nothing.
+        col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "BYTE_COLOR", "POINT")
+        for v in me.vertices:
+            col.data[v.index].color_srgb = clamp(colour_at(mw @ v.co, (turn @ v.normal).normalized(), v.index))
+    else:
+        col = me.color_attributes.get("Col") or me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+        for poly in me.polygons:
+            n = (turn @ poly.normal).normalized()
+            for li in poly.loop_indices:
+                p = mw @ me.vertices[me.loops[li].vertex_index].co
+                col.data[li].color_srgb = clamp(colour_at(p, n, poly.index))
+    me.color_attributes.active_color = col
+
+
+def chisel(cut=0.22, jitter=0.07, seed=0):
+    """
+    A cut block of stone, two units across before scaling: a cube with its
+    edges chamfered and its corners knocked a little out of true, to be shaded
+    flat so every face catches the light on its own.
+    """
+    def make():
+        bpy.ops.mesh.primitive_cube_add(size=2)
+        obj = bpy.context.active_object
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=cut, segments=1, affect="EDGES")
+        rnd = random.Random(seed)
+        for v in bm.verts:
+            v.co += Vector((rnd.uniform(-jitter, jitter), rnd.uniform(-jitter, jitter), rnd.uniform(-jitter, jitter)))
+        bm.to_mesh(obj.data)
+        bm.free()
+    return make
+
+
+def boulder(jitter=0.18, seed=0, subdiv=1):
+    """A rough lump of rock, one unit in radius before scaling, to be shaded flat."""
+    def make():
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=1)
+        obj = bpy.context.active_object
+        rnd = random.Random(seed)
+        for v in obj.data.vertices:
+            v.co *= 1 + rnd.uniform(-jitter, jitter)
+    return make
+
+
+def drop_uvs():
+    """
+    Nothing the game draws is textured, so texture coordinates are only
+    weight in the file: take them off every mesh before export.
+    """
+    for obj in bpy.data.objects:
+        if obj.type == "MESH":
+            while obj.data.uv_layers:
+                obj.data.uv_layers.remove(obj.data.uv_layers[0])
+
+
+def tube(points, radii, sides=6):
+    """
+    A tapering tube through `points` (relative to the part's place), with a
+    radius at each: horns, tusks, claws, legs of chitin, shafts. A radius of
+    0 at the end makes a point.
+    """
+    def make():
+        pts = [Vector(p) for p in points]
+        verts, faces = [], []
+        side = None
+        for i, p in enumerate(pts):
+            along = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            if side is None:
+                up = Vector((0, 0, 1)) if abs(along.z) < 0.9 else Vector((1, 0, 0))
+                side = along.cross(up).normalized()
+            else:
+                # Carried along from the last ring, so the tube does not twist.
+                side = (side - along * side.dot(along)).normalized()
+            other = along.cross(side)
+            for k in range(sides):
+                a = k / sides * math.tau
+                verts.append(p + (side * math.cos(a) + other * math.sin(a)) * radii[i])
+        for i in range(len(pts) - 1):
+            for k in range(sides):
+                a, b = i * sides + k, i * sides + (k + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+        faces.append(tuple(reversed(range(sides))))
+        faces.append(tuple((len(pts) - 1) * sides + k for k in range(sides)))
+        me = bpy.data.meshes.new("tube")
+        me.from_pydata([tuple(v) for v in verts], [], faces)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        obj = link(bpy.data.objects.new("tube", me))
+        select_only(obj)
+    return make
