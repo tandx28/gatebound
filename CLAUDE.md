@@ -252,7 +252,10 @@ redraws; use it because background tabs throttle frames), `__input`,
   for things the player must notice (telegraphs, eyes, the Ledger's blue).
 - **HUD:** monospace, the blue/cyan/gold palette in `hud.ts`. Text must fit
   its box at 1280 × 720; long item names and nine tabs are the usual
-  offenders.
+  offenders. Draw windows with `panel()` (gradient, bracket corners), cut
+  text with `fit()` (ellipsis) rather than clipping it, and keep text at
+  10 px or more. Gauge easing and the damage flash live in `shown` in
+  hud.ts: drawing state only, never read by the game.
 - **Cutscenes** are in-engine, under 40 seconds each, skippable by holding
   Esc for 2 seconds, and replayable from the Story tab.
 - **Build first, test once.** When several features are agreed, write them
