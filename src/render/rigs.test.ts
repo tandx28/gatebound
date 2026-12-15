@@ -57,7 +57,8 @@ describe("rigs", () => {
         }
       }
     }
-  });
+    // Thousands of poses: about 2 s here, over 5 s on GitHub's slower machines.
+  }, 60000);
 
   it("a figure stands on the ground and is about as wide as its footprint", () => {
     for (const kind of KIND_IDS) {
