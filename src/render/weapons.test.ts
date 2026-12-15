@@ -1,10 +1,14 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+// @ts-expect-error Node's own types are not installed; vitest runs these tests in Node.
+import { readFileSync } from "node:fs";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seeded } from "../engine/rng";
 import { generateDungeon } from "../game/dungeon";
 import { ALL_RARITIES, ITEMS, PERK_IDS, type WeaponType } from "../game/items";
 import { roomTheme, THEMES } from "../game/rooms";
 import { dress, pillarFor } from "./decor";
+import { setWeaponTemplates, weaponsReady } from "./weaponModels";
 import { animateWeapon, ELEMENT, FORMS, formOf, lookKey, weaponModel } from "./weapons";
 
 const TYPES: WeaponType[] = ["dagger", "sword", "spear", "bow", "staff"];
@@ -81,6 +85,96 @@ describe("weapons in the hand", () => {
     expect(lookKey("sword", { rarity: "epic", element: "burn" })).not.toBe(a);
     expect(lookKey("sword", { rarity: "rare", element: "frost" })).not.toBe(a);
     expect(lookKey("dagger", { rarity: "rare", element: "burn" })).not.toBe(a);
+  });
+});
+
+describe("weapons from their Blender models", () => {
+  let loaded: THREE.Object3D[] = [];
+  beforeAll(async () => {
+    const buf: Uint8Array = readFileSync("public/models/gen/weapons.glb");
+    const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    loaded = [...(await new GLTFLoader().parseAsync(data, "")).scene.children];
+    setWeaponTemplates(loaded);
+  });
+  afterAll(() => setWeaponTemplates([]));
+
+  const ids = Object.values(ITEMS).filter((d) => d.weapon);
+  const marked = (g: THREE.Object3D, key: string) => {
+    let n = 0;
+    g.traverse((o) => (o.userData[key] !== undefined && o.userData[key] !== false ? (n += 1) : 0));
+    return n;
+  };
+
+  it("are used once loaded, and a weapon built before then is rebuilt", () => {
+    expect(weaponsReady()).toBe(true);
+    const before = lookKey("sword", { base: "falchion", rarity: "rare", element: null });
+    setWeaponTemplates([]);
+    expect(lookKey("sword", { base: "falchion", rarity: "rare", element: null })).not.toBe(before);
+    setWeaponTemplates(loaded);
+  });
+
+  it("every named weapon builds at every rarity with every element, with finite bounds", () => {
+    for (const d of ids) {
+      for (const rarity of ALL_RARITIES) {
+        for (const element of [null, ...Object.keys(ELEMENT)] as (keyof typeof ELEMENT | null)[]) {
+          const g = weaponModel(d.weapon!, { base: d.id, rarity, element });
+          animateWeapon(g, 0.7);
+          g.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(g);
+          for (const v of [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z]) expect(Number.isFinite(v), `${d.id} ${rarity} ${element}`).toBe(true);
+          expect(box.max.y - box.min.y, d.id).toBeGreaterThan(8);
+        }
+      }
+    }
+  });
+
+  it("keeps the markers the hand and the preview rely on", () => {
+    for (const d of ids) {
+      const g = weaponModel(d.weapon!, { base: d.id, rarity: "rare", element: null });
+      // Something glows on every weapon: its gem at least.
+      expect(marked(g, "glow"), d.id).toBeGreaterThan(0);
+      if (d.weapon === "bow") {
+        expect(marked(g, "limbs"), d.id).toBe(1);
+        expect(marked(g, "nock"), d.id).toBe(1);
+        expect(marked(g, "arrow"), d.id).toBe(1);
+      }
+      if (d.weapon === "staff") expect(marked(g, "orb"), d.id).toBeGreaterThan(0);
+    }
+    expect(marked(weaponModel("staff", { base: "veyra_lantern", rarity: "common", element: null }), "swing")).toBe(1);
+  });
+
+  it("follow the rarity rules: the edge lights from rare, moving parts only on mythics, more bands on finer spears", () => {
+    const edgeLit = (rarity: "common" | "rare") => {
+      let lit = false;
+      weaponModel("sword", { base: "militia_sword", rarity, element: null }).traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && o.name.endsWith("_edge")) lit = !!o.userData.glow;
+      });
+      return lit;
+    };
+    expect(edgeLit("common")).toBe(false);
+    expect(edgeLit("rare")).toBe(true);
+    const moving = (g: THREE.Object3D) => marked(g, "orbit") + marked(g, "spin");
+    expect(moving(weaponModel("dagger", { base: "ashen_wake", rarity: "mythic", element: null }))).toBeGreaterThan(0);
+    expect(moving(weaponModel("dagger", { base: "ashen_wake", rarity: "common", element: null }))).toBe(0);
+    const bands = (rarity: "common" | "legendary") => {
+      let n = 0;
+      weaponModel("spear", { base: "pike", rarity, element: null }).traverse((o) => (/_band_\d+$/.test(o.name) ? (n += 1) : 0));
+      return n;
+    };
+    expect(bands("common")).toBe(1);
+    expect(bands("legendary")).toBe(4);
+  });
+
+  it("an element adds its own parts to a modelled weapon", () => {
+    const parts = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => ((o as THREE.Mesh).isMesh ? (n += 1) : 0));
+      return n;
+    };
+    for (const d of ids) {
+      expect(parts(weaponModel(d.weapon!, { base: d.id, rarity: "common", element: "frost" })), d.id).toBeGreaterThan(parts(weaponModel(d.weapon!, { base: d.id, rarity: "common", element: null })));
+    }
   });
 });
 

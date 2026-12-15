@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { VIEW_H, VIEW_W } from "../game/config";
 import { itemDef } from "../game/items";
 import type { Rect } from "../game/ui";
+import { weaponsReady } from "./weaponModels";
 import { animateWeapon, lookOf, weaponModel } from "./weapons";
 
 /**
@@ -31,8 +32,10 @@ export class WeaponPreview {
 
   /** Build the model for an owned weapon, centred and sized to fill the box. */
   private show(owned: string): void {
-    if (owned === this.made) return;
-    this.made = owned;
+    // The Blender models arriving rebuilds the weapon on show from them.
+    const key = `${owned}:${weaponsReady()}`;
+    if (key === this.made) return;
+    this.made = key;
     this.clear();
     const type = itemDef(owned)?.weapon;
     if (!type) return;

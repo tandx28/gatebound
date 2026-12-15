@@ -260,3 +260,26 @@ def export(path):
 def s(t, speed=1.0, phase=0.0):
     """A sine over one loop, for cycles."""
     return math.sin((t * speed + phase) * math.tau)
+
+
+def export_static(path):
+    """
+    Export models with no skeleton or clips, carrying each object's custom
+    properties as glTF extras (three.js puts them in userData), and no UVs,
+    which untextured models do not need.
+    """
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        export_animations=False,
+        export_apply=False,
+        export_yup=True,
+        export_materials="EXPORT",
+        export_image_format="NONE",
+        export_texcoords=False,
+        export_extras=True,
+        export_skins=False,
+        export_morph=False,
+        export_cameras=False,
+        export_lights=False,
+    )

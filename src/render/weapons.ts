@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { baseOf, itemDef, perksOf, type PerkId, type Rarity, type WeaponType } from "../game/items";
 import { flame } from "./fire";
+import { weaponsReady, weaponTemplate } from "./weaponModels";
 
 /**
  * The hunter's weapons as they look in the hand and in the board's preview.
@@ -15,6 +16,10 @@ import { flame } from "./fire";
  *
  * Built as the game's other held things are: hanging down from the grip at
  * the origin, for a figure 46 units tall.
+ *
+ * Once weapons.glb has loaded (weaponModels.ts), each named weapon is a copy
+ * of its Blender model, re-skinned here by the same rules; until then, or
+ * without the file (as in the tests), it is built from code below.
  */
 
 export interface WeaponLook {
@@ -134,7 +139,8 @@ export function lookOf(owned: string, bright = 1): WeaponLook {
 
 /** A string that changes whenever the weapon should be rebuilt. */
 export function lookKey(type: WeaponType, look: WeaponLook): string {
-  return `${type}:${look.base ?? ""}:${look.rarity}:${look.element}:${look.bright ?? 1}`;
+  // The models arriving changes every weapon, so one built before then is rebuilt.
+  return `${type}:${look.base ?? ""}:${look.rarity}:${look.element}:${look.bright ?? 1}:${weaponsReady() ? "m" : "c"}`;
 }
 
 const box = (w: number, h: number, d: number, mat: THREE.Material, y: number, x = 0, z = 0): THREE.Mesh => {
@@ -169,13 +175,21 @@ function stuffMat(stuff: Stuff, tier: number): THREE.MeshStandardMaterial {
  * Each glowing mesh has its own, so runes can light one after another.
  */
 function glowMesh(geo: THREE.BufferGeometry, color: number, pattern: Pattern, strength: number, phase = 0): THREE.Mesh {
-  // Held back across the board: bloom makes any glow read brighter than its number.
-  const base = strength * GLOW_SCALE;
-  const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: base, roughness: 0.3 });
-  const m = new THREE.Mesh(geo, mat);
-  m.userData.glow = { pattern, base, phase };
+  const m = new THREE.Mesh(geo);
+  lightUp(m, color, pattern, strength, phase);
   return m;
 }
+
+/** Give a mesh its own glowing material, marked for `animateWeapon`. */
+function lightUp(m: THREE.Mesh, color: number, pattern: Pattern, strength: number, phase = 0): void {
+  // Held back across the board: bloom makes any glow read brighter than its number.
+  const base = strength * GLOW_SCALE;
+  m.material = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: base, roughness: 0.3 });
+  m.userData.glow = { pattern, base, phase };
+}
+
+/** The dark steel of a blade's inlay below rare, before it is lit. */
+const darkInlay = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.5, metalness: 0.7 });
 
 /**
  * The outline of a blade, seen flat: from the hilt (`top`) to the point,
@@ -277,7 +291,7 @@ function addBlade(g: THREE.Group, k: Kit, kind: BladeKind, len: number, wide: nu
   g.add(blade);
   // The inlay down the middle: dark steel on a plain blade, light from rare up.
   const inlayGeo = slab(bladeShape(kind, len * 0.86, wide, top - len * 0.04, 0.3), 1.5, 0);
-  const inlay = k.edgeLit ? glowMesh(inlayGeo, k.edge, k.pattern, (0.9 + 0.25 * k.tier) * k.bright) : new THREE.Mesh(inlayGeo, new THREE.MeshStandardMaterial({ color: 0x2a3040, roughness: 0.5, metalness: 0.7 }));
+  const inlay = k.edgeLit ? glowMesh(inlayGeo, k.edge, k.pattern, (0.9 + 0.25 * k.tier) * k.bright) : new THREE.Mesh(inlayGeo, darkInlay());
   inlay.position.z = z;
   if (flip) inlay.scale.z = -1;
   g.add(inlay);
@@ -627,6 +641,31 @@ function buildBow(g: THREE.Group, k: Kit): { from: number; to: number } {
     halo.position.x = R + 1;
     g.add(halo);
   }
+  addString(g, k, R);
+  // The grip, wrapped, and the bow's gem above it.
+  g.add(box(1.8, 5, 1.8, k.fitting, 0, R));
+  const s = gem(k, 1);
+  s.position.set(R + 1.2, 3.2, 0);
+  g.add(s);
+  if (f.runes) {
+    for (const side of [1, -1]) {
+      for (let i = 0; i < f.runes; i++) {
+        const a = side * (0.35 + i * 0.4);
+        const r = glowMesh(new THREE.BoxGeometry(0.5, 1.4, 0.6), f.glow, k.pattern, 1.3 * k.bright, i);
+        r.position.set(Math.cos(a) * (R + thick), Math.sin(a) * (R + thick), 0);
+        r.rotation.z = a;
+        limbs.add(r);
+      }
+    }
+  }
+  return { from: 8, to: -8 };
+}
+
+/**
+ * A bow's string and arrow, fitted to limbs of radius `R` whose tips are at
+ * (0, +-R): `bend` in models.ts pulls them back as the bow is drawn.
+ */
+function addString(g: THREE.Group, k: Kit, R: number): void {
   // The string: two halves meeting at the nock, pulled back as the bow is drawn.
   const strung = k.edgeLit ? glowMesh(new THREE.CylinderGeometry(0.16, 0.16, R, 4), k.edge, k.pattern, 1.2 * k.bright) : null;
   const nock = new THREE.Group();
@@ -653,23 +692,89 @@ function buildBow(g: THREE.Group, k: Kit): { from: number; to: number } {
   arrow.userData.arrow = true;
   arrow.visible = false;
   g.add(arrow);
-  // The grip, wrapped, and the bow's gem above it.
-  g.add(box(1.8, 5, 1.8, k.fitting, 0, R));
-  const s = gem(k, 1);
-  s.position.set(R + 1.2, 3.2, 0);
-  g.add(s);
-  if (f.runes) {
-    for (const side of [1, -1]) {
-      for (let i = 0; i < f.runes; i++) {
-        const a = side * (0.35 + i * 0.4);
-        const r = glowMesh(new THREE.BoxGeometry(0.5, 1.4, 0.6), f.glow, k.pattern, 1.3 * k.bright, i);
-        r.position.set(Math.cos(a) * (R + thick), Math.sin(a) * (R + thick), 0);
-        r.rotation.z = a;
-        limbs.add(r);
-      }
+}
+
+/** A number from a model's extras, or a fallback when it is missing. */
+const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+
+/**
+ * A named weapon from its Blender model: a copy, re-skinned part by part
+ * (each mesh's material is named for its role) with the same materials and
+ * glow rules as the built weapons, then given what code adds to every
+ * weapon of its type. Returns where an element's decoration runs.
+ */
+function fromModel(g: THREE.Group, k: Kit, type: WeaponType, src: THREE.Object3D): { from: number; to: number } {
+  // Blades and bows grow a little with rarity, as the built ones do.
+  const size = type === "dagger" || type === "sword" || type === "bow" ? 1 + k.tier * 0.04 : 1;
+  const body = src.clone(true);
+  body.position.set(0, 0, 0);
+  body.scale.setScalar(size);
+  const inlay = k.edgeLit ? null : darkInlay();
+  const bands = 1 + Math.min(3, k.tier);
+  const drop: THREE.Object3D[] = [];
+  body.traverse((o) => {
+    // Named after the weapon, so a weapon whose own id ends the same way is not caught.
+    if (o.name === `${src.name}_limbs`) o.userData.limbs = true;
+    if (o.name === `${src.name}_lantern`) o.userData.swing = true;
+    // A spear has more bands down its shaft the finer its make.
+    const band = /_band_(\d+)$/.exec(o.name);
+    if (band && Number(band[1]) >= bands) drop.push(o);
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    // Its own copy of the geometry: the hand and the preview free a weapon's
+    // geometry when it goes, and the model must outlive every copy.
+    m.geometry = m.geometry.clone();
+    m.castShadow = true;
+    const role = (m.material as THREE.Material).name;
+    const rune = /_rune_(\d+)$/.exec(o.name);
+    const phase = rune ? Number(rune[1]) : num(o.userData.phase, 0);
+    const strength = num(o.userData.glow, 1.4);
+    switch (role) {
+      case "metal":
+        m.material = k.metal;
+        break;
+      case "grip":
+        m.material = k.grip;
+        break;
+      case "fitting":
+        m.material = k.fitting;
+        break;
+      case "limb":
+        m.material = k.form.stuff === "gold" || k.tier >= 2 ? k.metal : k.grip;
+        break;
+      case "edge":
+        if (inlay) m.material = inlay;
+        else lightUp(m, k.edge, k.pattern, (0.9 + 0.25 * k.tier) * k.bright);
+        break;
+      case "gem":
+        lightUp(m, k.form.glow, k.pattern, (1.2 + k.tier * 0.15) * k.bright);
+        break;
+      case "orb":
+        lightUp(m, k.form.glow, k.pattern, strength * k.bright);
+        m.userData.orb = true;
+        break;
+      case "glow":
+        lightUp(m, k.form.glow, k.pattern, strength * k.bright, phase);
+        break;
+      case "glass":
+        m.material = new THREE.MeshStandardMaterial({ color: 0xbfefff, roughness: 0.05, transparent: true, opacity: 0.35 });
+        break;
+      default:
+        // Fixed colours (leaf, cloth, vane, dark) keep their own, copied so freeing it frees only this one.
+        m.material = (m.material as THREE.Material).clone();
     }
+  });
+  for (const o of drop) o.removeFromParent();
+  g.add(body);
+  const u = src.userData;
+  if (type === "bow") addString(g, k, num(u.R, 11) * size);
+  if (u.flame !== undefined) {
+    const fire = flame(k.form.glow, 2.4, 9);
+    fire.position.y = num(u.flame, 0);
+    fire.rotation.x = Math.PI;
+    g.add(fire);
   }
-  return { from: 8, to: -8 };
+  return { from: num(u.from, 0) * size, to: num(u.to, -10) * size };
 }
 
 /** A mythic's moving parts: they circle, spin or drift on their own. */
@@ -735,7 +840,9 @@ export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
     edgeLit: tier >= 2 || element !== null,
   };
 
-  const { from, to } = type === "spear" ? buildSpear(g, kit) : type === "staff" ? buildStaff(g, kit) : type === "bow" ? buildBow(g, kit) : buildBlade(g, kit, type);
+  // The Blender model only for the weapon's own form: an unknown base keeps the plain built one.
+  const model = look.base && formOf(type, look.base) === FORMS[look.base] ? weaponTemplate(look.base) : null;
+  const { from, to } = model ? fromModel(g, kit, type, model) : type === "spear" ? buildSpear(g, kit) : type === "staff" ? buildStaff(g, kit) : type === "bow" ? buildBow(g, kit) : buildBlade(g, kit, type);
   if (tier >= 5 && form.extra) addExtra(g, kit, form.extra, from, to);
 
   // The element itself, along the working part.
