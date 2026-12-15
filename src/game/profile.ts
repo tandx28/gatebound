@@ -155,6 +155,7 @@ export function newProfile(): Profile {
     marginFound: false,
     scenesSeen: [],
     ultPick: null,
+    penalties: 0,
   };
 }
 

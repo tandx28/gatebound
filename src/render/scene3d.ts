@@ -988,7 +988,8 @@ export class Scene3D {
     if (!finite(p)) return;
     const at = between(p, alpha);
     this.player.position.set(at.x, 0, at.y);
-    this.player.rotation.y = -p.facing;
+    // The body turns where the hunter walks, or to the cursor while fighting.
+    this.player.rotation.y = -p.bodyFacing;
     const fast = p.dashT > 0 || p.lungeT > 0;
     // The swing plays over the first fifth of a second after an attack begins.
     const since = p.d.attackCooldown - p.attackCd;

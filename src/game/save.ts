@@ -268,6 +268,7 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.replayed = [...new Set(strings(rf.replayed))].filter((id) => has(CUTSCENES, id));
   profile.marginFound = rf.marginFound === true;
   profile.scenesSeen = [...new Set(strings(rf.scenesSeen))].filter((id) => has(SPECIALS, id));
+  profile.penalties = int(rf.penalties, 0, 1e6, 0);
   profile.ultPick = typeof rf.ultPick === "string" && has(POWERS, rf.ultPick) ? (rf.ultPick as PowerId) : null;
   profile.cycle = int(rf.cycle, 0, NGPLUS.max, 0);
   // Tips are for new hunters: a save made before they existed has no need of them.

@@ -218,6 +218,8 @@ export function createWorld(rng: () => number = Math.random): World {
       prog,
       d,
       facing: 0,
+      bodyFacing: 0,
+      lookT: 0,
       dashT: 0,
       dashCd: 0,
       dashX: 1,
@@ -332,6 +334,7 @@ function resetPlayer(p: Player): void {
   p.mana = p.d.maxMana;
   p.dashT = 0;
   p.dashCd = 0;
+  p.lookT = 0;
   p.iframes = 0;
   p.attackT = 0;
   p.attackCd = 0;
@@ -694,8 +697,12 @@ export function enterBreak(w: World): void {
 export function enterPenalty(w: World): void {
   const rank = rankForLevel(w.player.prog.level);
   beginArena(w, rank, "penalty", false);
-  w.penaltyT = PENALTY.time;
-  const pack: EnemyKind[] = ["swarmer", "swarmer", "swarmer", "swarmer", "charger", "charger", "shooter", "shooter"];
+  // The first time, fewer of them and not as long: a lesson, not an execution.
+  const first = w.profile.penalties === 0;
+  w.profile.penalties += 1;
+  w.dirty = true;
+  w.penaltyT = first ? PENALTY.first.time : PENALTY.time;
+  const pack = first ? PENALTY.first.pack : PENALTY.pack;
   for (const kind of pack) {
     const at = spawnPoint(w);
     const e = spawnEnemy(w, kind, at.x, at.y);
@@ -704,7 +711,8 @@ export function enterPenalty(w: World): void {
     e.t = 1 + w.rng();
     w.enemies.push(e);
   }
-  w.notices.push({ title: "PENALTY ZONE", body: `Survive ${PENALTY.time} seconds. They cannot be killed.`, life: 5 });
+  w.notices.push({ title: "PENALTY ZONE", body: `Survive ${w.penaltyT} seconds. They cannot be killed, but a blow throws them back.`, life: 6 });
+  if (first) w.notices.push({ title: "HOW TO LIVE", body: "Keep moving, dash through gaps, and hit whatever gets close to knock it away.", life: 8 });
 }
 
 /** A copy of the gate in progress, for the save. Null when there is nothing to resume. */
@@ -930,6 +938,7 @@ export function weaponOf(p: Player): (typeof WEAPONS)["dagger"] {
 }
 
 function useSkill(w: World, id: SkillId): void {
+  w.player.lookT = PLAYER.look;
   const p = w.player;
   if (!skillReady(p, id)) return;
   // Each rank from a skill book adds power and trims the cooldown; an Arcanist's Overflow adds more.
@@ -1171,6 +1180,7 @@ function useNewSkill(w: World, id: SkillId, power: number, extra: number): boole
 
 /** H: the power of the class in use. Nothing before the rite. */
 function classPower(w: World): void {
+  w.player.lookT = PLAYER.look;
   const pr = w.profile;
   const p = w.player;
   if (!pr.classUnlocked) return;
@@ -1386,6 +1396,7 @@ function slashLine(w: World, x1: number, y1: number, x2: number, y2: number, wid
 
 /** Y: the ultimate of the mythic in use. Nothing without one, or while it recharges. */
 function useUltimate(w: World): void {
+  w.player.lookT = PLAYER.look;
   const p = w.player;
   const power = w.practice?.power ?? ultimateOf(w.profile);
   if (!power) return;
@@ -1596,6 +1607,21 @@ export function toggleArmy(w: World): void {
   floatText(w, p.x, p.y, "ARISE", "#b9a4ff", true);
 }
 
+/**
+ * Turn the body: to the cursor while acting (and a moment after), else to
+ * where the hunter walks; standing still, it keeps its last heading. A
+ * steady turn rather than a snap, so it reads as a person turning.
+ */
+function turnBody(p: Player, move: { x: number; y: number }, dt: number): void {
+  p.lookT = Math.max(0, p.lookT - dt);
+  if (p.attackT > 0 || p.drawT > 0) p.lookT = Math.max(p.lookT, 0.05);
+  const want = p.lookT > 0 || !p.moving ? (p.lookT > 0 ? p.facing : p.bodyFacing) : Math.atan2(move.y, move.x);
+  let d = want - p.bodyFacing;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  const step = PLAYER.turn * dt;
+  p.bodyFacing += Math.abs(d) <= step ? d : Math.sign(d) * step;
+}
+
 function stepPlayer(w: World, input: Controls, dt: number): void {
   const p = w.player;
   const eff = effective(p);
@@ -1606,6 +1632,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
   const axis = input.axis();
   const move = norm(axis.x, axis.y);
   p.moving = move.x !== 0 || move.y !== 0;
+  turnBody(p, move, dt);
 
   // Each open slot fires whatever skill the player put in it.
   w.profile.loadout.forEach((id, i) => {
@@ -1702,6 +1729,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
 
   if (p.weapon === "bow") stepBow(w, input, dt);
   else if (p.attackCd <= 0 && p.dashT <= 0 && p.lungeT <= 0 && attackPressed(w, input)) {
+    p.lookT = PLAYER.look;
     p.attackCd = eff.attackCooldown;
     p.attackFacing = p.facing;
     p.swingId += 1;

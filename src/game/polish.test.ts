@@ -360,3 +360,53 @@ describe("the preview after a sale", () => {
     expect(previewItem(w)).toBe(w.profile.equipped.weapon);
   });
 });
+
+describe("the penalty zone", () => {
+  it("a blow on its hunters does no harm but throws them back and staggers them", async () => {
+    const { enterPenalty } = await import("./world");
+    const { damageEnemy } = await import("./enemies");
+    const w = createWorld(seeded(4));
+    enterPenalty(w);
+    const e = w.enemies[0];
+    e.state = "chase";
+    const hp = e.hp;
+    damageEnemy(w, e, 50, false, e.x - 30, e.y, 200);
+    expect(e.hp).toBe(hp);
+    expect(e.kx).toBeGreaterThan(0);
+    expect(e.state).toBe("recover");
+    expect(w.texts.some((t) => t.text === "REPELLED")).toBe(true);
+  });
+
+  it("the first one is shorter and thinner, and says how to survive", async () => {
+    const { enterPenalty } = await import("./world");
+    const { PENALTY } = await import("./config");
+    const w = createWorld(seeded(4));
+    enterPenalty(w);
+    expect(w.enemies.length).toBe(PENALTY.first.pack.length);
+    expect(w.penaltyT).toBe(PENALTY.first.time);
+    expect(w.notices.some((n) => n.title === "HOW TO LIVE")).toBe(true);
+    enterPenalty(w);
+    expect(w.enemies.length).toBe(PENALTY.pack.length);
+    expect(w.penaltyT).toBe(PENALTY.time);
+    expect(parseSave(toSave(w))?.profile.penalties).toBe(2);
+  });
+});
+
+describe("which way the hunter's body faces", () => {
+  it("walking away from the cursor, the body turns to the way it walks; attacking, it turns back to aim", () => {
+    const w = createWorld(seeded(4));
+    enterGate(w, "E");
+    w.enemies = [];
+    const c = new FakeControls();
+    // The cursor to the east, walking west.
+    c.aimX = w.player.x + 300;
+    c.aimY = w.player.y;
+    c.move = { x: -1, y: 0 };
+    run(w, c, 0.5);
+    expect(Math.abs(Math.cos(w.player.bodyFacing) + 1)).toBeLessThan(0.05);
+    expect(Math.cos(w.player.facing)).toBeGreaterThan(0.9);
+    c.press("Mouse0");
+    run(w, c, 0.3);
+    expect(Math.cos(w.player.bodyFacing)).toBeGreaterThan(0.9);
+  });
+});

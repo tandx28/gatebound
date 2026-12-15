@@ -16,7 +16,16 @@ export interface Player extends Circle {
   prog: Progress;
   /** Combat values derived from stats. */
   d: Derived;
+  /** Where the hunter aims: toward the cursor. Every attack and skill goes this way. */
   facing: number;
+  /**
+   * Which way the body is turned, for drawing only: toward where the hunter
+   * walks, and toward the cursor while attacking or casting (`lookT`), so a
+   * hunter walking away from the cursor does not walk backwards.
+   */
+  bodyFacing: number;
+  /** Seconds the body keeps facing the cursor after an attack, a skill or a draw. */
+  lookT: number;
   dashT: number;
   dashCd: number;
   dashX: number;
@@ -407,6 +416,8 @@ export interface Profile {
   marginFound: boolean;
   /** Special-gate scenes already seen in full; after that they play as a short title. */
   scenesSeen: string[];
+  /** How many penalty zones the hunter has been sent to; the first is gentler. */
+  penalties: number;
   /** The ultimate the hunter chose for Y, when more than one worn mythic has one. */
   ultPick: PowerId | null;
 }

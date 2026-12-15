@@ -29,6 +29,10 @@ export const PLAYER = {
   critMult: 2,
   /** Brief invulnerability after taking a hit, so one attack cannot hit twice. */
   hurtIframes: 0.5,
+  /** How long the body stays turned to the cursor after an attack or a skill, in seconds. */
+  look: 0.5,
+  /** How fast the body turns toward where it faces, in radians a second. */
+  turn: 14,
 };
 
 export type SkillId =
@@ -367,7 +371,19 @@ export const HIDDEN = { chance: 0.15, pity: 5, hp: 0.7, dmg: 1.3, gold: 400 };
 export const KEYS = { dropChance: 0.03, gold: 150, points: 1 };
 
 /** Punishment for a missed daily quest: survive this long, in seconds. */
-export const PENALTY = { time: 90 };
+/**
+ * The penalty zone. Its enemies cannot be killed, but a blow still throws
+ * one back (`repel`, times the hit's own knockback) and staggers it for
+ * `stagger` seconds unless it is mid-attack. A hunter's first penalty is
+ * shorter and thinner (`first`), with the rule explained.
+ */
+export const PENALTY = {
+  time: 90,
+  repel: 1.6,
+  stagger: 0.45,
+  pack: ["swarmer", "swarmer", "swarmer", "swarmer", "charger", "charger", "shooter", "shooter"] as EnemyKind[],
+  first: { time: 60, pack: ["swarmer", "swarmer", "swarmer", "shooter"] as EnemyKind[] },
+};
 
 /** The daily quest at Rank E: all three goals, reset each calendar day. */
 export const DAILY = { kills: 40, rooms: 5, gates: 1, points: 3 };

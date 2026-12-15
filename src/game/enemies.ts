@@ -20,6 +20,7 @@ import {
   PYRO,
   RANKS,
   RING_WARNING,
+  PENALTY,
   ROAR,
   ROOM,
   NGPLUS,
@@ -103,7 +104,8 @@ export function damageEnemy(
   fromY: number,
   knock: number,
 ): boolean {
-  if (e.inv > 0 || e.hp <= 0 || e.immortal) return false;
+  if (e.inv > 0 || e.hp <= 0) return false;
+  if (e.immortal) return repel(w, e, fromX, fromY, knock);
 
   // A brute's shield stops hits from the front, except while it recovers.
   if (e.kind === "brute" && e.state !== "recover") {
@@ -1318,6 +1320,27 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
 }
 
 /** States in which an enemy is mid-attack and passes through bodies. */
+/**
+ * A blow on something that cannot be killed (the penalty zone's hunters):
+ * no damage, but it is thrown back and, unless mid-attack, staggered, so
+ * fighting back is never wasted.
+ */
+function repel(w: World, e: Enemy, fromX: number, fromY: number, knock: number): boolean {
+  const k = norm(e.x - fromX, e.y - fromY);
+  const push = Math.max(knock, 120) * PENALTY.repel;
+  e.kx = k.x * push;
+  e.ky = k.y * push;
+  if (!isCommitted(e)) {
+    e.state = "recover";
+    e.t = Math.max(e.t, PENALTY.stagger);
+  }
+  e.flash = 0.1;
+  floatText(w, e.x, e.y, "REPELLED", "#9fb4d0");
+  sfx(w, "block");
+  w.hitstop = Math.max(w.hitstop, 0.03);
+  return false;
+}
+
 export function isCommitted(e: Enemy): boolean {
   return e.state === "lunge" || e.state === "charge" || e.state === "strike" || e.state === "leap";
 }
