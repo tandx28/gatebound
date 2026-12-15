@@ -424,6 +424,8 @@ export class Scene3D {
   /** Let go of everything, before this view is replaced by a new one. */
   /** Rebuild every figure: called once the models have loaded. */
   refreshFigures(): void {
+    // The room is built again too, with any props that have just arrived.
+    this.builtRev = -1;
     this.player.remove(this.hunter.root);
     disposeTree(this.hunter.root);
     this.hunter = figure("player");

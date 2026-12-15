@@ -4,6 +4,7 @@ import { ROOM } from "../game/config";
 import type { Side } from "../game/dungeon";
 import { WALL_STYLE, type Pillar, type Theme } from "../game/rooms";
 import { flame } from "./fire";
+import { propCopy } from "./props";
 
 /**
  * How a room is dressed: its torches, what stands along its walls, the shape
@@ -72,6 +73,21 @@ export function pillarFor(theme: Theme, p: Pillar, wallTex: THREE.Texture, tint:
   const tall = r < 28 ? 120 : 150;
   const glow = (color: number, k: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: k, roughness: 0.3 });
   const iron = new THREE.MeshStandardMaterial({ color: 0x2c2f36, roughness: 0.5, metalness: 0.8 });
+
+  // The Blender-made shape of this style, if the props have loaded.
+  const family = theme === "cavern" ? "cave" : theme === "crypt" || theme === "armoury" ? "pier" : "drum";
+  const wall = style === WALL_STYLE;
+  const made = propCopy(wall ? "wall_block" : `pillar_${family}_${style}`, stone, glow(theme === "cavern" ? look.fire : tint, theme === "shrine" ? 1 : 0.5));
+  if (made) {
+    // Modelled one unit across: a block 1.2 high, a pillar 4.4 high.
+    const h = wall ? 50 + rng() * 18 : tall;
+    made.scale.set(r, h / (wall ? 1.2 : 4.4), r);
+    made.position.set(p.x, 0, p.y);
+    // Turned a little or a lot, so a row of the same shape does not repeat.
+    made.rotation.y = wall ? (rng() - 0.5) * 0.3 : rng() * Math.PI * 2;
+    g.add(made);
+    return g;
+  }
 
   if (style === WALL_STYLE) {
     // A rough block, a little out of true; side by side they make a wall.
@@ -408,7 +424,8 @@ export function dress(group: THREE.Group, theme: Theme, seed: number, doors: Par
     }
   } else if (theme === "cavern") {
     // Still black water, and loose stones.
-    const water = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.85 });
+    // Dark, but clearly water: fully black read as a pit, and a pit looks like a hazard.
+    const water = new THREE.MeshStandardMaterial({ color: 0x1c3446, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.55 });
     for (let i = 0; i < 3; i++) {
       const pool = new THREE.Mesh(new THREE.CircleGeometry(30 + rng() * 40, 18), water);
       pool.rotation.x = -Math.PI / 2;

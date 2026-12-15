@@ -1,0 +1,38 @@
+"""
+Build the game's Blender models into public/models/gen/.
+
+    npm run models                      # everything
+    npm run models -- charger leaper    # only these
+
+Run by Blender in the background (see package.json); never needs the
+Blender window. Each model is rebuilt from scratch from its definition.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import lib  # noqa: E402
+from creatures import CREATURES  # noqa: E402
+from props import build_props  # noqa: E402
+
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "public", "models", "gen"))
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    builders = {**CREATURES, "props": build_props}
+    wanted = args or list(builders)
+    os.makedirs(OUT, exist_ok=True)
+    for name in wanted:
+        if name not in builders:
+            raise SystemExit(f"no model called {name}")
+        lib.reset()
+        builders[name]()
+        path = os.path.join(OUT, f"{name}.glb")
+        lib.export(path)
+        print(f"BUILT {name} -> {path} ({os.path.getsize(path) // 1024} KB)")
+
+
+main()

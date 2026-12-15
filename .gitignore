@@ -4,3 +4,5 @@ dist
 
 # Upload bundle for itch.io
 *.zip
+dist-sim
+__pycache__/

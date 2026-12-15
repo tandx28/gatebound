@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "balance": "BALANCE=1 vitest run src/game/balance/report.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:sim": "vite build --config vite.sim.config.ts && node tools/sim-smoke.mjs",
+    "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/build.py --",
+    "art": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/blender/art.py"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

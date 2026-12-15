@@ -13,7 +13,7 @@ see, which rewards progress and punishes failure.
 
 Desktop browser with keyboard and mouse. Progress saves in your browser.
 
-![A hunter facing the Knight Commander in a throne room, with the game's HUD](docs/screenshot.jpg)
+![The hunter facing the Brood Queen and a stone warden among broken columns](docs/hero.jpg)
 
 ## Why play it
 
@@ -138,6 +138,29 @@ unit tests; it knows nothing about rendering or audio. The 3D view
 player (`src/game/balance`) that plays every rank. Every push to `main` is
 tested and deployed by GitHub Actions. [CLAUDE.md](CLAUDE.md) is the full map
 of the code and its rules.
+
+## Models made in Blender
+
+The creatures that are not people or skeletons (the charger, leaper,
+exploder, egg, totem, Brood Queen, warden and colossus), every pillar shape,
+and the site's pictures are built in Blender **by script**, in
+`tools/blender/`: no hand-made files, so anyone can rebuild or change them.
+
+```bash
+npm run models            # rebuild every model into public/models/gen/
+npm run models -- queen   # just one
+npm run art               # the social card and the README picture
+```
+
+Needs Blender 5 at `/Applications/Blender.app` (macOS; change the path in
+`package.json` elsewhere).
+
+## An Unreal version
+
+Planned, with exactly the same mechanics: Unreal would run this repository's
+simulation itself rather than a copy of it. The groundwork (a plain-data
+bridge, a standalone simulation build that runs without a browser, shared
+saves and shared models) is done; see [docs/UNREAL.md](docs/UNREAL.md).
 
 ## Contributing
 

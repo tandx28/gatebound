@@ -95,6 +95,16 @@ Conventions that everything relies on:
 - The secret: five struck lines (`earnLine`, `STRUCK_LINES` in profile.ts),
   glyph stones on tower floor 13 (`GLYPH_ORDER`), the margin gate and the
   Redactor (`redactor.ts`). Do not print the answer in the README.
+- Models in `public/models/gen/` come from `tools/blender/` (`npm run
+  models`). Change the script, rebuild, and check with `preview.py`; never
+  edit a .glb by hand. A creature in `CREATURES` (models.ts) replaces its
+  built figure once loaded, sized to the built figure's height but never
+  reaching past 2.2 × its radius. Clip names: idle, walk, windup, attack,
+  cast, leap, die. Materials named "accent" glow (capped), "stone" takes the
+  room's texture.
+- The Unreal version must run this simulation through `bridge.ts`, never a
+  copy of its rules (docs/UNREAL.md). Anything an engine needs to draw goes
+  into `Snapshot`; `build:sim` must keep running in plain Node.
 - Look up tables keyed by outside strings (saves, ids) with `has()` from
   items.ts, never `key in table` or a bare `table[key]`: those also find
   `constructor`, `toString` and `__proto__`.
@@ -147,6 +157,10 @@ src/render/
                         animateWeapon for glow and mythic moving parts
   preview.ts            the turning weapon on the shop/gear tabs: own small scene,
                         drawn by the main renderer into PREVIEW_VIEW (ui.ts)
+  props.ts              loads props.glb (Blender pillars); decor.ts falls back to
+                        its built shapes until it arrives
+src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
+                        createSession, frame(input) → Snapshot; build:sim bundles it
 src/audio/              sfx.ts (effects), compose.ts + director.ts + music.ts
 public/models/          trimmed .glb files (CC0) and their LICENSE.txt
 public/                 favicon.svg, icon-512.png, og.jpg (social card), manifest,
@@ -156,6 +170,11 @@ vite.config.ts          relative base, three.js in its own chunk, and the
 docs/                   screenshot.jpg for the README, LAUNCH.md (post drafts)
 LICENSE, CONTRIBUTING.md, SECURITY.md, .github/ISSUE_TEMPLATE/
 tools/trim_models.py    cuts source .glb files down to the clips in use
+tools/blender/          Blender scripts: lib.py, creatures.py, props.py, art.py,
+                        build.py (npm run models), preview.py (a picture per clip)
+public/models/gen/      the .glb files those scripts make; rebuild, never hand-edit
+vite.sim.config.ts      dist-sim/: the simulation alone, checked in Node by
+                        tools/sim-smoke.mjs
 .github/workflows/      deploy.yml: npm ci, npm test, npm run build, Pages
 ```
 

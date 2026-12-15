@@ -1,0 +1,262 @@
+"""
+Helpers for building the game's models in Blender, by script only.
+
+Run through tools/blender/build.py, never by hand: every model is made from
+the definitions in these files, so the same script always gives the same
+file, and anyone can rebuild or change them.
+
+Conventions (match the game, see CLAUDE.md):
+- A figure faces +X and stands on the ground (z = 0 in Blender, y = 0 in
+  the game after glTF's Y-up conversion).
+- Sizes are in "body units": the game scales each model to its footprint.
+- Materials named "accent" glow; the game pulses and flashes them.
+"""
+import math
+import random
+
+import bpy
+import bmesh
+from mathutils import Vector
+
+FPS = 30
+
+
+def reset():
+    """An empty scene, and nothing left over from the last model."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = FPS
+
+
+def material(name, color, rough=0.8, metal=0.0, emit=None, strength=0.0):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*hex_rgb(color), 1)
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    if emit is not None:
+        bsdf.inputs["Emission Color"].default_value = (*hex_rgb(emit), 1)
+        bsdf.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def hex_rgb(h):
+    """sRGB hex to linear RGB, as Blender's colour inputs expect."""
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return (lin((h >> 16) & 255), lin((h >> 8) & 255), lin(h & 255))
+
+
+def link(obj):
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def select_only(*objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[-1]
+
+
+def armature(name, bones):
+    """
+    An armature from a list of (bone, head, tail, parent, radius_head,
+    radius_tail). Heads and tails are (x, y, z) in body units.
+    """
+    data = bpy.data.armatures.new(name)
+    arm = link(bpy.data.objects.new(name, data))
+    select_only(arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in bones:
+        eb = data.edit_bones.new(b[0])
+        eb.head = Vector(b[1])
+        eb.tail = Vector(b[2])
+        if b[3]:
+            eb.parent = data.edit_bones[b[3]]
+            eb.use_connect = (Vector(b[1]) - data.edit_bones[b[3]].tail).length < 1e-4
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return arm
+
+
+def blob_body(name, bones, mat, blobs=(), res=0.045, bumps=0.0, keep=0.5, seed=1):
+    """
+    A body of soft metaballs that melt into one another: a chain of balls
+    along each bone, from its head radius to its tail radius, plus any extra
+    `blobs` ((x, y, z), (rx, ry, rz)) for humps, bellies and brows. Turned
+    into a mesh, roughened with noise and thinned to a game-sized mesh.
+    """
+    mb = bpy.data.metaballs.new(name)
+    mb.resolution = res
+    mb.render_resolution = res
+    mb.threshold = 0.6
+    obj = link(bpy.data.objects.new(name, mb))
+    for b in bones:
+        if len(b) > 6 and b[6] is False:
+            continue  # a bone that carries no flesh (a control bone)
+        h, t = Vector(b[1]), Vector(b[2])
+        r0, r1 = b[4], b[5]
+        n = max(2, int((t - h).length / (min(r0, r1) * 0.45)) + 1)
+        for i in range(n):
+            k = i / (n - 1)
+            el = mb.elements.new()
+            el.co = h.lerp(t, k)
+            el.radius = (r0 + (r1 - r0) * k) * 1.25
+            el.stiffness = 2.0
+    for centre, radii in blobs:
+        el = mb.elements.new()
+        el.type = "ELLIPSOID"
+        el.co = Vector(centre)
+        el.radius = 1.0
+        # A metaball's surface sits well inside its reach; this makes the
+        # given radii the surface's own, so parts placed on it touch it.
+        el.size_x, el.size_y, el.size_z = (r * 1.4 for r in radii)
+        el.stiffness = 2.0
+    select_only(obj)
+    bpy.ops.object.convert(target="MESH")
+    obj = bpy.context.active_object
+    obj.name = name
+    if bumps > 0:
+        tex = bpy.data.textures.new(name + "_noise", "CLOUDS")
+        tex.noise_scale = 0.25
+        disp = obj.modifiers.new("bumps", "DISPLACE")
+        disp.texture = tex
+        disp.strength = bumps
+        disp.mid_level = 0.5
+        bpy.ops.object.modifier_apply(modifier=disp.name)
+    if keep < 1:
+        dec = obj.modifiers.new("thin", "DECIMATE")
+        dec.ratio = keep
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+    bpy.ops.object.shade_smooth()
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    global surface
+    surface = obj
+    return obj
+
+
+def bind(body, arm):
+    """Weight the body to the skeleton automatically (bone heat)."""
+    select_only(body, arm)
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+
+
+# The last body built: parts asked to sit on the skin are moved onto it.
+surface = None
+
+
+def on_skin(loc, sink=0.85, size=0.0):
+    """The point of the body's surface nearest `loc`, sunk a little into it."""
+    if surface is None:
+        return Vector(loc)
+    inv = surface.matrix_world.inverted()
+    ok, co, normal, _ = surface.closest_point_on_mesh(inv @ Vector(loc))
+    if not ok:
+        return Vector(loc)
+    return surface.matrix_world @ (co + normal * size * (1 - sink))
+
+
+def part(mesh_fn, mat, arm, bone, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), name="part", skin=0.0):
+    """
+    A rigid piece (an eye, a horn, a rune) that rides on one bone. With
+    `skin` (the piece's own size), it is moved onto the body's surface so it
+    never floats off it or sinks out of sight.
+    """
+    if skin:
+        loc = on_skin(loc, size=skin)
+    mesh_fn()
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.location = Vector(loc)
+    obj.rotation_euler = rot
+    obj.scale = scale
+    obj.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    # Keep its place in the world while it takes the bone as its parent.
+    world = obj.matrix_world.copy()
+    obj.parent = arm
+    obj.parent_type = "BONE"
+    obj.parent_bone = bone
+    obj.matrix_world = world
+    return obj
+
+
+def sphere(r=1, seg=12):
+    return lambda: bpy.ops.mesh.primitive_uv_sphere_add(radius=r, segments=seg, ring_count=max(6, seg // 2))
+
+
+def cone(r=1, depth=2, verts=8):
+    return lambda: bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=0, depth=depth, vertices=verts)
+
+
+def cube(size=1):
+    return lambda: bpy.ops.mesh.primitive_cube_add(size=size)
+
+
+AXES = {"x": Vector((1, 0, 0)), "y": Vector((0, 1, 0)), "z": Vector((0, 0, 1))}
+
+
+def clip(arm, name, frames, pose_at):
+    """
+    One animation clip. `pose_at(t)` returns, for t from 0 to 1,
+    {bone: [(axis, radians), ...]} with axes in the model's own frame
+    ("x" forward, "y" to the left, "z" up), so a turn means the same on every
+    bone whichever way the bone points; and optionally "_root": (x, y, z),
+    an offset for the root. A loop's pose_at should end where it began.
+
+    Turning about "y" by a positive angle tips a downward limb backward and a
+    forward-pointing one down: forward swings are negative.
+    """
+    from mathutils import Quaternion
+
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    arm.animation_data_create()
+    arm.animation_data.action = act
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    # Each bone's frame, to turn a model-frame axis into the bone's own.
+    local = {b.name: b.matrix_local.to_3x3().inverted() for b in arm.data.bones}
+    for f in range(0, frames + 1, 2):
+        t = f / frames
+        pose = pose_at(t)
+        for pb in arm.pose.bones:
+            q = Quaternion()
+            for axis, angle in pose.get(pb.name, []):
+                q = Quaternion((local[pb.name] @ AXES[axis]).normalized(), angle) @ q
+            pb.rotation_quaternion = q
+            pb.keyframe_insert("rotation_quaternion", frame=f + 1)
+            if pb.parent is None:
+                pb.location = local[pb.name] @ Vector(pose.get("_root", (0, 0, 0)))
+                pb.keyframe_insert("location", frame=f + 1)
+    # Each clip as its own track, so the exporter writes every one by name.
+    track = arm.animation_data.nla_tracks.new()
+    track.name = name
+    strip = track.strips.new(name, 1, act)
+    strip.name = name
+    arm.animation_data.action = None
+    return act
+
+
+def export(path):
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format="GLB",
+        export_animations=True,
+        export_animation_mode="NLA_TRACKS",
+        export_apply=False,
+        export_yup=True,
+        export_materials="EXPORT",
+        export_image_format="NONE",
+        export_skins=True,
+        export_morph=False,
+        export_cameras=False,
+        export_lights=False,
+    )
+
+
+def s(t, speed=1.0, phase=0.0):
+    """A sine over one loop, for cycles."""
+    return math.sin((t * speed + phase) * math.tau)

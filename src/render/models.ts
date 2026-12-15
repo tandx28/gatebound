@@ -4,7 +4,8 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { EnemyKind } from "../game/config";
 import type { ActorKind } from "../game/cutscenes";
 import type { WeaponType } from "../game/items";
-import { weaponProp, type Anim, type Held, type Pose, type Rig } from "./rigs";
+import { loadProps } from "./props";
+import { buildRig, weaponProp, type Anim, type Held, type Pose, type Rig } from "./rigs";
 import { animateWeapon, lookKey, weaponModel, type WeaponLook } from "./weapons";
 
 /**
@@ -137,20 +138,146 @@ export function modelsReady(): boolean {
 /** Fetch every model. Until this resolves, `modelRig` returns null. */
 export async function loadModels(base: string): Promise<void> {
   const loader = new GLTFLoader();
-  await Promise.all(
-    MODEL_FILES.map(async (file) => {
-      const gltf = await loader.loadAsync(`${base}${file}.glb`);
-      gltf.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        m.castShadow = true;
-        // A skinned figure's bounds do not follow its pose.
-        m.frustumCulled = false;
-      });
-      loaded.set(file, { scene: gltf.scene, clips: new Map(gltf.animations.map((c) => [c.name, c])) });
-    }),
-  );
+  const one = async (file: string) => {
+    const gltf = await loader.loadAsync(`${base}${file}.glb`);
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      // A skinned figure's bounds do not follow its pose.
+      m.frustumCulled = false;
+    });
+    loaded.set(file, { scene: gltf.scene, clips: new Map(gltf.animations.map((c) => [c.name, c])) });
+  };
+  // The creatures are optional: one that fails to load keeps its built figure.
+  const creatures = Promise.allSettled(Object.keys(CREATURES).map((kind) => one(`gen/${kind}`)));
+  const props = loadProps(base);
+  await Promise.all(MODEL_FILES.map(one));
+  await Promise.all([creatures, props]);
   ready = true;
+}
+
+/**
+ * Creatures modelled in Blender (tools/blender/creatures.py): the kinds that
+ * are not people or skeletons. Each stands as tall as the built figure it
+ * replaces, times `size`, so labels, hit flashes and the fights' sense of
+ * scale stay as they were tuned.
+ */
+export const CREATURES: Partial<Record<EnemyKind, { size: number }>> = {
+  charger: { size: 1.1 },
+  leaper: { size: 1.1 },
+  exploder: { size: 1 },
+  egg: { size: 1 },
+  totem: { size: 1 },
+  queen: { size: 1.1 },
+  warden: { size: 1 },
+  colossus: { size: 1 },
+};
+
+/** The built figure's height for a kind and radius, measured once. */
+const builtHeight = new Map<string, number>();
+function heightOf(kind: EnemyKind, radius: number): number {
+  const key = `${kind}:${radius}`;
+  let h = builtHeight.get(key);
+  if (h === undefined) {
+    const rig = buildRig(kind, radius);
+    h = rig.height;
+    // Measured only: its geometry was never drawn, but free it all the same.
+    rig.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+    });
+    builtHeight.set(key, h);
+  }
+  return h;
+}
+
+/** Which of a creature's clips each pose plays. */
+const CREATURE_CLIP: Record<Pose, string> = {
+  idle: "idle",
+  windup: "windup",
+  attack: "attack",
+  thrust: "attack",
+  bow: "attack",
+  cast: "cast",
+  guard: "idle",
+  slump: "windup",
+  leap: "leap",
+  down: "die",
+  die: "die",
+};
+
+/** A creature's Blender model as a rig, or null if it has not loaded. */
+function creatureRig(kind: EnemyKind, radius: number): Rig | null {
+  const spec = CREATURES[kind];
+  const src = loaded.get(`gen/${kind}`);
+  if (!spec || !src) return null;
+  const body = cloneSkinned(src.scene);
+  // As tall as the built figure it replaces, but never reaching more than
+  // twice its radius from its centre: hits land on the circle the
+  // simulation uses, so the body must not stretch far past it.
+  const box = new THREE.Box3().setFromObject(body);
+  const size = box.getSize(new THREE.Vector3());
+  const tall = (heightOf(kind, radius) * spec.size) / (size.y || 1);
+  const long = (radius * 2.2) / (Math.max(size.x, size.z) / 2 || 1);
+  const scale = Math.min(tall, long);
+  body.scale.setScalar(scale);
+  const root = new THREE.Group();
+  root.add(body);
+  const mats: THREE.MeshStandardMaterial[] = [];
+  const accents: THREE.MeshStandardMaterial[] = [];
+  body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    // Geometry is the loaded model's, shared by every copy; materials are this figure's own.
+    o.userData.shared = true;
+    const mat = (m.material as THREE.MeshStandardMaterial).clone();
+    m.material = mat;
+    if (mat.name === "accent") accents.push(mat);
+    else mats.push(mat);
+  });
+  // Eyes and runes glow, but held back: the game keeps bright glow for warnings.
+  const glowBase = accents.map((m) => Math.min(2.2, m.emissiveIntensity || 1));
+  const mixer = new THREE.AnimationMixer(body);
+  let current: THREE.AnimationAction | null = null;
+  let currentKey = "";
+  let last = Number.NaN;
+  let flashed = false;
+  return {
+    root,
+    height: size.y * scale,
+    animate(a: Anim) {
+      const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, a.time - last));
+      last = a.time;
+      const name = a.pose === "idle" && a.moving ? "walk" : CREATURE_CLIP[a.pose];
+      const clip = src.clips.get(name) ?? src.clips.get("idle");
+      const looping = name === "idle" || name === "walk" || name === "cast";
+      if (clip && name !== currentKey) {
+        const next = mixer.clipAction(clip);
+        next.reset();
+        next.setLoop(looping ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+        next.clampWhenFinished = true;
+        next.fadeIn(0.12).play();
+        current?.fadeOut(0.12);
+        current = next;
+        currentKey = name;
+      }
+      if (current && name === "attack") {
+        // The blow follows the simulation's swing.
+        current.paused = true;
+        current.time = current.getClip().duration * Math.min(1, a.swing);
+      } else if (current) current.paused = false;
+      mixer.update(dt);
+      if (a.flash !== flashed) {
+        flashed = a.flash;
+        for (const m of mats) {
+          m.emissive.setHex(a.flash ? 0xffffff : 0x000000);
+          m.emissiveIntensity = a.flash ? 0.9 : 0;
+        }
+      }
+      accents.forEach((m, i) => (m.emissiveIntensity = glowBase[i] * (0.35 + 0.65 * a.glow)));
+    },
+  };
 }
 
 /** three.js strips dots from node names when it loads a file. */
@@ -558,6 +685,8 @@ export function bend(holder: THREE.Object3D | undefined, draw: number): void {
 export function modelRig(kind: ActorKind, radius = 14): Rig | null {
   if (kind === "player") return build(HUNTER_MODEL, radius, true);
   if (kind === "mara" || kind === "dov" || kind === "rival") return build(NPC_MODELS[kind], radius, false);
+  const made = creatureRig(kind, radius);
+  if (made) return made;
   const spec = MODELS[kind];
   return spec ? build(spec, radius, false) : null;
 }
