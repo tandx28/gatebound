@@ -150,20 +150,36 @@ export async function loadModels(base: string): Promise<void> {
     loaded.set(file, { scene: gltf.scene, clips: new Map(gltf.animations.map((c) => [c.name, c])) });
   };
   // The creatures are optional: one that fails to load keeps its built figure.
-  const creatures = Promise.allSettled(Object.keys(CREATURES).map((kind) => one(`gen/${kind}`)));
+  const creatures = Promise.allSettled(CREATURE_FILES.map((file) => one(`gen/${file}`)));
   const props = loadProps(base);
   await Promise.all(MODEL_FILES.map(one));
   await Promise.all([creatures, props]);
   ready = true;
 }
 
+/** How a creature modelled in Blender is drawn. */
+export interface CreatureSpec {
+  /** Height relative to the built figure it replaces. */
+  size: number;
+  /**
+   * A second model for the boss's later phases (the Knight Commander thrown
+   * from his mount), drawn from phase 2 on and in death, at its own size
+   * relative to the built figure.
+   */
+  later?: { file: string; size: number };
+  /** Parts left out when the model is measured: reach, not body (a raised lance, the slabs circling the Redactor). */
+  ignore?: string[];
+  /** A node of floating parts that circles the body, faster while it casts, and falls to the floor when it dies. */
+  orbit?: string;
+}
+
 /**
  * Creatures modelled in Blender (tools/blender/creatures.py): the kinds that
- * are not people or skeletons. Each stands as tall as the built figure it
- * replaces, times `size`, so labels, hit flashes and the fights' sense of
- * scale stay as they were tuned.
+ * are not people or skeletons, and the bosses drawn their own way. Each
+ * stands as tall as the built figure it replaces, times `size`, so labels,
+ * hit flashes and the fights' sense of scale stay as they were tuned.
  */
-export const CREATURES: Partial<Record<EnemyKind, { size: number }>> = {
+export const CREATURES: Partial<Record<EnemyKind, CreatureSpec>> = {
   charger: { size: 1.1 },
   leaper: { size: 1.1 },
   exploder: { size: 1 },
@@ -172,7 +188,12 @@ export const CREATURES: Partial<Record<EnemyKind, { size: number }>> = {
   queen: { size: 1.1 },
   warden: { size: 1 },
   colossus: { size: 1 },
+  commander: { size: 1.2, later: { file: "commander_foot", size: 0.95 }, ignore: ["lance", "lance_tip"] },
+  redactor: { size: 1.1, ignore: ["orbit"], orbit: "orbit" },
 };
+
+/** Every Blender-made file a creature needs, by name under gen/. */
+export const CREATURE_FILES = Object.entries(CREATURES).flatMap(([kind, spec]) => (spec.later ? [kind, spec.later.file] : [kind]));
 
 /** The built figure's height for a kind and radius, measured once. */
 const builtHeight = new Map<string, number>();
@@ -207,23 +228,36 @@ const CREATURE_CLIP: Record<Pose, string> = {
   die: "die",
 };
 
-/** A creature's Blender model as a rig, or null if it has not loaded. */
-function creatureRig(kind: EnemyKind, radius: number): Rig | null {
-  const spec = CREATURES[kind];
-  const src = loaded.get(`gen/${kind}`);
-  if (!spec || !src) return null;
+/** The box round a model's meshes, leaving out the named parts and all they carry. */
+function measure(body: THREE.Object3D, ignore: string[]): THREE.Box3 {
+  const box = new THREE.Box3();
+  body.updateMatrixWorld(true);
+  const skip = (o: THREE.Object3D | null): boolean => !!o && (ignore.includes(o.name) || skip(o.parent));
+  body.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !skip(o)) box.expandByObject(o);
+  });
+  return box;
+}
+
+interface Figure {
+  body: THREE.Object3D;
+  height: number;
+  /** Play the clip for this frame and advance by dt; `fresh` restarts it after the figure was hidden. */
+  play(a: Anim, dt: number): void;
+  restart(): void;
+  mats: THREE.MeshStandardMaterial[];
+  accents: THREE.MeshStandardMaterial[];
+}
+
+/** One loaded model as a figure: sized, with its own materials and its own clips. */
+function figureOf(src: Loaded, tall: number, radius: number, ignore: string[]): Figure {
   const body = cloneSkinned(src.scene);
-  // As tall as the built figure it replaces, but never reaching more than
-  // twice its radius from its centre: hits land on the circle the
-  // simulation uses, so the body must not stretch far past it.
-  const box = new THREE.Box3().setFromObject(body);
-  const size = box.getSize(new THREE.Vector3());
-  const tall = (heightOf(kind, radius) * spec.size) / (size.y || 1);
-  const long = (radius * 2.2) / (Math.max(size.x, size.z) / 2 || 1);
-  const scale = Math.min(tall, long);
+  // As tall as asked, but never reaching more than 2.2 times its radius from
+  // its centre: hits land on the circle the simulation uses, so the body must
+  // not stretch far past it.
+  const size = measure(body, ignore).getSize(new THREE.Vector3());
+  const scale = Math.min(tall / (size.y || 1), (radius * 2.2) / (Math.max(size.x, size.z) / 2 || 1));
   body.scale.setScalar(scale);
-  const root = new THREE.Group();
-  root.add(body);
   const mats: THREE.MeshStandardMaterial[] = [];
   const accents: THREE.MeshStandardMaterial[] = [];
   body.traverse((o) => {
@@ -236,19 +270,18 @@ function creatureRig(kind: EnemyKind, radius: number): Rig | null {
     if (mat.name === "accent") accents.push(mat);
     else mats.push(mat);
   });
-  // Eyes and runes glow, but held back: the game keeps bright glow for warnings.
-  const glowBase = accents.map((m) => Math.min(2.2, m.emissiveIntensity || 1));
   const mixer = new THREE.AnimationMixer(body);
   let current: THREE.AnimationAction | null = null;
   let currentKey = "";
-  let last = Number.NaN;
-  let flashed = false;
   return {
-    root,
+    body,
     height: size.y * scale,
-    animate(a: Anim) {
-      const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, a.time - last));
-      last = a.time;
+    mats,
+    accents,
+    restart() {
+      currentKey = "";
+    },
+    play(a, dt) {
       const name = a.pose === "idle" && a.moving ? "walk" : CREATURE_CLIP[a.pose];
       const clip = src.clips.get(name) ?? src.clips.get("idle");
       const looping = name === "idle" || name === "walk" || name === "cast";
@@ -258,7 +291,7 @@ function creatureRig(kind: EnemyKind, radius: number): Rig | null {
         next.setLoop(looping ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
         next.clampWhenFinished = true;
         next.fadeIn(0.12).play();
-        current?.fadeOut(0.12);
+        if (current !== next) current?.fadeOut(0.12);
         current = next;
         currentKey = name;
       }
@@ -268,14 +301,75 @@ function creatureRig(kind: EnemyKind, radius: number): Rig | null {
         current.time = current.getClip().duration * Math.min(1, a.swing);
       } else if (current) current.paused = false;
       mixer.update(dt);
+    },
+  };
+}
+
+/** A creature's Blender model as a rig, or null if it has not loaded. */
+function creatureRig(kind: EnemyKind, radius: number): Rig | null {
+  const spec = CREATURES[kind];
+  const src = loaded.get(`gen/${kind}`);
+  if (!spec || !src) return null;
+  const ignore = spec.ignore ?? [];
+  const first = figureOf(src, heightOf(kind, radius) * spec.size, radius, ignore);
+  const laterSrc = spec.later ? loaded.get(`gen/${spec.later.file}`) : undefined;
+  const second = spec.later && laterSrc ? figureOf(laterSrc, heightOf(kind, radius) * spec.later.size, radius, ignore) : null;
+  const root = new THREE.Group();
+  root.add(first.body);
+  if (second) root.add(second.body);
+  const all = second ? [first, second] : [first];
+  // Eyes and runes glow, but held back: the game keeps bright glow for warnings.
+  const accents = all.flatMap((f) => f.accents);
+  const glowBase = accents.map((m) => Math.min(2.2, m.emissiveIntensity || 1));
+
+  // The Redactor's ring of struck lines: turned and bobbed here, not by its clips.
+  const orbit = spec.orbit ? first.body.getObjectByName(spec.orbit) : undefined;
+  const slabs = orbit ? orbit.children.map((c) => ({ o: c, y: c.position.y })) : [];
+  let spin = 0;
+  let fellAt = Number.NaN;
+
+  let shown: Figure | null = null;
+  let last = Number.NaN;
+  let flashed = false;
+  return {
+    root,
+    height: Math.max(...all.map((f) => f.height)),
+    animate(a: Anim) {
+      const dt = Number.isNaN(last) ? 0 : Math.min(0.1, Math.max(0, a.time - last));
+      last = a.time;
+      // The later form from its phase on; a fallen boss always lies in its last form.
+      const fig = second && (a.phase >= 2 || a.pose === "die" || a.pose === "down") ? second : first;
+      if (fig !== shown) {
+        for (const f of all) f.body.visible = f === fig;
+        fig.restart();
+        shown = fig;
+      }
+      fig.play(a, dt);
       if (a.flash !== flashed) {
         flashed = a.flash;
-        for (const m of mats) {
-          m.emissive.setHex(a.flash ? 0xffffff : 0x000000);
-          m.emissiveIntensity = a.flash ? 0.9 : 0;
+        for (const f of all) {
+          for (const m of f.mats) {
+            m.emissive.setHex(a.flash ? 0xffffff : 0x000000);
+            m.emissiveIntensity = a.flash ? 0.9 : 0;
+          }
         }
       }
       accents.forEach((m, i) => (m.emissiveIntensity = glowBase[i] * (0.35 + 0.65 * a.glow)));
+      if (orbit) {
+        const dead = a.pose === "die" || a.pose === "down";
+        if (!dead) {
+          fellAt = Number.NaN;
+          // Faster while it writes.
+          spin += dt * (a.pose === "cast" || a.pose === "windup" ? 2.6 : 0.7);
+          orbit.rotation.y = spin;
+          slabs.forEach((s, i) => (s.o.position.y = s.y + Math.sin(a.time * 2 + i) * 0.12));
+        } else {
+          if (Number.isNaN(fellAt)) fellAt = a.time;
+          // The struck lines drop where they were and lie on the floor.
+          const k = Math.min(1, (a.time - fellAt) / 0.7);
+          slabs.forEach((s) => (s.o.position.y = Math.max(0.04, s.y * (1 - k * k))));
+        }
+      }
     },
   };
 }

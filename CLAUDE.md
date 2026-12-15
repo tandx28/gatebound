@@ -99,9 +99,14 @@ Conventions that everything relies on:
   models`). Change the script, rebuild, and check with `preview.py`; never
   edit a .glb by hand. A creature in `CREATURES` (models.ts) replaces its
   built figure once loaded, sized to the built figure's height but never
-  reaching past 2.2 × its radius. Clip names: idle, walk, windup, attack,
-  cast, leap, die. Materials named "accent" glow (capped), "stone" takes the
-  room's texture.
+  reaching past 2.2 × its radius (`ignore` leaves reach such as a lance out
+  of that measure). Clip names: idle, walk, windup, attack, cast, leap, die;
+  windup, leap and die hold their last frame, and attack is held at 0.7 of
+  its length, so the blow is fullest there. `later` is a second file drawn
+  from phase 2 on and in death (the Commander on foot); `orbit` names a node
+  the game turns (the Redactor's slabs). Bodies are painted with vertex
+  colours (`lib.paint`, material from `lib.painted`). Materials named
+  "accent" glow (capped), "stone" takes the room's texture.
 - The Unreal version must run this simulation through `bridge.ts`, never a
   copy of its rules (docs/UNREAL.md). Anything an engine needs to draw goes
   into `Snapshot`; `build:sim` must keep running in plain Node.

@@ -142,8 +142,9 @@ of the code and its rules.
 ## Models made in Blender
 
 The creatures that are not people or skeletons (the charger, leaper,
-exploder, egg, totem, Brood Queen, warden and colossus), every pillar shape,
-and the site's pictures are built in Blender **by script**, in
+exploder, egg, totem, Brood Queen, warden and colossus), the Knight Commander
+(mounted, and on foot once unhorsed), the secret boss, every pillar shape, and
+the site's pictures are built in Blender **by script**, in
 `tools/blender/`: no hand-made files, so anyone can rebuild or change them.
 
 ```bash
