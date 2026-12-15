@@ -70,7 +70,11 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 - Rooms vary: drums, broken columns, obelisks and statues; piers, chained and
   broken piers, pedestals; stalagmites, crystal spires and stacked boulders;
   low walls and groves of slender pillars; cracks, rugs, grave slabs, grates,
-  pools and candles on the floor.
+  pools and candles on the floor. Walls are laid in courses of stone (rough
+  rock in caverns), doorways stand under arches, edge stones run along the
+  walls, and each kind of room has its own things against the walls:
+  sarcophagi and bones, spear racks and crates, crystals, braziers, hooded
+  statues, banners.
 - Legendary and mythic gear wears an aura by its perks.
 - A Bestiary tab: kills per enemy kind, lore at 10 kills, and +10/20/30%
   damage against that kind at 50, 150 and 500 (bosses need a tenth).
@@ -145,7 +149,7 @@ of the code and its rules.
 
 The creatures that are not people or skeletons (the charger, leaper,
 exploder, egg, totem, Brood Queen, warden and colossus), every pillar shape,
-all 33 named weapons, and the site's pictures are built in Blender **by script**, in
+all 33 named weapons, the rooms' walls, doorways and props, and the site's pictures are built in Blender **by script**, in
 `tools/blender/`: no hand-made files, so anyone can rebuild or change them.
 
 ```bash

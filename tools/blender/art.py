@@ -96,7 +96,7 @@ def stage():
     # Broken columns down both sides of the hall.
     bpy.ops.import_scene.gltf(filepath=os.path.join(gen, "props.glb"))
     keep = {"pillar_drum_0": [(2, 3.4), (7.5, 3.6)], "pillar_drum_1": [(1, -3.6), (8, -3.8)], "pillar_drum_3": [(10.5, 0)]}
-    roots = [o.name for o in bpy.data.objects if o.parent is None and o.name.startswith(("pillar_", "wall_"))]
+    roots = [o.name for o in bpy.data.objects if o.parent is None and o.name.startswith(("pillar_", "wall_", "door_", "floor_", "prop_"))]
     for name in roots:
         o = bpy.data.objects[name]
         if True:

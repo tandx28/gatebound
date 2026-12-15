@@ -34,6 +34,8 @@ import { KINDS, type EnemyKind } from "../game/config";
 import { CUT, CUTSCENES, type ActorKind, type CutActor } from "../game/cutscenes";
 import { roomTheme, TRAPS, trapPhase } from "../game/rooms";
 import { dress, pillarFor, type Torch } from "./decor";
+import { PROP_SCALE, propCopy } from "./props";
+import { seeded } from "../engine/rng";
 import { GRADE, tickFire } from "./fire";
 import { modelRig } from "./models";
 import { buildRig, ghostify, poseFor, type Pose, type Rig } from "./rigs";
@@ -567,9 +569,38 @@ export class Scene3D {
       const pieces = Math.max(1, Math.round((b - a) / 110));
       for (let i = 0; i < pieces; i++) block(side, a + ((b - a) * i) / pieces, a + ((b - a) * (i + 1)) / pieces);
     };
+    // The Blender walls: courses of stone, one stretch per piece, each stone its own shade (vertex colours).
+    // The shades run from half to most of the stone's colour: darker than the flat walls were, which suits the restrained look.
+    const masonry = new THREE.MeshStandardMaterial({ color: isBoss ? 0x7a6066 : RANK_STONE[w.rank], roughness: 0.95, vertexColors: true });
+    const rock = new THREE.MeshStandardMaterial({ color: isBoss ? 0x7a6066 : RANK_STONE[w.rank], roughness: 1 });
+    const keystone = glow(isBoss ? 0xff3355 : tint, 0.5);
+    const variety = seeded((room?.id ?? 0) * 131 + 17);
+    /** Turn and place of a wall's piece: each faces the room, its face on the room's edge. */
+    const face = (side: Side, at: number): [number, number, number] =>
+      side === "n" ? [at, 0, 0] : side === "s" ? [at, ROOM.h, Math.PI] : side === "w" ? [0, at, Math.PI / 2] : [ROOM.w, at, -Math.PI / 2];
+    const piece = (name: string, side: Side, at: number, length: number, mats: Record<string, THREE.Material>): boolean => {
+      const made = propCopy(name, mats);
+      if (!made) return false;
+      const [x, z, turn] = face(side, at);
+      // Modelled 11 long (110 in the game); stretched to the piece's length.
+      made.scale.set((PROP_SCALE * length) / 110, PROP_SCALE, PROP_SCALE);
+      made.position.set(x, 0, z);
+      made.rotation.y = turn;
+      this.roomGroup.add(made);
+      return true;
+    };
     const block = (side: Side, a: number, b: number) => {
       // The near wall is kept low so it never hides the floor.
       const h = side === "s" ? 22 : WALL_H;
+      const shape = side === "s" ? "wall_low" : theme === "cavern" ? "wall_cave" : `wall_${Math.floor(variety() * 3)}`;
+      if (piece(shape, side, (a + b) / 2, b - a, { masonry, stone: rock })) {
+        const along = side === "n" || side === "s";
+        const off = side === "n" || side === "w" ? -WALL_T / 2 : (along ? ROOM.h : ROOM.w) + WALL_T / 2;
+        const trim = new THREE.Mesh(along ? new THREE.BoxGeometry(b - a, 3, WALL_T + 2) : new THREE.BoxGeometry(WALL_T + 2, 3, b - a), side === "s" ? nearTrimMat : trimMat);
+        trim.position.set(along ? (a + b) / 2 : off, h + 1.5, along ? off : (a + b) / 2);
+        this.roomGroup.add(trim);
+        return;
+      }
       const len = b - a;
       const mid = (a + b) / 2;
       const along = side === "n" || side === "s";
@@ -598,6 +629,8 @@ export class Scene3D {
       }
       wall(side, lo, c - dh);
       wall(side, c + dh, hi);
+      // A frame round the doorway: an arch on the far and side walls, low posts on the near one.
+      piece(side === "s" ? "door_low" : "door_arch", side, c, 110, { masonry, accent: keystone });
       // A coloured field fills the doorway: red when locked, faint when open.
       const boss = w.dungeon!.rooms[to].kind === "boss";
       const mat = new THREE.MeshBasicMaterial({
@@ -613,6 +646,21 @@ export class Scene3D {
       mesh.position.set(along ? c : off, h / 2, along ? off : c);
       this.roomGroup.add(mesh);
       this.barriers.push({ mesh, mat, boss, trial: w.dungeon!.rooms[to].kind === "trial" });
+    }
+
+    // Edge stones along the foot of every wall, a little lighter than the floor, so the floor meets the wall
+    // with a border instead of a seam. The side walls' borders stop short of the corners, where the far and
+    // near walls' borders already lie, so no two overlap.
+    const edging = new THREE.MeshStandardMaterial({ color: shade.clone().multiplyScalar(1.15), roughness: 0.9, vertexColors: true });
+    for (const side of ["n", "s", "w", "e"] as Side[]) {
+      const along = side === "n" || side === "s";
+      const a = along ? 0 : 22;
+      const b = along ? ROOM.w : ROOM.h - 22;
+      const pieces = Math.max(1, Math.round((b - a) / 110));
+      for (let i = 0; i < pieces; i++) {
+        const len = (b - a) / pieces;
+        if (!piece("floor_trim", side, a + len * (i + 0.5), len, { masonry: edging })) break;
+      }
     }
   }
 
