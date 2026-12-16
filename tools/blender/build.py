@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import lib  # noqa: E402
+from city import build_city  # noqa: E402
 from creatures import CREATURES  # noqa: E402
 from props import build_props  # noqa: E402
 from weapons import build_weapons  # noqa: E402
@@ -23,7 +24,7 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "..", "public", "models", "gen")
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    builders = {**CREATURES, "props": build_props, "weapons": build_weapons}
+    builders = {**CREATURES, "props": build_props, "weapons": build_weapons, "city": build_city}
     # Models with no skeleton that carry extras for the game (weapons.glb).
     static = {"weapons"}
     wanted = args or list(builders)
