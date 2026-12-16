@@ -328,7 +328,7 @@ describe("the town theme", () => {
   function inTown(boardOpen = false, today = 0): World {
     const w = createWorld(seeded(5));
     w.today = today;
-    w.town = { boardOpen, near: null, people: [], age: 0 };
+    w.town = { boardOpen, near: null, people: [], age: 0, talk: null, at: null, target: null, goal: null, inPortal: null, talks: { mara: 0, dov: 0 } };
     return w;
   }
 

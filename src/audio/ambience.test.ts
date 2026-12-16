@@ -7,7 +7,7 @@ import { FakeContext, FakeSource } from "./fakeAudio";
 
 function inTown(x = 1200, y = 980, boardOpen = false): World {
   const w = createWorld(seeded(3));
-  w.town = { boardOpen, near: null, people: [], age: 0 };
+  w.town = { boardOpen, near: null, people: [], age: 0, talk: null, at: null, target: null, goal: null, inPortal: null, talks: { mara: 0, dov: 0 } };
   w.player.x = x;
   w.player.y = y;
   return w;
@@ -23,7 +23,7 @@ describe("ambience targets", () => {
     enterGate(g, "E", { sealed: false });
     expect(ambienceTargets(g)).toEqual(SILENT);
     // Even if a town state were left behind, a gate is silent.
-    g.town = { boardOpen: false, near: null, people: [], age: 0 };
+    g.town = { boardOpen: false, near: null, people: [], age: 0, talk: null, at: null, target: null, goal: null, inPortal: null, talks: { mara: 0, dov: 0 } };
     expect(ambienceTargets(g)).toEqual(SILENT);
   });
 
