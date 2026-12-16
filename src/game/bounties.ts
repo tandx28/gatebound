@@ -387,7 +387,9 @@ function draw(f: Fit, rng: () => number, verb: Verb, twistChance: number, avoid:
   }
   // A twist makes the task harder, so the goal shrinks; an absolute goal (a floor) never does.
   const ease = twist ? TWISTS[twist].ease : 1;
-  const goal = shape.absolute ? made.goal : Math.max(1, Math.round(made.goal * scale * ease));
+  const raw = shape.absolute ? made.goal : Math.max(1, Math.round(made.goal * scale * ease));
+  // A time goal stays in whole minutes, so the text and the counter agree.
+  const goal = id === "survive" ? Math.max(60, Math.round(raw / 60) * 60) : raw;
   const weight = shape.weight * (twist ? 1 + (1 - ease) * 1.5 : 1);
   return { obj: { shape: id, target: made.target, twist, arg }, goal, weight };
 }

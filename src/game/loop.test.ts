@@ -534,3 +534,22 @@ describe("the save", () => {
     expect(w.tally).toEqual(newTally());
   });
 });
+
+describe("time bounties", () => {
+  it("keep whole minutes so the text and the counter agree", async () => {
+    const { dailyBounties, weeklyBounties, fitOf } = await import("./bounties");
+    const { newProfile } = await import("./profile");
+    const pr = newProfile();
+    pr.gatesCleared = 30;
+    const f = fitOf(pr);
+    let seen = 0;
+    for (let d = 20000; d < 20400; d++) {
+      for (const b of [...dailyBounties(d, f), ...weeklyBounties(d, f)]) {
+        if (b.obj?.shape !== "survive") continue;
+        seen++;
+        expect(b.goal % 60).toBe(0);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});

@@ -1842,7 +1842,7 @@ function drawTracker(ctx: Ctx, w: World, top: number): void {
     ctx.fillText(fit(ctx, e.head, TRACKER_W - PAD * 2 - 60), x + PAD, ey + px(12));
     ctx.textAlign = "right";
     ctx.fillStyle = done ? "#6dff9c" : TEXT2;
-    ctx.fillText(done && e.kind === "bounty" ? "CLAIM" : `${e.have} / ${e.goal}`, x + TRACKER_W - PAD, ey + px(12));
+    ctx.fillText(done && e.kind === "bounty" ? "CLAIM" : e.count, x + TRACKER_W - PAD, ey + px(12));
     ctx.textAlign = "left";
     ctx.font = `${px(12)}px ${FONT}`;
     ctx.fillStyle = color;

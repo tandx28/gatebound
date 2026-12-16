@@ -315,6 +315,6 @@ describe("quest tracker", () => {
     w.profile.quests.main = 999;
     expect(trackerEntries(w.profile)).toEqual([]);
     w.profile.bounties = [bounty("x", 7, 5)];
-    expect(trackerEntries(w.profile)).toEqual([{ kind: "bounty", head: "DAILY BOUNTY", text: "Bounty x", have: 5, goal: 5 }]);
+    expect(trackerEntries(w.profile)).toEqual([{ kind: "bounty", head: "DAILY BOUNTY", text: "Bounty x", have: 5, goal: 5, count: "5 / 5" }]);
   });
 });

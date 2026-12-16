@@ -25,7 +25,7 @@ import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
 import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
 import { loopButtons } from "./uiLoop";
-import { stepLocked } from "./bounties";
+import { progressText, stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
 import { isCaller, visibleTabs, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
@@ -857,6 +857,8 @@ export interface TrackerEntry {
   text: string;
   have: number;
   goal: number;
+  /** The counter as shown: "12 / 30", or "1:20 / 5:00" for time. */
+  count: string;
 }
 
 /** The tracker shows the main quest's next step and at most this many bounties. */
@@ -867,13 +869,13 @@ export function trackerEntries(pr: Profile): TrackerEntry[] {
   const out: TrackerEntry[] = [];
   const q = pr.quests;
   const main = MAIN[q.main];
-  if (main) out.push({ kind: "main", head: `MAIN QUEST  ${q.main + 1} / ${MAIN.length}`, text: main.title, have: Math.min(main.goal, q.progress[main.id] ?? 0), goal: main.goal });
+  if (main) out.push({ kind: "main", head: `MAIN QUEST  ${q.main + 1} / ${MAIN.length}`, text: main.title, have: Math.min(main.goal, q.progress[main.id] ?? 0), goal: main.goal, count: `${Math.min(main.goal, q.progress[main.id] ?? 0)} / ${main.goal}` });
   // A weekly step waiting on the one before it is not yet something to work on.
   const open = pr.bounties.filter((b) => !b.claimed && !stepLocked(pr, b));
   // Unfinished first: those are what the hunter is working on; a finished one still shows, to be claimed.
   const order = [...open.filter((b) => b.have < b.goal), ...open.filter((b) => b.have >= b.goal)];
   for (const b of order.slice(0, TRACKER_BOUNTIES)) {
-    out.push({ kind: "bounty", head: b.span === "weekly" ? "WEEKLY CONTRACT" : "DAILY BOUNTY", text: b.text, have: Math.min(b.have, b.goal), goal: Math.max(1, b.goal) });
+    out.push({ kind: "bounty", head: b.span === "weekly" ? "WEEKLY CONTRACT" : "DAILY BOUNTY", text: b.text, have: Math.min(b.have, b.goal), goal: Math.max(1, b.goal), count: progressText({ ...b, have: Math.min(b.have, b.goal) }) });
   }
   return out;
 }
