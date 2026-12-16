@@ -40,6 +40,7 @@ import { seeded } from "../engine/rng";
 import { GRADE, tickFire } from "./fire";
 import { modelRig } from "./models";
 import { buildRig, ghostify, poseFor, type Pose, type Rig } from "./rigs";
+import { char, Feel, GRADES, numbers, reduceFlash, THEME_STONE, type Grade } from "./feel";
 
 /** Which built figure stands in for a person until the models arrive. */
 const STAND_IN = { mara: "pyro", dov: "brute", rival: "knight" } as const;
@@ -65,6 +66,11 @@ const CAM_OFFSET = new THREE.Vector3(0, 800, 590);
 const MAX_PARTICLES = 800;
 /** Torch lights the scene always holds, lit or not. */
 const TORCH_LIGHTS = 6;
+/** Afterimages a dash leaves behind, and how long each lasts, seconds. */
+const AFTERIMAGES = 4;
+const AFTERIMAGE_LIFE = 0.22;
+/** Copies of the swing's arc trailing behind it, like a blur. */
+const TRAILS = 3;
 
 function glow(color: number, intensity = 1.6): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
@@ -240,6 +246,17 @@ export class Scene3D {
   /** Figures on stage in the cutscene being played. */
   private actors = new Map<CutActor, Rig>();
   private slashes!: Record<"dagger" | "sword" | "spear", THREE.Mesh>;
+  /** Fainter copies of each swing's arc, lagging behind it. */
+  private trails!: Record<"dagger" | "sword" | "spear", THREE.Mesh[]>;
+  /** Hit reactions, camera kick and shake, slow moments (feel.ts). */
+  private feel = new Feel();
+  /** The clock figures animate by: it stands still while the game holds a hit-stop, so the blow reads as a freeze-frame. */
+  private animClock = 0;
+  /** Faded copies of the hunter left behind by a dash. */
+  private ghosts: { rig: Rig; x: number; y: number; facing: number; t: number }[] = [];
+  private ghostEvery = 0;
+  /** The grade the picture is easing toward, for the room in view. */
+  private gradeTo: Grade = GRADES.hall;
   private wardShell!: THREE.Mesh;
   /** The fires of the current room, to be made to flicker. */
   private torches: Torch[] = [];
@@ -384,6 +401,16 @@ export class Scene3D {
       return mesh;
     };
     this.slashes = { dagger: slash("dagger"), sword: slash("sword"), spear: slash("spear") };
+    const trail = (type: "dagger" | "sword" | "spear") =>
+      Array.from({ length: TRAILS }, () => {
+        const m = new THREE.Mesh(this.slashes[type].geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        // The arc's own shape: freed with it, not with each copy.
+        m.userData.shared = true;
+        m.visible = false;
+        this.scene.add(m);
+        return m;
+      });
+    this.trails = { dagger: trail("dagger"), sword: trail("sword"), spear: trail("spear") };
     this.effects = new Effects(this.scene);
     // A soft gold bubble: a wireframe cage here read as a rendering fault.
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(36, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -441,6 +468,7 @@ export class Scene3D {
     disposeTree(this.hunter.root);
     this.hunter = figure("player");
     this.player.add(this.hunter.root);
+    this.clearGhosts();
     for (const map of [this.enemies, this.allies, this.actors, this.corpses]) {
       for (const rig of map.values()) {
         this.scene.remove(rig.root);
@@ -448,6 +476,20 @@ export class Scene3D {
       }
       map.clear();
     }
+  }
+
+  /** Drop the dash's afterimages; they are made again from the current figure when next needed. */
+  private clearGhosts(): void {
+    for (const g of this.ghosts) {
+      this.scene.remove(g.rig.root);
+      disposeTree(g.rig.root);
+    }
+    this.ghosts = [];
+  }
+
+  /** How fast the game should run against real time: below 1 for a moment as a gate's last foe falls. */
+  get timeScale(): number {
+    return this.feel.timeScale;
   }
 
   dispose(): void {
@@ -468,6 +510,8 @@ export class Scene3D {
     this.sun.castShadow = q === "high";
     this.bloom.enabled = q !== "low";
     this.grade.enabled = q !== "low";
+    // Shafts of light, afterimages and the thicker bursts are for Medium and up.
+    this.effects.rich = q !== "low";
     // Edge smoothing costs memory and fill: full on High, half on Medium, none on Low.
     const samples = q === "high" ? 4 : q === "medium" ? 2 : 0;
     for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
@@ -534,7 +578,12 @@ export class Scene3D {
     // One floor texture for every room, uploaded once: a copy per room made the
     // GPU re-upload it at every door, and the copies were never freed.
     const floorMap = this.floorTex;
-    const shade = new THREE.Color(isBoss ? 0x6a4a50 : RANK_STONE[w.rank]).lerp(new THREE.Color(tint), isBoss ? 0.05 : 0.1);
+    // Each kind of room tints its stone, and grades the picture, its own way.
+    const theme = roomTheme(w.rank, w.gateKind === "normal" || w.gateKind === "key" ? room : null);
+    const stone = new THREE.Color(THEME_STONE[theme]);
+    const shade = new THREE.Color(isBoss ? 0x6a4a50 : RANK_STONE[w.rank]).lerp(new THREE.Color(tint), isBoss ? 0.05 : 0.1).multiply(stone);
+    this.gradeTo = GRADES[w.mode === "select" ? "town" : theme];
+    this.effects.setRoom(w.dungeon ? theme : null);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ROOM.w, ROOM.h),
       new THREE.MeshStandardMaterial({ map: floorMap, color: shade, roughness: 0.92, metalness: 0.02 }),
@@ -545,7 +594,6 @@ export class Scene3D {
     this.roomGroup.add(floor);
 
     // Pillars in the manner of the room, then everything that dresses it.
-    const theme = roomTheme(w.rank, w.gateKind === "normal" || w.gateKind === "key" ? room : null);
     for (const pillar of w.pillars) this.roomGroup.add(pillarFor(theme, pillar, this.wallTex, tint));
     this.torches = dress(this.roomGroup, theme, (room?.id ?? 0) + (room?.gx ?? 0) * 31 + (room?.gy ?? 0) * 57, room?.doors ?? {}, tint, WALL_H);
     // Lend the room's first fires the fixed lights; the rest burn without throwing light.
@@ -560,7 +608,8 @@ export class Scene3D {
       }
     });
 
-    const wallMat = new THREE.MeshStandardMaterial({ map: this.wallTex, color: isBoss ? 0x7a6066 : RANK_STONE[w.rank], roughness: 0.95, metalness: 0 });
+    const wallStone = new THREE.Color(isBoss ? 0x7a6066 : RANK_STONE[w.rank]).multiply(stone);
+    const wallMat = new THREE.MeshStandardMaterial({ map: this.wallTex, color: wallStone, roughness: 0.95, metalness: 0 });
     const trimMat = glow(isBoss ? 0xff3355 : tint, 0.55);
     const nearTrimMat = glow(isBoss ? 0xff3355 : tint, 0.12);
     const cx = ROOM.w / 2;
@@ -574,8 +623,8 @@ export class Scene3D {
     };
     // The Blender walls: courses of stone, one stretch per piece, each stone its own shade (vertex colours).
     // The shades run from half to most of the stone's colour: darker than the flat walls were, which suits the restrained look.
-    const masonry = new THREE.MeshStandardMaterial({ color: isBoss ? 0x7a6066 : RANK_STONE[w.rank], roughness: 0.95, vertexColors: true });
-    const rock = new THREE.MeshStandardMaterial({ color: isBoss ? 0x7a6066 : RANK_STONE[w.rank], roughness: 1 });
+    const masonry = new THREE.MeshStandardMaterial({ color: wallStone, roughness: 0.95, vertexColors: true });
+    const rock = new THREE.MeshStandardMaterial({ color: wallStone, roughness: 1 });
     const keystone = glow(isBoss ? 0xff3355 : tint, 0.5);
     const variety = seeded((room?.id ?? 0) * 131 + 17);
     /** Turn and place of a wall's piece: each faces the room, its face on the room's edge. */
@@ -667,7 +716,7 @@ export class Scene3D {
     }
   }
 
-  private syncEnemies(w: World, alpha: number): void {
+  private syncEnemies(w: World, alpha: number, dt: number): void {
     for (const [e, rig] of this.enemies) {
       if (!w.enemies.includes(e)) {
         this.scene.remove(rig.root);
@@ -684,14 +733,18 @@ export class Scene3D {
         this.scene.add(rig.root);
       }
       const at = between(e, alpha);
-      rig.root.position.set(at.x, 0, at.y);
+      // A blow squashes the figure and knocks it back a little, springing back at once.
+      const sq = this.feel.squashOf(e, dt);
+      rig.root.position.set(at.x + sq.ox, 0, at.y + sq.oy);
       rig.root.rotation.y = -e.facing;
+      const base = (rig.root.userData.baseScale as THREE.Vector3 | undefined) ?? (rig.root.userData.baseScale = rig.root.scale.clone());
+      rig.root.scale.set(base.x * sq.across, base.y * sq.up, base.z * sq.across);
 
       // The eyes and runes tell the state: flaring on a wind-up, dark when spent.
       const pose = poseFor(e.kind, e.state);
       const winding = pose === "windup" || pose === "cast";
       const glow = e.immortal ? 1 : winding ? 0.5 + 0.5 * Math.sin(this.clock * 30) : e.state === "recover" ? 0 : e.phase >= 2 ? 0.55 : 0.25;
-      rig.animate({ time: this.clock + e.maxHp, moving: walking(e), pose, swing: 0.7, flash: e.flash > 0, glow, phase: e.phase });
+      rig.animate({ time: this.animClock + e.maxHp, moving: walking(e), pose, swing: 0.7, flash: e.flash > 0, glow, phase: e.phase });
 
       // A vanished shade is not there at all; anything else untouchable flickers.
       rig.root.visible = e.state !== "vanish" && (e.inv <= 0 || e.immortal || Math.floor(this.clock * 30) % 2 === 0);
@@ -725,9 +778,18 @@ export class Scene3D {
         this.scene.add(rig.root);
       }
       const sunk = Math.max(0, 1 - c.t / CORPSE.sink);
-      rig.root.position.set(c.x, -(rig.height + 12) * sunk * sunk, c.y);
+      const boss = KINDS[c.kind].boss;
+      // A boss shudders as it gives way before it goes down.
+      const age = CORPSE.time - c.t;
+      const shudder = boss && age < 0.6 ? (1 - age / 0.6) * 3 : 0;
+      rig.root.position.set(c.x + (Math.random() - 0.5) * shudder, -(rig.height + 12) * sunk * sunk * (boss ? 0.6 : 1), c.y + (Math.random() - 0.5) * shudder);
       rig.root.rotation.y = -c.facing;
+      // As it sinks it crumbles: flattened and spread, not merely lowered.
+      const base = (rig.root.userData.baseScale as THREE.Vector3 | undefined) ?? (rig.root.userData.baseScale = rig.root.scale.clone());
+      rig.root.scale.set(base.x * (1 + 0.25 * sunk), base.y * (1 - 0.55 * sunk), base.z * (1 + 0.25 * sunk));
       rig.animate({ time: this.clock, moving: false, pose: "die", swing: 1, flash: false, glow: 0, phase: 1 });
+      // It chars as it goes, with embers glowing through.
+      if (c.kind !== "redactor") char(rig.root, Math.min(1, age / CORPSE.time), boss ? 0xff7a2a : 0xff5a1a);
     }
   }
 
@@ -866,7 +928,10 @@ export class Scene3D {
         this.rings.place(t.x, t.y, 0, t.radius, t.radius, 0x8ac060, 0.5);
       } else if (t.kind === "spike") {
         this.rings.place(t.x, t.y, 0, t.radius, t.radius, phase === "idle" ? 0x8a8f99 : 0xff3040, phase === "idle" ? 0.35 : 0.9);
-        if (phase === "warn") this.circles.place(t.x, t.y, 0, t.radius * k, t.radius * k, 0xff3040, 0.3);
+        if (phase === "warn") {
+          this.circles.place(t.x, t.y, 0, t.radius * k, t.radius * k, 0xff3040, 0.3);
+          this.dangerPattern(w, t.x, t.y, t.radius);
+        }
         if (phase === "on") this.circles.place(t.x, t.y, 0, t.radius, t.radius, 0xffe0e0, 0.75);
       } else {
         const width = TRAPS.flame.width * 2;
@@ -891,6 +956,7 @@ export class Scene3D {
         const k = 1 - e.t / EXPLODER.fuse;
         this.rings.place(e.x, e.y, 0, EXPLODER.blastRadius, EXPLODER.blastRadius, 0xffd84a, 0.8);
         this.circles.place(e.x, e.y, 0, EXPLODER.blastRadius * k, EXPLODER.blastRadius * k, 0xffb020, 0.35);
+        this.dangerPattern(w, e.x, e.y, EXPLODER.blastRadius);
       } else if (e.kind === "healer" && e.state === "cast") {
         this.rings.place(e.x, e.y, 0, HEALER.radius, HEALER.radius, 0x6dff9c, 0.5);
       } else if (e.kind === "summoner" && e.state === "cast") {
@@ -945,13 +1011,15 @@ export class Scene3D {
       const k = 1 - z.t / z.total;
       this.rings.place(z.x, z.y, 0, z.radius, z.radius, 0xff3040, 0.9);
       this.circles.place(z.x, z.y, 0, z.radius * k, z.radius * k, 0xff3040, 0.18 + 0.3 * k);
+      this.dangerPattern(w, z.x, z.y, z.radius);
     }
     for (const s of w.shockwaves) {
       if (s.wait > 0) {
         // Warning: the ring flickers where it will start, and a faint disc fills it.
-        const flick = 0.45 + 0.45 * Math.sin(this.clock * 26);
+        const flick = w.settings.reduceFlash ? 0.75 : 0.45 + 0.45 * Math.sin(this.clock * 26);
         this.rings.place(s.x, s.y, 0, s.r, s.r, 0xffd84a, flick);
         this.circles.place(s.x, s.y, 0, s.r, s.r, 0xff5a60, 0.22);
+        this.dangerPattern(w, s.x, s.y, s.r);
       } else this.rings.place(s.x, s.y, 0, s.r, s.r, 0xff5a60, 0.9);
     }
     for (const f of w.fx) {
@@ -983,8 +1051,23 @@ export class Scene3D {
       const am = arc.material as THREE.MeshBasicMaterial;
       am.color.setHex(hue);
       am.opacity = 0.75 * k;
+      // The blur: fainter copies lagging behind the swing, as if the eye could not keep up.
+      this.trails[type].forEach((t, i) => {
+        t.visible = true;
+        t.position.copy(arc.position);
+        t.position.y = 30 - (i + 1) * 0.6;
+        t.rotation.y = arc.rotation.y - (i + 1) * 0.16;
+        t.scale.setScalar(reach * (1 - (i + 1) * 0.03));
+        const tm = t.material as THREE.MeshBasicMaterial;
+        tm.color.setHex(hue);
+        tm.opacity = 0.75 * k * (0.5 - i * 0.14);
+      });
     }
-    for (const [type, arc] of Object.entries(this.slashes)) if (p.attackT <= 0 || type !== (p.weapon && p.weapon !== "bow" && p.weapon !== "staff" ? p.weapon : "dagger")) arc.visible = false;
+    for (const [type, arc] of Object.entries(this.slashes)) {
+      if (p.attackT > 0 && type === (p.weapon && p.weapon !== "bow" && p.weapon !== "staff" ? p.weapon : "dagger")) continue;
+      arc.visible = false;
+      for (const t of this.trails[type as keyof typeof this.trails]) t.visible = false;
+    }
     // A ward waiting to take a hit shows as a shell of light round the hunter.
     this.wardShell.visible = w.wardReady && w.mode === "gate" && !w.cutscene;
     if (this.wardShell.visible) {
@@ -1004,6 +1087,17 @@ export class Scene3D {
     this.rings.end();
     this.lines.end();
     for (const pool of Object.values(this.sectors)) pool.end();
+  }
+
+  /**
+   * With colour-safe marks on (System tab), a circle about to hurt also
+   * carries two bright inner rings: a target that reads by its shape
+   * alone, for players who cannot tell its red from the floor.
+   */
+  private dangerPattern(w: World, x: number, y: number, r: number): void {
+    if (!w.settings.patterns) return;
+    this.rings.place(x, y, 0, r * 0.66, r * 0.66, 0xffffff, 0.75);
+    this.rings.place(x, y, 0, r * 0.33, r * 0.33, 0xffffff, 0.75);
   }
 
   private syncParticles(w: World): void {
@@ -1026,10 +1120,76 @@ export class Scene3D {
     geo.attributes.color.needsUpdate = true;
   }
 
+  /**
+   * The dash's afterimages: copies of the hunter dropped along the way,
+   * fading as they are left behind. Made once and reused.
+   */
+  private syncGhosts(w: World, dt: number, staged: boolean): void {
+    const p = w.player;
+    const on = this.quality !== "low" && !staged && w.mode === "gate";
+    this.ghostEvery -= dt;
+    if (on && (p.dashT > 0 || p.lungeT > 0) && this.ghostEvery <= 0) {
+      this.ghostEvery = 0.04;
+      let g = this.ghosts.find((x) => x.t <= 0);
+      if (!g && this.ghosts.length < AFTERIMAGES) {
+        const rig = figure("player");
+        rig.root.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (!m || !("emissive" in m) || m.userData.shared) return;
+          m.transparent = true;
+          m.depthWrite = false;
+          m.blending = THREE.AdditiveBlending;
+          m.color.setHex(0x000000);
+          (o as THREE.Mesh).castShadow = false;
+        });
+        g = { rig, x: 0, y: 0, facing: 0, t: 0 };
+        this.ghosts.push(g);
+        this.scene.add(rig.root);
+      }
+      if (g) {
+        g.x = p.x;
+        g.y = p.y;
+        g.facing = p.bodyFacing;
+        g.t = AFTERIMAGE_LIFE;
+        // Bare-handed: a weapon's materials may be shared with the one in the hunter's hand.
+        g.rig.animate({ time: this.animClock, moving: false, pose: p.lungeT > 0 ? "thrust" : "leap", swing: 0.5, flash: false, glow: 0, phase: 1 });
+      }
+    }
+    for (const g of this.ghosts) {
+      g.t -= dt;
+      g.rig.root.visible = on && g.t > 0;
+      if (!g.rig.root.visible) continue;
+      g.rig.root.position.set(g.x, 0, g.y);
+      g.rig.root.rotation.y = -g.facing;
+      const k = g.t / AFTERIMAGE_LIFE;
+      g.rig.root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (!m || !("emissive" in m) || m.userData.shared) return;
+        m.emissive.setHex(0x5ee6ff);
+        m.emissiveIntensity = 0.9 * k;
+        m.opacity = 0.55 * k;
+      });
+    }
+  }
+
+  /** Ease the picture's grade toward the room's, and redden its edges for a moment when the hunter is hurt. */
+  private syncGrade(w: World, dt: number): void {
+    const u = this.grade.uniforms;
+    const to = this.gradeTo;
+    const k = 1 - Math.exp(-3 * dt);
+    (u.shadowTint.value as THREE.Vector3).lerp(this.tmp.set(...to.shadow), k);
+    (u.lightTint.value as THREE.Vector3).lerp(this.tmp.set(...to.light), k);
+    u.sat.value += (to.sat - u.sat.value) * k;
+    u.vignette.value += (to.vignette - u.vignette.value) * k;
+    u.hurt.value = reduceFlash(w) ? 0 : Math.min(1, w.player.hurtFlash * 3) * 0.6;
+  }
+
   /** Draw the world. `alpha` is how far the clock stands between the last two steps. */
   render(w: World, dt: number, alpha = 1): void {
     if (this.lost) return;
     this.clock += dt;
+    // Figures hold still through a hit-stop: the blow lands as a freeze-frame.
+    if (w.hitstop <= 0 || w.mode !== "gate") this.animClock += dt;
     let snap = false;
     const moved = this.builtFor !== w.dungeon || this.builtRoom !== w.roomId;
     if (moved || this.builtRev !== w.layoutRev || this.builtSealed !== w.sealed) {
@@ -1063,7 +1223,7 @@ export class Scene3D {
     const pose: Pose =
       p.lungeT > 0 ? "thrust" : p.dashT > 0 ? "leap" : drawing ? "bow" : !swinging ? "idle" : type === "bow" || type === "staff" ? "bow" : type === "spear" ? "thrust" : "attack";
     this.hunter.animate({
-      time: this.clock,
+      time: this.animClock,
       moving: p.moving && w.mode === "gate",
       pose,
       // While the string is drawn, the shot is held at its drawn-back moment.
@@ -1095,13 +1255,19 @@ export class Scene3D {
     this.hunter.root.visible = !stage && !blinking && w.mode !== "dead" && w.mode !== "title";
     if (stage) this.player.position.set(stage.x, 0, stage.y);
 
-    this.syncEnemies(w, alpha);
+    // What changed since last frame: hits, crits, kills, a level gained.
+    const crits = numbers.take(w.texts);
+    numbers.step(dt);
+    this.feel.update(w, dt, crits);
+    this.syncEnemies(w, alpha, dt);
     this.syncCorpses(w);
     this.syncAllies(w, alpha);
     this.syncShots(w, alpha);
     this.syncDecals(w);
-    this.effects.sync(w, dt, this.clock);
+    this.syncGhosts(w, dt, !!stage);
+    this.effects.sync(w, dt, this.clock, this.feel.impacts);
     this.syncParticles(w);
+    this.syncGrade(w, dt);
 
     // Follow the player, but stop before showing much beyond the walls.
     const tx = stage ? stage.x : THREE.MathUtils.clamp(at.x, 520, ROOM.w - 520);
@@ -1109,9 +1275,11 @@ export class Scene3D {
     // A cutscene moves the camera in and out; play always stands at 1.
     // The ultimate showcase pushes in slowly on the ring of targets.
     const show = w.practice ? 1.15 + 0.25 * Math.min(1, w.practice.age / 3) : 0;
-    const zoom = stage ? stage.zoom : show || 1;
+    const kick = this.feel.camera(w, this.clock);
+    const zoom = (stage ? stage.zoom : show || 1) * kick.zoom;
     if (Math.abs(this.camera.zoom - zoom) > 0.001) {
-      this.camera.zoom += (zoom - this.camera.zoom) * (stage || show ? 1 - Math.exp(-2.5 * dt) : 1);
+      // A cutscene eases in; a punch on a crit snaps out and eases back.
+      this.camera.zoom += (zoom - this.camera.zoom) * (stage || show ? 1 - Math.exp(-2.5 * dt) : zoom > this.camera.zoom ? 1 : 1 - Math.exp(-14 * dt));
       this.camera.updateProjectionMatrix();
     }
     // A new room cuts straight to its framing instead of sliding across.
@@ -1123,9 +1291,12 @@ export class Scene3D {
     // Aiming and labels use the steady camera; shake is applied on top.
     this.camera.updateMatrixWorld();
     const steady = this.camera.position.clone();
-    const shake = w.settings.shake ? w.shake * 1.5 : 0;
-    this.camera.position.x += (Math.random() - 0.5) * shake;
-    this.camera.position.y += (Math.random() - 0.5) * shake;
+    // Kick toward the blow and shake by trauma (feel.ts); none at all with shake turned off.
+    if (!stage) {
+      this.camera.position.x += kick.x;
+      this.camera.position.y += kick.y;
+      this.camera.position.z += kick.z;
+    }
 
     this.composer.render();
     this.preview.draw(this.renderer, previewWeapon(w), PREVIEW_VIEW, this.size.w, this.size.h, this.clock);

@@ -27,7 +27,7 @@ import { hubAction, newProfile, settleClear, settleRetreat } from "./profile";
 import { lodgeRecords, noteRiftClear, trophies } from "./records";
 import { parseSave, SAVE_VERSION, toSave } from "./save";
 import { hurtPlayer } from "./state";
-import { hubButtons } from "./ui";
+import { hubButtons, trackerEntries } from "./ui";
 import { createWorld, enterGate, enterTower, toSelect, type World } from "./world";
 
 /** 2026-12-16, a Wednesday. */
@@ -295,6 +295,14 @@ describe("bounty progress", () => {
     claimBounty(w, "W:0");
     kill(w);
     expect(b.have).toBe(1);
+  });
+
+  it("the tracker leaves out a weekly step still waiting on the one before", () => {
+    const w = hub();
+    w.profile.quests.main = 999;
+    const texts = trackerEntries(w.profile).map((e) => e.text);
+    const week = w.profile.bounties.filter((b) => b.span === "weekly");
+    expect(texts).not.toContain(week[1].text);
   });
 
   it("the ultimate showcase counts nothing", () => {

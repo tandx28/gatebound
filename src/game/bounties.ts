@@ -497,12 +497,14 @@ export function syncBounties(w: World): void {
 
 /** Whether a bounty counts progress now: not done, not claimed, and for a weekly step, the one before it claimed. */
 export function bountyOpen(pr: Profile, b: Bounty): boolean {
-  if (b.claimed || b.have >= b.goal || !b.obj) return false;
-  if (b.span === "weekly" && (b.step ?? 0) > 0) {
-    const prev = pr.bounties.find((x) => x.span === "weekly" && x.step === (b.step ?? 0) - 1);
-    if (prev && !prev.claimed) return false;
-  }
-  return true;
+  return !b.claimed && b.have < b.goal && !!b.obj && !stepLocked(pr, b);
+}
+
+/** A weekly step whose step before is not yet claimed. */
+export function stepLocked(pr: Profile, b: Bounty): boolean {
+  if (b.span !== "weekly" || (b.step ?? 0) === 0) return false;
+  const prev = pr.bounties.find((x) => x.span === "weekly" && x.step === (b.step ?? 0) - 1);
+  return !!prev && !prev.claimed;
 }
 
 /** Done and waiting at the notice board. */

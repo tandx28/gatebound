@@ -1,5 +1,6 @@
 import { CLASSES, CLASS_IDS, LINES, NGPLUS, ECHO, KINDS, RANK_IDS, SKILL_IDS, SKILL_RANK, type ClassId, type EnemyKind, type Rank, type SkillId } from "./config";
 import { CUTSCENES } from "./cutscenes";
+import { HINTS, oldHints } from "./hints";
 import { SIDES, type Dungeon, type RoomNode } from "./dungeon";
 import {
   BAG,
@@ -279,6 +280,15 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.lastGate = typeof rf.lastGate === "string" && repeatable(rf.lastGate) ? rf.lastGate : null;
   profile.storyRead = int(rf.storyRead, 0, 1000, 0);
   profile.penalties = int(rf.penalties, 0, 1e6, 0);
+  // Hints already shown: known ids only. A save from before hints existed has
+  // played past the moments the old hints are about, so those count as seen.
+  const knownHints = new Set(HINTS.map((h) => h.id));
+  profile.hintsSeen = Array.isArray(rf.hintsSeen)
+    ? [...new Set(strings(rf.hintsSeen))].filter((id) => knownHints.has(id))
+    : profile.gatesCleared > 0 || prog.level > 1
+      ? oldHints()
+      : [];
+  profile.hints = rf.hints !== false;
   profile.ultPick = typeof rf.ultPick === "string" && has(POWERS, rf.ultPick) ? (rf.ultPick as PowerId) : null;
   profile.cycle = int(rf.cycle, 0, NGPLUS.max, 0);
   // Tips are for new hunters: a save made before they existed has no need of them.
