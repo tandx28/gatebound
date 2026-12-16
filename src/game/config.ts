@@ -615,3 +615,84 @@ export const ROAR = { push: 620, pause: 1, radius: 260 };
 
 /** Every shockwave ring shows where it will start for this long before it moves. */
 export const RING_WARNING = 0.8;
+
+/**
+ * Heat: optional modifiers picked on the Gates tab before a gate. Each adds
+ * heat and a share more experience and gold (heat.ts says which is which).
+ * The bot plays at heat 0, so none of these touch the balance targets.
+ */
+export const HEAT_TUNE = {
+  /** Sharpened Claws: enemies hit this much harder. */
+  fury: 1.25,
+  /** Quickened: enemies move and act this much faster. */
+  haste: 1.18,
+  /** Brittle Step: each dash costs this share of maximum health (never the last point). */
+  brittle: 0.03,
+  /** Teeming: this share more enemies in each room, each with this share of its health. */
+  swarm: { more: 0.5, hp: 0.65 },
+  /** Woken Master: the boss starts in its second phase and hits this much harder. */
+  woken: 1.15,
+  /** Cursed Spoils: drops this much rarer, but rolled from the rank above. */
+  cursedDrop: 0.5,
+  /** Lightless: how far the light reaches round the hunter, in view pixels (the view draws it). */
+  darkRadius: 230,
+};
+
+/**
+ * Elites: a tougher enemy with one or two affixes. `chance` is per ordinary
+ * room (not in the first gate); heat's Gilded Pack puts one in every room.
+ * `second` is the chance of a second affix; `drop` the chance it leaves an item.
+ */
+export const ELITE = { chance: 0.12, hp: 2.2, dmg: 1.1, xp: 2.5, size: 1.15, second: 0.35, drop: 0.3 };
+
+/** What each elite affix does. Every damaging act is warned on the ground first. */
+export const AFFIX = {
+  /** Shielded: a ward of this share of its health soaks blows before its body does. */
+  ward: 0.5,
+  /** Vampiric: mends this share of its health a second while this close to the hunter. */
+  vampire: { range: 170, heal: 0.05 },
+  /** Splitting: on death it breaks into this many smaller copies with this share of its health. */
+  split: { count: 2, hp: 0.35, size: 0.8, rest: 0.8 },
+  /** Hasting aura: other enemies this close move and act this much faster. */
+  haste: { radius: 200, pace: 1.25 },
+  /** Frost trail: a patch of slowing frost this often while it moves. */
+  frost: { every: 0.55, radius: 40, life: 3.5, max: 10 },
+  /** Thorns: every so often it bristles (a warned ring) and spikes burst round it. */
+  thorns: { every: 4.5, warn: 0.9, radius: 100, dmg: 0.8 },
+  /** Teleporting: marks a spot near the hunter, then appears there and gathers itself. */
+  blink: { every: 6, warn: 0.8, near: 110, far: 220, rest: 0.5 },
+  /** Summoner: calls lesser enemies to its side after a warning, never more than `max` at once. */
+  summon: { every: 9, warn: 1, count: 2, max: 4, rest: 0.9 },
+};
+
+/**
+ * In-gate encounters: about one gate in three has one, in one of its
+ * ordinary rooms. Gold rewards are multiplied by the rank's experience scale.
+ */
+export const ENCOUNTER = {
+  chance: 1 / 3,
+  /** A Ledger Thief: flees for `flee` seconds, then makes for a door. */
+  thief: { speed: 175, flee: 8, hp: 1.8, gold: 120, reach: 34 },
+  /** A rival hunter's echo: a duel in place of the room's pack. */
+  rival: { hp: 3, dmg: 1.05, gold: 220 },
+  /** A sealed vault: hold for `time` seconds of waves, then it opens. */
+  vault: { time: 20, every: 6, wave: 2, gold: 250 },
+  /** A collapsing room: a row or column of floor gives way, warned first. */
+  collapse: { cols: 8, rows: 5, warn: 1.4, every: 2.4, grace: 2.5, damage: 16, gold: 150 },
+  /** A cursed altar offering a pact for the rest of the gate. */
+  altar: { reach: 90 },
+  /** A peddler's cart: one ware, for gold, while it stays. */
+  cart: { reach: 100, stay: 45, price: 80 },
+  /** A chest that may be a mimic. */
+  chest: { reach: 80, mimic: 0.35, wake: 0.9, gold: 160, mimicHp: 3 },
+};
+
+/**
+ * A cursed altar's pacts: the Blood Pact's damage dealt and taken, the
+ * Hunger Pact's heal per kill (a share of health), the Restless Pact's dash
+ * cooldown multiplier (its price is Brittle Step's cost per dash).
+ */
+export const PACT = { dealt: 1.4, taken: 1.3, heal: 0.06, dash: 0.5 };
+
+/** The Daily Rift: one seeded gate a day, two heat modifiers from the day, a bonus for the first clear. */
+export const RIFT = { unlock: 3, gold: 300, marks: 5, heat: 2 };

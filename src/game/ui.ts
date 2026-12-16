@@ -1,4 +1,4 @@
-import { BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RESET, RUSH, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
+import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RESET, RUSH, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
 import {
   ALL_RARITIES,
   BAG,
@@ -25,6 +25,9 @@ import { MAIN } from "./quests";
 import { CHAPTERS } from "./story";
 import { isCaller, visibleTabs, type BagKind, type BagSort, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
+import { clock, HEAT_IDS, HEATS } from "./heat";
+import { riftBonusOpen, riftPlan, riftUnlocked } from "./rift";
+import { ENCOUNTERS } from "./encounters";
 
 /** Layout shared by the renderer and the click handling, so they agree. */
 
@@ -559,7 +562,7 @@ export function beastRows(w: World): { kind: (typeof BEAST_ORDER)[number]; x: nu
 }
 
 /** The Trials tab: the tower, the time trial and the boss rush. */
-export const TRIALS = { top: TOP + 6, rowH: 96 };
+export const TRIALS = { top: TOP + 6, rowH: 80 };
 
 function trialButtons(w: World): Button[] {
   const pr = w.profile;
@@ -567,6 +570,7 @@ function trialButtons(w: World): Button[] {
   const rows: [string, string, boolean, string, string, string, string][] = [
     ["gate:tower", "THE TOWER", towerOpen(pr), "RANK C", "Climb floor after floor until you fall or leave. Every fifth floor a master holds, and pays.", "Nothing is restocked on the way up. A Return Stone takes you out with what you found.", `Best floor ${pr.towerBest}`],
     ["gate:clock", "TIME TRIAL", towerOpen(pr), "RANK C", `The tower against a clock: ${CLOCK.start} s to start, +${CLOCK.perFloor} s a floor, +${CLOCK.perBoss} s a master's floor.`, "When the clock runs out the climb ends, and everything found is kept.", `Best floor ${pr.clockBest}   ·   floor ${CLOCK.title} earns a title`],
+    riftRow(w),
     ["gate:rush", "BOSS RUSH", rushOpen(pr), "END THE STORY", `Every rank's master in turn, then two at once, then three: ${RUSH.rounds.length} rounds.`, `A breath and ${RUSH.heal * 100}% health between them. ${RUSH.gold} gold and a Rank S prize at the end.`, `Best time ${rush}`],
   ];
   if (pr.marginFound) {
@@ -583,6 +587,38 @@ function trialButtons(w: World): Button[] {
     sub2,
     textX: LEFT,
   }));
+}
+
+/** The Daily Rift's row on the Trials tab. */
+function riftRow(w: World): [string, string, boolean, string, string, string, string] {
+  const pr = w.profile;
+  const plan = w.today > 0 ? riftPlan(w.today, w.player.prog.level) : null;
+  const today = plan ? `Today, Rank ${plan.rank}: ${plan.heat.map((h) => HEATS[h].name).join(" + ")}, and a ${ENCOUNTERS[plan.encounter].name.toLowerCase()}.` : "A new rift opens every day.";
+  const bonus = riftBonusOpen(pr, w.today) ? `First clear today: +${RIFT.marks} Ledger Marks and gold.` : "Today's bonus is claimed; times still count.";
+  const best = `Best ${pr.rift.best > 0 ? clock(pr.rift.best) : "none yet"}${pr.rift.day === w.today && pr.rift.dayBest > 0 ? `   ·   today ${clock(pr.rift.dayBest)}` : ""}`;
+  return ["gate:rift", "DAILY RIFT", riftUnlocked(pr) && plan !== null, `${RIFT.unlock} GATES`, today, `The same gate for every hunter today, timed. ${bonus}`, best];
+}
+
+/**
+ * The heat picker under the gate cards: one toggle per modifier, laid out
+ * from the count so the row always fits, and a clear button at its end.
+ */
+export const HEAT_ROW = { y: 660, h: 26, gap: 6, clearW: 64 };
+export function heatButtons(w: World): Button[] {
+  const n = HEAT_IDS.length;
+  const left = 60;
+  const room = VIEW_W - left * 2 - HEAT_ROW.clearW - HEAT_ROW.gap;
+  const bw = Math.floor((room - HEAT_ROW.gap * (n - 1)) / n);
+  const out: Button[] = HEAT_IDS.map((id, i) => ({
+    rect: { x: left + i * (bw + HEAT_ROW.gap), y: HEAT_ROW.y, w: bw, h: HEAT_ROW.h },
+    id: `heat:${id}`,
+    label: `${HEATS[id].short} ${HEATS[id].heat}`,
+    enabled: true,
+    kind: "plain" as const,
+    on: w.profile.heatPick.includes(id),
+  }));
+  out.push({ rect: { x: VIEW_W - left - HEAT_ROW.clearW, y: HEAT_ROW.y, w: HEAT_ROW.clearW, h: HEAT_ROW.h }, id: "heat:clear", label: "NONE", enabled: w.profile.heatPick.length > 0, kind: "plain" });
+  return out;
 }
 
 /** Every button on the gate board for the current tab. */
@@ -630,6 +666,7 @@ export function hubButtons(w: World): Button[] {
     if (riteOpen(pr)) {
       out.push({ rect: { x: VIEW_W / 2 + 10, y: 556, w: 300, h: 36 }, id: "gate:rite", label: "RITE OF ECHOES", enabled: true, kind: "plain", on: true });
     }
+    out.push(...heatButtons(w));
   } else if (w.tab === "shop") {
     pr.shop.stock.forEach((owned, i) => {
       const def = itemDef(owned)!;

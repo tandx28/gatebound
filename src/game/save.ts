@@ -23,6 +23,7 @@ import {
   type PowerId,
 } from "./items";
 import { newProfile, newRun, refreshDerived, SPECIALS } from "./profile";
+import { cleanHeat, parseHeatFields } from "./heat";
 import { MAIN, OLD_MAIN, SIDE } from "./quests";
 import type { GateSnapshot, Profile, World } from "./state";
 import { BASE_STAT, LEVEL_CAP, newProgress, STAT_KEYS, type Progress } from "./stats";
@@ -133,6 +134,7 @@ function parseGate(raw: unknown): GateSnapshot | null {
     run,
     hp: int(raw.hp, 1, 1e6, 1),
     mana: int(raw.mana, 0, 1e6, 0),
+    heat: cleanHeat(raw.heat),
   };
 }
 
@@ -274,6 +276,8 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.marginFound = rf.marginFound === true;
   profile.scenesSeen = [...new Set(strings(rf.scenesSeen))].filter((id) => has(SPECIALS, id));
   profile.penalties = int(rf.penalties, 0, 1e6, 0);
+  // Heat picks and records, and the Daily Rift's (heat.ts).
+  parseHeatFields(rf, profile);
   profile.ultPick = typeof rf.ultPick === "string" && has(POWERS, rf.ultPick) ? (rf.ultPick as PowerId) : null;
   profile.cycle = int(rf.cycle, 0, NGPLUS.max, 0);
   // Tips are for new hunters: a save made before they existed has no need of them.

@@ -68,6 +68,7 @@ import {
   type Rank,
   type SkillId,
   PRACTICE,
+  ENCOUNTER,
 } from "./config";
 import { addTrialRoom, generateDungeon, keyDungeon, OPPOSITE, type Dungeon, type RoomNode, type Side } from "./dungeon";
 import { damageEnemy, isCommitted, spawnEnemy, spawnPoint, stepEnemy } from "./enemies";
@@ -107,6 +108,7 @@ import {
   applySetting,
   bossBindChance,
   cycleBelt,
+  BELT,
   restock,
   useBag,
   useBelt,
@@ -127,6 +129,10 @@ import {
 } from "./profile";
 import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { hoveredItem, keysButtons, hubButtons, pauseButtons, pointIn, statButton, titleButton } from "./ui";
+import { affixPace, stepAffixes } from "./affixes";
+import { encounterAllowed, encounterHolds, onDeath, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
+import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
+import { riftPlan, riftUnlocked } from "./rift";
 
 export type { Enemy, Player, World } from "./state";
 
@@ -140,6 +146,9 @@ export function createWorld(rng: () => number = Math.random): World {
     dialogue: null,
     rebinding: null,
     cutscene: null,
+    heat: [],
+    encounter: null,
+    rift: null,
     town: null,
     pendingDialogue: [],
     dirty: false,
@@ -382,6 +391,9 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.armyCd = 0;
   w.bossDead = false;
   w.remnantHold = false;
+  w.heat = [];
+  w.encounter = null;
+  w.rift = null;
   w.mode = "gate";
   w.menu = "none";
   w.clearT = 0;
@@ -395,8 +407,8 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
  * Start a gate of the given rank. One gate in eight turns out to be sealed;
  * pass `sealed` to decide it instead of rolling.
  */
-export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean } = {}): void {
-  const dungeon = generateDungeon(rank, w.rng);
+export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean; dungeon?: Dungeon; heat?: HeatId[] } = {}): void {
+  const dungeon = opts.dungeon ?? generateDungeon(rank, w.rng);
   const pr = w.profile;
   // Luck alone could hide sealed gates for ever, so the sixth gate without one always is.
   const sealed = opts.sealed ?? (w.rng() < SEALED.chance || pr.sealedPity >= SEALED.pity - 1);
@@ -404,6 +416,9 @@ export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean } = {})
   else if (opts.sealed === undefined) pr.sealedPity += 1;
   beginGate(w, rank, dungeon, "normal", sealed);
   w.run.overLevel = w.player.prog.level < RANKS[rank].minLevel;
+  // Heat picked on the board (none in the first gate); about one gate in three holds an encounter.
+  w.heat = opts.heat ?? (pr.tips ? [] : [...pr.heatPick]);
+  if (!opts.dungeon && encounterAllowed(w) && w.rng() < ENCOUNTER.chance) rollEncounter(w, w.rng);
   enterRoom(w, dungeon.startId, null);
   if (sealed) {
     playSpecial(w, "sealed");
@@ -416,6 +431,21 @@ export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean } = {})
   }
 }
 
+/**
+ * The Daily Rift: today's seeded gate at the hunter's level, with the day's
+ * two heat modifiers and its encounter, timed. It cannot be resumed after a reload.
+ */
+export function enterRift(w: World): void {
+  if (!riftUnlocked(w.profile)) return;
+  const plan = riftPlan(w.today, w.player.prog.level);
+  enterGate(w, plan.rank, { sealed: false, dungeon: plan.dungeon, heat: plan.heat });
+  w.rift = { day: plan.day, time: 0 };
+  rollEncounter(w, plan.rng, plan.encounter);
+  w.notices.length = 0;
+  w.notices.push({ title: `DAILY RIFT  ·  ${plan.date}`, body: `Rank ${plan.rank}. Today: ${plan.heat.map((h) => HEATS[h].name).join(" and ")}. The clock is running.`, life: 5 });
+  sfx(w, "portal");
+}
+
 /** Spend a key on a short dungeon scaled to the player's level. */
 export function enterKeyGate(w: World): void {
   if (w.profile.keys <= 0) return;
@@ -424,6 +454,7 @@ export function enterKeyGate(w: World): void {
   const rank = rankForLevel(w.player.prog.level);
   const dungeon = keyDungeon(rank, w.rng);
   beginGate(w, rank, dungeon, "key", false);
+  w.heat = [...w.profile.heatPick];
   enterRoom(w, dungeon.startId, null);
   w.notices.push({ title: "KEY DUNGEON", body: "Two rooms. Clear both for the reward.", life: 3 });
 }
@@ -729,7 +760,8 @@ export function enterPenalty(w: World): void {
 export function snapshotGate(w: World): GateSnapshot | null {
   const inGate = w.mode === "gate" || (w.mode === "title" && w.afterTitle === "gate");
   // Only real gates resume; the single-room trials start over.
-  const resumable = w.gateKind === "normal" || w.gateKind === "key";
+  // The Daily Rift is timed, so it is not resumed either.
+  const resumable = (w.gateKind === "normal" || w.gateKind === "key") && !w.rift;
   // A gate in its clearing countdown is saved as won, so leaving in those two
   // seconds finishes it on the next load instead of losing it.
   if (!inGate || !w.dungeon || !resumable) return null;
@@ -745,6 +777,7 @@ export function snapshotGate(w: World): GateSnapshot | null {
       run: w.run,
       hp: w.player.hp,
       mana: w.player.mana,
+      heat: w.heat,
     }),
   );
 }
@@ -754,6 +787,7 @@ export function resumeGate(w: World, snap: GateSnapshot): void {
   beginGate(w, snap.rank, snap.dungeon, snap.kind, snap.sealed);
   w.run = snap.run;
   w.bossDead = snap.bossDead;
+  w.heat = cleanHeat(snap.heat);
   enterRoom(w, snap.roomId, null);
   w.player.hp = Math.max(1, Math.min(w.player.d.maxHp, snap.hp));
   w.player.mana = Math.max(0, Math.min(w.player.d.maxMana, snap.mana));
@@ -775,6 +809,9 @@ export function toSelect(w: World): void {
   w.emergency = null;
   w.bossDead = false;
   w.remnantHold = false;
+  w.heat = [];
+  w.encounter = null;
+  w.rift = null;
   w.allies = [];
   clearField(w);
   w.pillars = [];
@@ -858,6 +895,7 @@ export function enterRoom(w: World, id: number, from: Side | null): void {
       burst(w, g.x, g.y, "#ff3355", 10, 160);
     }
   }
+  roomEntered(w, room);
   w.emergency = null;
   if (room.kind === "normal" && w.rng() < EMERGENCY.chance) {
     const t = EMERGENCY.base + EMERGENCY.perEnemy * room.spawns.length;
@@ -1650,10 +1688,18 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
   w.profile.loadout.forEach((id, i) => {
     if (SKILL_SLOTS[i] && slotOpen(w.profile, i) && input.consume(SKILL_SLOTS[i].code) && id) useSkill(w, id);
   });
-  if (input.consume("KeyF")) usePotion(w);
+  if (input.consume("KeyF")) {
+    if (canDrink(w)) usePotion(w);
+    else refuseDrink(w);
+  }
   if (input.consume("KeyV")) useBag(w, "mana");
   if (input.consume("KeyZ")) cycleBelt(w);
-  if (input.consume("KeyB")) useBelt(w);
+  if (input.consume("KeyB")) {
+    // A dry gate refuses the healing draughts on the belt; fury and antidote still work.
+    const healing = BELT[w.belt % BELT.length] === "flask" || BELT[w.belt % BELT.length] === "greater";
+    if (healing && !canDrink(w)) refuseDrink(w);
+    else useBelt(w);
+  }
   // X: take the other weapon in hand.
   if (input.consume("KeyX") && p.swapCd <= 0) {
     const other = w.profile.activeWeapon === 1 ? "weapon" : "weapon2";
@@ -1669,7 +1715,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
   }
   // Drink without being asked, if the player set it up.
   const drink = w.profile.autoDrink;
-  if (drink.on && p.drinkCd <= 0 && p.hp / p.d.maxHp < drink.at && w.profile.potions > 0) {
+  if (drink.on && p.drinkCd <= 0 && p.hp / p.d.maxHp < drink.at && w.profile.potions > 0 && canDrink(w)) {
     usePotion(w);
     p.drinkCd = 1;
   }
@@ -1693,7 +1739,8 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
     p.dashX = dir.x;
     p.dashY = dir.y;
     p.dashT = PLAYER.dashTime;
-    p.dashCd = PLAYER.dashCooldown * (w.profile.classUnlocked && w.profile.cls === "ranger" ? RANGER.dash : 1);
+    p.dashCd = PLAYER.dashCooldown * (w.profile.classUnlocked && w.profile.cls === "ranger" ? RANGER.dash : 1) * dashCooldownMult(w);
+    dashCost(w);
     p.iframes = Math.max(p.iframes, PLAYER.dashIframes);
     p.attackT = 0;
     // A fresh id, so Ashen Wake cuts each enemy once per dash.
@@ -1791,7 +1838,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
   p.iframes = Math.max(0, p.iframes - dt);
   p.hurtFlash = Math.max(0, p.hurtFlash - dt);
   const regen = w.profile.classUnlocked && w.profile.cls === "arcanist" ? ARCANIST.regen : 1;
-  p.mana = Math.min(p.d.maxMana, p.mana + PLAYER.manaRegen * regen * dt);
+  p.mana = Math.min(p.d.maxMana, p.mana + PLAYER.manaRegen * regen * manaRegenMult(w) * dt);
   for (const id of SKILL_IDS) p.skillCd[id] = Math.max(0, p.skillCd[id] - dt);
   p.parryT = Math.max(0, p.parryT - dt);
   p.drainT = Math.max(0, p.drainT - dt);
@@ -1955,6 +2002,15 @@ function stepSelect(w: World, input: Controls): void {
     w.hoverItem = null;
   }
   if (!action) return;
+  // Heat toggles and the Daily Rift (heat.ts, rift.ts).
+  if (action.startsWith("heat:")) {
+    const id = action.slice(5);
+    if (id === "clear") w.profile.heatPick = [];
+    else if (isHeat(id)) toggleHeat(w, id);
+    w.dirty = true;
+    return;
+  }
+  if (action === "gate:rift") return enterRift(w);
   // Seeing a mythic's ultimate: off to the practice room.
   if (action.startsWith("ultsee:")) return enterPractice(w, action.slice(7) as PowerId);
   const enter = hubAction(w, action);
@@ -2131,6 +2187,7 @@ export function step(w: World, input: Controls, dt: number): void {
   stepPractice(w, dt);
   if (w.mode !== "gate") return;
   const roomBefore = w.roomId;
+  stepVariety(w, input, dt);
   stepPlayer(w, w.practice ? SHOWCASE_HANDS : input, dt);
   // Walking through a door ends this step: the new room starts fresh.
   // So does leaving by stone. (`mode` changes deep inside, so widen it.)
@@ -2139,8 +2196,10 @@ export function step(w: World, input: Controls, dt: number): void {
   // An enemy under the player's Domain lives at half speed.
   for (const e of w.enemies) {
     // Domain halves its pace; a frost perk takes a further bite.
-    const pace = (e.slowT > 0 ? DOMAIN.slow : 1) * (e.chillT > 0 ? PERK.frost.speed : 1);
-    stepEnemy(w, e, dt * pace);
+    // Heat's Quickened and an elite's hasting aura speed it up.
+    const pace = (e.slowT > 0 ? DOMAIN.slow : 1) * (e.chillT > 0 ? PERK.frost.speed : 1) * enemyPace(w) * affixPace(w, e);
+    if (!stepRole(w, e, dt * pace)) stepEnemy(w, e, dt * pace);
+    stepAffixes(w, e, dt * pace);
     if (e.boss) stepBossExtras(w, e, dt * pace);
     e.slowT = Math.max(0, e.slowT - dt);
     e.markT = Math.max(0, e.markT - dt);
@@ -2247,6 +2306,8 @@ export function step(w: World, input: Controls, dt: number): void {
     if (e.xp > 0) grantXp(w, e.xp);
     p.ultCd = Math.max(0, p.ultCd - ULT.perKill);
     if (e.boss) bossDied = true;
+    // A splitting elite's pieces join the fight at once, so the room stays locked.
+    alive.push(...onDeath(w, e));
   }
   w.enemies = alive;
 
@@ -2294,7 +2355,7 @@ export function step(w: World, input: Controls, dt: number): void {
     }
   }
 
-  if (room && !room.cleared && w.enemies.length === 0 && w.mode === "gate") {
+  if (room && !room.cleared && w.enemies.length === 0 && w.mode === "gate" && !encounterHolds(w)) {
     room.cleared = true;
     w.doorsOpen = true;
     if (!bossDied) {

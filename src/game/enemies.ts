@@ -1,6 +1,7 @@
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
 import { huntBonus } from "./bestiary";
+import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
 import {
   ASSASSIN,
@@ -88,6 +89,13 @@ export function makeEnemy(kind: EnemyKind, x: number, y: number, rank: Rank, boo
     dotT: 0,
     chillT: 0,
     markT: 0,
+    affixes: [],
+    affixT: [],
+    ward: 0,
+    ax: 0,
+    ay: 0,
+    role: null,
+    label: null,
   };
 }
 
@@ -147,8 +155,23 @@ export function damageEnemy(
   // What the hunter has learnt of this kind, and the Blank Quill's edge against masters.
   scaled *= 1 + huntBonus(w.profile, e.kind);
   if (e.boss && w.player.powers.includes("blank_quill")) scaled *= 1.15;
+  // An altar's Blood Pact (heat.ts).
+  scaled *= dealtMult(w);
 
-  const dmg = Math.round(scaled);
+  let dmg = Math.round(scaled);
+  // A shielded elite's ward soaks the blow first (affixes.ts).
+  if (e.ward > 0) {
+    const soak = Math.min(e.ward, dmg);
+    e.ward -= soak;
+    dmg -= soak;
+    if (e.ward <= 0) floatText(w, e.x, e.y, "WARD BROKEN", "#7fd0ff", true);
+    else if (dmg <= 0) {
+      e.flash = 0.06;
+      floatText(w, e.x, e.y, "WARD", "#7fd0ff");
+      sfx(w, "block");
+      return true;
+    }
+  }
   e.hp = applyDamage(e.hp, dmg);
   e.flash = 0.1;
   sfx(w, crit ? "crit" : "hit");
@@ -225,6 +248,8 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number): Ene
     e.dmg *= NIGHTMARE.dmg;
     e.xp = Math.round(e.xp * NIGHTMARE.reward);
   }
+  // Heat and the altar's pacts (heat.ts); nothing at heat 0.
+  heatEnemy(w, e);
   return e;
 }
 

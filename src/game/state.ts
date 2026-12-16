@@ -5,6 +5,9 @@ import { type ArmyOrder, type ClassId, PARRY, PLAYER, STATUS, TOTEM, VANGUARD, t
 import type { Dungeon } from "./dungeon";
 import type { TownState } from "./hub";
 import type { Bounty, Streak } from "./bounties";
+import type { AffixId } from "./affixes";
+import type { Encounter } from "./encounters";
+import type { HeatId } from "./heat";
 import { PERK, PERK_IDS, type BagId, type EquipSlot, type PerkId, type PowerId, type SupplyId, type WeaponType } from "./items";
 import type { QuestState } from "./quests";
 import type { Line } from "./story";
@@ -150,7 +153,23 @@ export interface Enemy extends Circle {
   chillT: number;
   /** Seconds left under a Death Mark: it takes more damage from everything. */
   markT: number;
+  /** An elite's affixes (affixes.ts); empty for an ordinary enemy. */
+  affixes: AffixId[];
+  /** One timer per affix: seconds to its next act, negative while it is being warned. */
+  affixT: number[];
+  /** Damage a shielded elite's ward still soaks before its body is hurt. */
+  ward: number;
+  /** The spot an affix is about to act on (where a teleporting elite will appear). */
+  ax: number;
+  ay: number;
+  /** Its part in a gate encounter, if any: the fleeing thief, the rival, the mimic. */
+  role: EnemyRole | null;
+  /** A name shown over it in place of its kind's (a rival's own name). */
+  label: string | null;
 }
+
+/** Parts an enemy can play in a gate encounter (encounters.ts). */
+export type EnemyRole = "thief" | "rival" | "mimic";
 
 export interface Projectile extends Circle {
   vx: number;
@@ -430,6 +449,15 @@ export interface Profile {
   streak: Streak;
   /** The ultimate the hunter chose for Y, when more than one worn mythic has one. */
   ultPick: PowerId | null;
+  /** Heat modifiers picked on the Gates tab: in force in every gate entered from the board. */
+  heatPick: HeatId[];
+  /** The highest heat cleared at each rank (0 = none). */
+  heatBest: Record<Rank, number>;
+  /**
+   * The Daily Rift: the day its first-clear bonus was last paid, the best
+   * time that day and ever (whole seconds, 0 = none), and clears in all.
+   */
+  rift: { day: number; dayBest: number; best: number; clears: number };
 }
 
 export type Ending = "keeper" | "unwritten";
@@ -552,6 +580,8 @@ export interface GateSnapshot {
   run: Run;
   hp: number;
   mana: number;
+  /** Heat in force when it was saved. Absent in older saves: none. */
+  heat?: HeatId[];
 }
 
 export interface World {
@@ -564,6 +594,12 @@ export interface World {
   rebinding: string | null;
   /** A cutscene on screen, if any. It stops everything else. */
   cutscene: CutsceneState | null;
+  /** Heat modifiers in force in this gate (heat.ts). Empty at heat 0 and outside gates. */
+  heat: HeatId[];
+  /** This gate's surprise encounter (encounters.ts), if it has one. */
+  encounter: Encounter | null;
+  /** The Daily Rift in progress: its day and seconds spent so far. Null in any other gate. */
+  rift: { day: number; time: number } | null;
   /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
   town: TownState | null;
   /** Dialogue and cutscene ids waiting for the next visit to the gate board. */

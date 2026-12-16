@@ -99,6 +99,7 @@ import {
   type World,
 } from "./state";
 import { addCrit, BASE_STAT, derive, STAT_KEYS, xpToNext } from "./stats";
+import { dropChanceMult, dropWeights, newHeatBest, settleHeat } from "./heat";
 import { DIALOGUES } from "./story";
 import { BEAST_ORDER, BEAST_PAGE, huntBonus, huntTier, tierKills } from "./bestiary";
 
@@ -161,6 +162,9 @@ export function newProfile(): Profile {
     marks: 0,
     bounties: [],
     streak: { day: "", count: 0 },
+    heatPick: [],
+    heatBest: newHeatBest(),
+    rift: { day: 0, dayBest: 0, best: 0, clears: 0 },
   };
 }
 
@@ -248,7 +252,7 @@ function stockFor(w: World): string[] {
 /** The colour of each rarity's beam of light where an item drops. */
 const LOOT_HUE: Record<string, string> = { common: "#cfd6e0", uncommon: "#6dff9c", rare: "#5ea8ff", epic: "#c070ff", legendary: "#ffb040", mythic: "#ff5a7a" };
 
-function found(w: World, owned: string, at: { x: number; y: number } = w.player): void {
+export function found(w: World, owned: string, at: { x: number; y: number } = w.player): void {
   w.run.items.push(owned);
   sfx(w, "chime");
   const def = itemDef(owned)!;
@@ -728,7 +732,8 @@ export function onKill(w: World, e: Enemy): void {
     });
   }
   if (!e.boss) {
-    if (e.xp > 0 && field && w.rng() < DROPS.chance * (w.profile.nightmare ? NIGHTMARE.drop : 1)) found(w, rollDrop(w.rank, w.rng), e);
+    // Cursed Spoils (heat): fewer drops, each rolled from the rank above.
+    if (e.xp > 0 && field && w.rng() < DROPS.chance * (w.profile.nightmare ? NIGHTMARE.drop : 1) * dropChanceMult(w)) found(w, rollDrop(w.rank, w.rng, dropWeights(w)), e);
     if (e.xp > 0 && w.gateKind === "normal" && w.rng() < KEYS.dropChance) {
       w.run.keys += 1;
       sfx(w, "chime");
@@ -964,6 +969,8 @@ export function settleClear(w: World): void {
     if (pr.redGate.day === w.today && pr.redGate.rank === w.rank) pr.redGate.done = true;
   }
   run.summary = bank(w);
+  // The heat it was cleared at, and the Daily Rift's time and first-clear bonus.
+  run.summary.push(...settleHeat(w));
   pr.gatesCleared += 1;
   // Closing gates builds pressure: every so many, one breaks open in the street.
   pr.breakPity += 1;
