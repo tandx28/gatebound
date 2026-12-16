@@ -488,13 +488,103 @@ export const RECIPES: Record<string, Recipe> = {
       thump(v, 100, 40, 0.3, 0.16);
     },
   },
-  // ---- The city hub and the daily loop. Placeholders reusing simple voices; the audio pass replaces them.
-  portal: { dur: 0.6, max: 1, play: (v) => notes(v, "sine", [392, 587, 784], 0.12, 0.4, 0.08) },
-  bounty: { dur: 0.6, max: 1, play: (v) => notes(v, "triangle", [659, 880, 1175], 0.09, 0.35, 0.15) },
-  marks: { dur: 0.4, max: 1, play: (v) => notes(v, "sine", [1175, 1568], 0.08, 0.3, 0.08) },
-  hint: { dur: 0.3, max: 1, play: (v) => tone(v, "sine", 1046, 1046, 0.2, 0.06) },
-  heat: { dur: 0.4, max: 1, play: (v) => tone(v, "sawtooth", 220, 330, 0.3, 0.05) },
-  talk: { dur: 0.15, cents: 40, max: 1, play: (v) => tone(v, "triangle", 520, 480, 0.1, 0.05) },
+  // ---- The city hub and the daily loop.
+  portal: {
+    dur: 1.1,
+    max: 1,
+    gap: 0.4,
+    play: (v) => {
+      // Stepping through: air drawn in (a rising hollow sweep), a glassy open fifth
+      // that swells as you pass, and a soft low push on the far side.
+      noise(v, "bandpass", 260, 3400, 0.55, 0.12, 0, 0.35, 1.8);
+      tone(v, "sine", 392, 392, 0.9, 0.06, 0.12, 0.3);
+      tone(v, "sine", 587, 587, 0.85, 0.045, 0.16, 0.3);
+      tone(v, "triangle", 784, 1568, 0.5, 0.03, 0.3, 0.2);
+      thump(v, 110, 45, 0.35, 0.22, 0.5);
+      noise(v, "lowpass", 900, 200, 0.4, 0.08, 0.5);
+    },
+  },
+  bounty: {
+    dur: 0.9,
+    max: 1,
+    gap: 0.3,
+    play: (v) => {
+      // A contract fulfilled: a quill's quick scratch, then three bright bell notes
+      // climbing a major chord, the last one left to ring.
+      noise(v, "bandpass", 3800, 2600, 0.06, 0.05, 0, 0.004, 3);
+      noise(v, "bandpass", 3200, 4200, 0.05, 0.04, 0.06, 0.004, 3);
+      notes(v, "triangle", [784, 988], 0.09, 0.22, 0.12, 0.1);
+      tone(v, "triangle", 1175, 1175, 0.6, 0.13, 0.28);
+      ring(v, 1175, 0.6, 0.04, 0.28);
+    },
+  },
+  marks: {
+    dur: 0.55,
+    max: 1,
+    gap: 0.15,
+    play: (v) => {
+      // Ledger Marks: not coins but ink catching light. Two glassy notes a fourth
+      // apart and a high shimmer, cooler and softer than a purchase.
+      tone(v, "sine", 1319, 1319, 0.3, 0.09, 0, 0.004);
+      tone(v, "sine", 1760, 1760, 0.4, 0.08, 0.07, 0.004);
+      tone(v, "sine", 3520, 3520, 0.3, 0.02, 0.07, 0.01);
+      noise(v, "highpass", 6000, 9000, 0.25, 0.025, 0.05, 0.05);
+    },
+  },
+  hint: {
+    dur: 0.45,
+    max: 1,
+    gap: 0.5,
+    play: (v) => {
+      // A gentle "by the way": a page turning, then a soft two-note rise.
+      noise(v, "bandpass", 1800, 3600, 0.12, 0.04, 0, 0.03, 0.9);
+      tone(v, "sine", 880, 880, 0.2, 0.06, 0.08, 0.01);
+      tone(v, "sine", 1175, 1175, 0.3, 0.06, 0.17, 0.01);
+    },
+  },
+  heat: {
+    dur: 0.55,
+    cents: 40,
+    max: 1,
+    gap: 0.12,
+    play: (v) => {
+      // Raising the heat: a breath of flame (rising filtered roar), a few crackles,
+      // and a low growl underneath. Felt as danger, not as a reward.
+      noise(v, "lowpass", 300, 1600, 0.45, 0.1, 0, 0.12);
+      noise(v, "bandpass", 600, 1400, 0.35, 0.04, 0.05, 0.08, 1.2);
+      for (let i = 0; i < 4; i++) noise(v, "highpass", 4000, 4000, 0.012, 0.035, 0.06 + i * 0.07 + Math.random() * 0.04, 0.001);
+      tone(v, "sawtooth", 82, 110, 0.4, 0.04, 0.02, 0.1);
+      thump(v, 90, 55, 0.25, 0.1, 0.02);
+    },
+  },
+  talk: {
+    dur: 0.12,
+    cents: 70,
+    spread: 0.15,
+    max: 2,
+    gap: 0.07,
+    play: (v) => {
+      // One soft spoken syllable per line, muffled like a voice through a scarf:
+      // a short vowel-like tone with a breathy edge. Varies so lines do not drone.
+      tone(v, "triangle", 330, 290, 0.09, 0.07, 0, 0.012);
+      tone(v, "sine", 660, 600, 0.07, 0.025, 0, 0.012);
+      noise(v, "bandpass", 1100, 900, 0.07, 0.025, 0, 0.01, 2.5);
+    },
+  },
+  step_town: {
+    dur: 0.12,
+    cents: 150,
+    spread: 0.25,
+    max: 2,
+    gap: 0.15,
+    play: (v) => {
+      // A boot on cobblestones: a dull heel knock, the short scuff of the sole,
+      // and a little grit. Quiet: it sits under the town, never over it.
+      thump(v, 150, 70, 0.06, 0.06);
+      noise(v, "lowpass", 1600, 400, 0.05, 0.045, 0, 0.002);
+      noise(v, "bandpass", 3800, 2500, 0.03, 0.018, 0.012, 0.002, 1.6);
+    },
+  },
 };
 
 export const SOUND_IDS = Object.keys(RECIPES);

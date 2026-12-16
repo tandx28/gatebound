@@ -96,6 +96,10 @@ export interface Townsfolk {
   t: number;
   /** Looks: which of the human figures to draw. */
   look: number;
+  /** Which of FOLK_PATHS (town.ts) a townsperson walks; -1 for Mara and Dov, who stand. */
+  path: number;
+  /** Walking this step, for the view's stride. */
+  moving: boolean;
 }
 
 /** The plaza's state while the hunter is in it. Null whenever the hunter is anywhere else. */
@@ -107,4 +111,16 @@ export interface TownState {
   people: Townsfolk[];
   /** Seconds since arrival: drives lanterns lighting, fountain and the like in the view. */
   age: number;
+  /** Mara or Dov, when one of them is nearer than any door: E talks to them. Never set together with `near`. */
+  talk: "mara" | "dov" | null;
+  /** The building whose board is open (E at its door), for the board to show its tabs first; null when opened by Tab or a portal. */
+  at: BuildingId | null;
+  /** Where a click sent the hunter walking; null when walking by keys. */
+  target: { x: number; y: number } | null;
+  /** What to open on arriving at `target`: the building or portal clicked. */
+  goal: BuildingId | PortalId | null;
+  /** The portal ring the hunter is standing in, so stepping in opens it once, not every step. */
+  inPortal: PortalId | null;
+  /** How many lines Mara and Dov have said this visit, so E brings the next one. */
+  talks: { mara: number; dov: number };
 }

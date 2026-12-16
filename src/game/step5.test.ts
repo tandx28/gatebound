@@ -479,6 +479,8 @@ describe("the board with a ninth tab", () => {
     const { w } = hub();
     w.profile.quests.main = MAIN.length;
     w.profile.ending = "keeper";
+    // The plaza's first-visit scene is listed once it has played.
+    w.profile.scenesSeen.push("town_intro");
     w.tab = "story";
     const replay = hubButtons(w).filter((b) => b.id.startsWith("scene:"));
     // Every story scene but the intro (not marked seen here); special gates' scenes only once played.

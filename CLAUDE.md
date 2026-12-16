@@ -146,6 +146,9 @@ src/game/
   quests.ts, story.ts   main and side quests, chapters, dialogue text
   cutscenes.ts          cutscene scripts and their stepping (pure data + state)
   rooms.ts              pillars and floor traps: worked out from the room, never saved
+  hub.ts                the plaza's layout (buildings, portals, props) and TownState: a shared contract
+  town.ts               the plaza's rules: walking, E at doors and people, portals, Tab/Esc/R,
+                        townsfolk, the first-visit scene, badges (w.town; null outside "select")
   dungeon.ts            room-graph generator
   save.ts               save format, validation, migration
   ui.ts                 button rectangles for the board (eleven tabs, skill pages,
@@ -179,7 +182,10 @@ src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
                         createSession, frame(input) → Snapshot; build:sim bundles it
 src/audio/              sfx.ts (effects), mixer.ts (buses, ducking, voice limits),
                         compose.ts + director.ts + music.ts (songs, cross-fades,
-                        loop variations, the boss layer)
+                        loop variations, the boss layer, the town theme),
+                        ambience.ts (the town's bed and footsteps, driven from
+                        main.ts by reading w.town), fakeAudio.ts (Web Audio
+                        stand-in for tests)
 public/models/          trimmed .glb files (CC0) and their LICENSE.txt
 public/                 favicon.svg, icon-512.png, og.jpg (social card), manifest,
                         robots.txt, sitemap.xml: absolute URLs point at the live site

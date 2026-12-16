@@ -11,6 +11,8 @@
 /** Effects sit at full level; music under them so hits read clearly. */
 export const SFX_MIX = 1;
 export const MUSIC_MIX = 0.5;
+/** The town's ambience bed, on the effects bus (so the effects slider governs it), well under the hits. */
+export const AMBIENCE_MIX = 0.6;
 /** How much of each bus goes to the shared room reverb. Small: a sense of space, not a cave. */
 export const REVERB_SEND = { sfx: 0.1, music: 0.16 };
 /** Length of the generated room reverb, in seconds. */
@@ -118,6 +120,8 @@ function makeImpulse(ctx: AudioContext): AudioBuffer {
 export class Mixer {
   readonly sfx: GainNode;
   readonly music: GainNode;
+  /** Input for the ambience bed: feeds the effects bus at AMBIENCE_MIX. */
+  readonly amb: GainNode;
   private readonly duck: GainNode;
   private duckState = { until: 0, depth: 0 };
   private duckTarget = 1;
@@ -146,6 +150,9 @@ export class Mixer {
     this.sfx = ctx.createGain();
     this.sfx.gain.value = 0;
     this.sfx.connect(master);
+    this.amb = ctx.createGain();
+    this.amb.gain.value = AMBIENCE_MIX;
+    this.amb.connect(this.sfx);
     this.music = ctx.createGain();
     this.music.gain.value = 0;
     this.duck = ctx.createGain();
