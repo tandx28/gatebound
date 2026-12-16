@@ -97,7 +97,9 @@ function drawBounty(ctx: Ctx, w: World, kit: HudKit, b: Bounty, i: number): void
   if (weekly && b.note) {
     ctx.font = `11px ${FONT}`;
     ctx.fillStyle = b.claimed ? DIM : TEXT2;
-    ctx.fillText(kit.fit(ctx, b.note, room), x, r.y + 31);
+    // The client is named in the heading above; the row shows only what they said.
+    const said = b.note.includes(": ") ? b.note.slice(b.note.indexOf(": ") + 2) : b.note;
+    ctx.fillText(kit.fit(ctx, said, room), x, r.y + 31);
   }
   kit.bar(ctx, x, r.y + (weekly ? 37 : 31), room - 10, weekly ? 4 : 5, b.have / b.goal, done || b.claimed ? GREEN : weekly ? GOLD : CYAN);
   ctx.font = `11px ${FONT}`;
@@ -226,6 +228,7 @@ function drawLodge(ctx: Ctx, w: World, kit: HudKit): void {
     ["aura", "Aura"],
     ["epithet", "Epithet"],
   ];
+  kit.panel(ctx, x, LODGE.wardrobeTop - 24, rw, slots.length * LODGE.wardrobeStep + 14);
   slots.forEach(([slot, label], i) => {
     const y = LODGE.wardrobeTop + i * LODGE.wardrobeStep;
     const tint = slot === "glow" ? GLOWS.find((t) => t.id === pr.glow) : slot === "aura" ? AURAS.find((t) => t.id === pr.aura) : undefined;

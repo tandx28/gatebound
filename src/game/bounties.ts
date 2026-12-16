@@ -621,6 +621,8 @@ export function bountyEvent(w: World, ev: LoopEvent): void {
   // The ultimate showcase is a scene, not a fight.
   if (w.practice) return;
   const pr = w.profile;
+  // One notice and one sound per event, however many bounties it finishes.
+  let finished: Bounty | null = null;
   for (const b of pr.bounties) {
     if (!bountyOpen(pr, b)) continue;
     const obj = b.obj!;
@@ -631,11 +633,11 @@ export function bountyEvent(w: World, ev: LoopEvent): void {
     b.have = Math.min(b.goal, shape.absolute ? Math.max(b.have, n) : b.have + n);
     if (b.have === before) continue;
     w.dirty = true;
-    if (b.have >= b.goal) {
-      w.notices.push({ title: b.span === "weekly" ? "CONTRACT STEP DONE" : "BOUNTY DONE", body: `${b.text}  ·  claim it at the notice board`, life: 4 });
-      sfx(w, "bounty");
-    }
+    if (b.have >= b.goal) finished ??= b;
   }
+  if (!finished) return;
+  w.notices.push({ title: finished.span === "weekly" ? "CONTRACT STEP DONE" : "BOUNTY DONE", body: `${finished.text}  ·  claim it at the notice board`, life: 4 });
+  sfx(w, "bounty");
 }
 
 // ---------------------------------------------------------------- claiming
