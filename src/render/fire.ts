@@ -76,7 +76,18 @@ export function tickFire(time: number): void {
  * dungeon reads as a place rather than a diagram.
  */
 export const GRADE = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, amount: { value: 1 } },
+  uniforms: {
+    tDiffuse: { value: null },
+    time: { value: 0 },
+    amount: { value: 1 },
+    // Each kind of room sets its own split tone, colour and vignette (GRADES in feel.ts).
+    shadowTint: { value: new THREE.Vector3(-0.012, 0, 0.03) },
+    lightTint: { value: new THREE.Vector3(0.03, 0.012, -0.02) },
+    sat: { value: 0.9 },
+    vignette: { value: 0 },
+    /** A red edge for a moment after the hunter is hurt, 0 to 1. */
+    hurt: { value: 0 },
+  },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() {
@@ -88,6 +99,11 @@ export const GRADE = {
     uniform sampler2D tDiffuse;
     uniform float time;
     uniform float amount;
+    uniform vec3 shadowTint;
+    uniform vec3 lightTint;
+    uniform float sat;
+    uniform float vignette;
+    uniform float hurt;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
@@ -95,9 +111,14 @@ export const GRADE = {
       vec3 c = src.rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       // Split tone: blue into the dark, amber into the bright.
-      vec3 toned = c + mix(vec3(-0.012, 0.0, 0.03), vec3(0.03, 0.012, -0.02), smoothstep(0.15, 0.75, l));
-      toned = mix(vec3(l), toned, 0.9);
+      vec3 toned = c + mix(shadowTint, lightTint, smoothstep(0.15, 0.75, l));
+      toned = mix(vec3(l), toned, sat);
       toned = (toned - 0.5) * 1.1 + 0.5;
+      // The corners fall away a little, drawing the eye to the middle of the fight.
+      vec2 d = (vUv - 0.5) * vec2(1.25, 1.0);
+      float edge = smoothstep(0.32, 0.85, length(d));
+      toned *= 1.0 - vignette * edge;
+      toned = mix(toned, toned * vec3(1.0, 0.55, 0.55) + vec3(0.12, 0.0, 0.0) * edge, hurt * edge);
       toned += (hash(vUv * 900.0 + time) - 0.5) * 0.035;
       gl_FragColor = vec4(mix(c, toned, amount), src.a);
     }
