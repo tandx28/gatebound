@@ -1863,16 +1863,18 @@ function drawHint(ctx: Ctx, w: World, overBoard: boolean): void {
   ctx.globalAlpha = a;
   ctx.font = `${px(12)}px ${FONT}`;
   if (overBoard) {
-    const bw = 1000;
+    // Wide and small, so a hint is one line between the purse and the tabs at the usual text size.
+    const bw = 1240;
     const x = VIEW_W / 2 - bw / 2;
-    const lines = wrap(ctx, hint.text, bw - 110).slice(0, 2);
+    ctx.font = `${px(11)}px ${FONT}`;
+    const lines = wrap(ctx, hint.text, bw - 90).slice(0, 2);
     const h = 10 + lines.length * px(15);
     panel(ctx, x, 142, bw, h, CYAN);
     ctx.textAlign = "left";
     ctx.font = `bold ${px(11)}px ${FONT}`;
     ctx.fillStyle = CYAN;
     ctx.fillText("HINT", x + PAD, 142 + px(15));
-    ctx.font = `${px(12)}px ${FONT}`;
+    ctx.font = `${px(11)}px ${FONT}`;
     ctx.fillStyle = TEXT;
     lines.forEach((t, i) => ctx.fillText(t, x + 70, 142 + px(15) + i * px(15)));
     ctx.restore();

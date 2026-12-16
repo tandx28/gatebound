@@ -67,8 +67,8 @@ function drawPrompt(ctx: Ctx, w: World, project: Project): void {
   const sw = t.sub ? ctx.measureText(t.sub).width : 0;
   const bw = Math.min(360, Math.max(nw + 40, sw) + PAD * 2);
   const bh = t.sub ? px(44) : px(28);
-  // Kept on screen, whatever the camera does.
-  const x = Math.max(10, Math.min(VIEW_W - bw - 10, s.x - bw / 2));
+  // Kept on screen and clear of the map and tracker column on the right, whatever the camera does.
+  const x = Math.max(10, Math.min(VIEW_W - 310 - bw, s.x - bw / 2));
   const y = Math.max(10, Math.min(VIEW_H - bh - 120, s.y - bh));
   panel(ctx, x, y, bw, bh, t.color);
   keycap(ctx, key, x + PAD, y + px(19), t.color);
