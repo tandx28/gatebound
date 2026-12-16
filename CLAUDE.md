@@ -193,6 +193,11 @@ src/render/
                         the Blender model when there is one (fromModel)
   weaponModels.ts       loads weapons.glb after the figures; weapons.ts builds
                         from code until it arrives
+  city.ts               Veyra's plaza at dusk, drawn instead of the room while w.town is
+                        set: buildings, portals, houses round it, sky, smoke, townsfolk;
+                        borrows the scene's lights and gives them back (city.test.ts)
+  cityModels.ts         loads city.glb (tools/blender/city.py); city.ts builds plain
+                        blocks until it arrives
   preview.ts            the turning weapon on the shop/gear tabs: own small scene,
                         drawn by the main renderer into PREVIEW_VIEW (ui.ts)
   props.ts              loads props.glb (Blender pillars, walls, doorway arches,
@@ -214,7 +219,7 @@ vite.config.ts          relative base, three.js in its own chunk, and the
 docs/                   screenshot.jpg for the README, LAUNCH.md (post drafts)
 LICENSE, CONTRIBUTING.md, SECURITY.md, .github/ISSUE_TEMPLATE/
 tools/trim_models.py    cuts source .glb files down to the clips in use
-tools/blender/          Blender scripts: lib.py, creatures.py, props.py, weapons.py, art.py,
+tools/blender/          Blender scripts: lib.py, creatures.py, props.py, weapons.py, art.py, city.py,
                         build.py (npm run models), preview.py (a picture per clip)
 public/models/gen/      the .glb files those scripts make; rebuild, never hand-edit
 vite.sim.config.ts      dist-sim/: the simulation alone, checked in Node by
