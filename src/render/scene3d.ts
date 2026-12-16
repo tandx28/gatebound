@@ -953,7 +953,7 @@ export class Scene3D {
     for (const s of w.shockwaves) {
       if (s.wait > 0) {
         // Warning: the ring flickers where it will start, and a faint disc fills it.
-        const flick = w.settings.calm ? 0.75 : 0.45 + 0.45 * Math.sin(this.clock * 26);
+        const flick = w.settings.reduceFlash ? 0.75 : 0.45 + 0.45 * Math.sin(this.clock * 26);
         this.rings.place(s.x, s.y, 0, s.r, s.r, 0xffd84a, flick);
         this.circles.place(s.x, s.y, 0, s.r, s.r, 0xff5a60, 0.22);
         this.dangerPattern(w, s.x, s.y, s.r);
@@ -1140,7 +1140,7 @@ export class Scene3D {
     this.camera.updateMatrixWorld();
     const steady = this.camera.position.clone();
     // A calm screen (System: reduce flashing) shakes at a fifth of the strength.
-    const shake = w.settings.shake ? w.shake * (w.settings.calm ? 0.3 : 1.5) : 0;
+    const shake = w.settings.shake ? w.shake * (w.settings.reduceFlash ? 0.3 : 1.5) : 0;
     this.camera.position.x += (Math.random() - 0.5) * shake;
     this.camera.position.y += (Math.random() - 0.5) * shake;
 

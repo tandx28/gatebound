@@ -1978,7 +1978,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
   mouse.x = mouseX;
   mouse.y = mouseY;
   textScale = w.settings.textSize;
-  calm = w.settings.calm;
+  calm = w.settings.reduceFlash;
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   updateShown(w);
 

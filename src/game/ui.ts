@@ -290,7 +290,7 @@ export function settingsButtons(w: World, labelX: number, ctlX: number, top: num
   toggle(col, top2, "set:tips", "FIRST-GATE TIPS", pr.tips);
   toggle(col, top2 + SET_ROW, "set:hints", "HINTS", pr.hints);
   out.push({ rect: { x: col.ctlX, y: top2 + 2 * SET_ROW, w: 144, h: 28 }, id: "set:text", label: `${Math.round(s.textSize * 100)}%`, enabled: true, kind: "setting", text: "TEXT SIZE", textX: col.labelX });
-  toggle(col, top2 + 3 * SET_ROW, "set:calm", "REDUCE FLASHING", s.calm);
+  toggle(col, top2 + 3 * SET_ROW, "set:flash", "REDUCE FLASHING", s.reduceFlash);
   toggle(col, top2 + 4 * SET_ROW, "set:patterns", "COLOUR-SAFE MARKS", s.patterns);
   return out;
 }

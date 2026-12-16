@@ -94,7 +94,7 @@ function loadSettings(): void {
     if (r.quality === "high" || r.quality === "medium" || r.quality === "low") world.settings.quality = r.quality;
     if (typeof r.autoQuality === "boolean") world.settings.autoQuality = r.autoQuality;
     if (typeof r.textSize === "number" && TEXT_SIZES.includes(r.textSize)) world.settings.textSize = r.textSize;
-    if (typeof r.calm === "boolean") world.settings.calm = r.calm;
+    if (typeof r.reduceFlash === "boolean") world.settings.reduceFlash = r.reduceFlash;
     if (typeof r.patterns === "boolean") world.settings.patterns = r.patterns;
     if (typeof r.keys === "object" && r.keys !== null) {
       // Only known actions, each on a key named by a plain string.

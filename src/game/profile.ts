@@ -1062,7 +1062,7 @@ export function applySetting(w: World, arg: string): void {
     if (!w.profile.hints) w.hint = null;
     w.dirty = true;
   } else if (arg === "text") s.textSize = TEXT_SIZES[(TEXT_SIZES.indexOf(s.textSize) + 1) % TEXT_SIZES.length];
-  else if (arg === "calm") s.calm = !s.calm;
+  else if (arg === "flash") s.reduceFlash = !s.reduceFlash;
   else if (arg === "patterns") s.patterns = !s.patterns; else if (arg === "keys") {
     w.menu = "keys";
     w.rebinding = null;

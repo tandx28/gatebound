@@ -93,7 +93,7 @@ function drawPrompt(ctx: Ctx, w: World, project: Project): void {
 
 /** A gold diamond with "!" over each building that has something new. */
 function drawBadges(ctx: Ctx, w: World, project: Project, ids: BuildingId[]): void {
-  const pulse = w.settings.calm ? 0 : Math.sin(performance.now() / 300) * 3;
+  const pulse = w.settings.reduceFlash ? 0 : Math.sin(performance.now() / 300) * 3;
   for (const id of ids) {
     const b = BUILDINGS.find((v) => v.id === id);
     if (!b) continue;

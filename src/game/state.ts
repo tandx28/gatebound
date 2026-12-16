@@ -521,7 +521,7 @@ export interface Settings {
   /** Reading text on the overlay (notices, hints, dialogue, tooltips) at 1, 1.15 or 1.3 times its size. */
   textSize: number;
   /** Fewer screen flashes and less shaking: the render reads this and tones both down. */
-  calm: boolean;
+  reduceFlash: boolean;
   /** Danger marks on the floor carry inner rings too, so they read without telling red from other colours. */
   patterns: boolean;
 }

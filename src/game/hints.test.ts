@@ -178,9 +178,9 @@ describe("accessibility settings", () => {
     expect(w.settings.textSize).toBe(1.3);
     applySetting(w, "text");
     expect(w.settings.textSize).toBe(1);
-    applySetting(w, "calm");
+    applySetting(w, "flash");
     applySetting(w, "patterns");
-    expect(w.settings.calm).toBe(true);
+    expect(w.settings.reduceFlash).toBe(true);
     expect(w.settings.patterns).toBe(true);
     expect(w.settingsDirty).toBe(true);
   });
@@ -189,7 +189,7 @@ describe("accessibility settings", () => {
     const w = createWorld(seeded(3));
     w.tab = "system";
     for (const list of [hubButtons(w), pauseButtons(w)]) {
-      for (const id of ["set:hints", "set:text", "set:calm", "set:patterns", "set:tips", "set:keys", "set:shake"]) expect(list.some((b) => b.id === id)).toBe(true);
+      for (const id of ["set:hints", "set:text", "set:flash", "set:patterns", "set:tips", "set:keys", "set:shake"]) expect(list.some((b) => b.id === id)).toBe(true);
     }
   });
 

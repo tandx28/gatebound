@@ -150,7 +150,7 @@ export function createWorld(rng: () => number = Math.random): World {
     requests: [],
     sounds: [],
     settings: {
-      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true, textSize: 1, calm: false, patterns: false },
+      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true, textSize: 1, reduceFlash: false, patterns: false },
     settingsDirty: false,
     today: 0,
     gateKind: "normal",
