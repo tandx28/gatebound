@@ -119,6 +119,16 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 | C | Status and stat points |
 | Esc | Pause, save, settings |
 
+Between gates, in the city square:
+
+| Key | Action |
+| --- | --- |
+| W A S D, click | Walk (a click on a building walks there and opens it) |
+| E | Enter the building in front of you, or talk to Mara or Dov |
+| Tab | Open or close the gate board |
+| R | Back into the last kind of gate you entered |
+| Esc | Close the board; with it closed, pause |
+
 ## Run it locally
 
 Needs Node 20.19 or later (or Node 22.12+).

@@ -161,6 +161,8 @@ export function newProfile(): Profile {
     marks: 0,
     bounties: [],
     streak: { day: "", count: 0 },
+    lastGate: null,
+    storyRead: 0,
   };
 }
 
