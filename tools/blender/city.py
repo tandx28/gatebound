@@ -456,7 +456,10 @@ def association():
     k.box(40, 4.6, 1.8, (0, -8.4, 13.1), STONE, var=0.03, ao=0)
     k.box(40.6, 5.0, 0.4, (0, -8.4, 14.2), _shade(STONE, 0.9), ao=0)
     # Pediment over the colonnade, the seal at its heart.
-    roof(k, 8.4, 40, 4.6, 14.4, SLATE, along="y", c=(0, -6.5), over=0.4, rows=4, segs=4)
+    # A flat roof over the colonnade with a balustrade, so the seal stands clear against the sky.
+    for i in range(27):
+        k.cyl(0.22, 0.16, 1.2, (-19.5 + i * 1.5, -10.4, 14.4), CREAM, verts=6, ao=0)
+    k.box(40.6, 0.6, 0.3, (0, -10.4, 15.7), STONE, ao=0)
     tri = [(-20, -10.75, 14.4), (20, -10.75, 14.4), (0, -10.75, 19.0)]
     k.mesh(tri, [(0, 1, 2)], STONE, [(0, -1, 0)], var=0.0)
     k.cyl(2.2, 2.2, 0.3, (0, -10.75, 16.4), GILT, verts=24, mat="metal", rot=(PI / 2, 0, 0), ao=0)
@@ -508,16 +511,21 @@ def smithy():
         window(k, u, 7.6, 1.6, 2.2, (0, -1.32, 0), 0, lit=True, shutters=0x6a3a2a, box=CLOTH_RED)
     door(k, 0, 2.6, 4.2, (0, -1.0, 0), 0)
     # The forge shed.
-    for x in (-11.5, 11.5):
-        for y in (-13.5, -1.5):
-            k.box(0.6, 0.6, 7.2 if y < -5 else 8.6, (x, y, (7.2 if y < -5 else 8.6) / 2), TIMBER)
-    roof(k, 24, 12.6, 2.0, 7.0, TERRACOTTA, along="x", c=(0, -7.6), over=0.7, rows=6, segs=10, single=True)
-    k.box(24, 0.5, 0.6, (0, -13.5, 7.0), TIMBER, ao=0)
+    # A narrow lean-to against the house; the hearth and anvil stand in the open yard before it.
+    for x in (-11.5, -3.0, 4.5, 11.5):
+        k.box(0.6, 0.6, 7.6, (x, -5.2, 3.8), TIMBER)
+    roof(k, 24, 3.6, 1.4, 7.6, TERRACOTTA, along="x", c=(0, -3.2), over=0.7, rows=3, segs=10, single=True)
+    k.box(24, 0.5, 0.6, (0, -5.2, 7.6), TIMBER, ao=0)
+    k.box(0.5, 0.5, 7.0, (12.4, -13.8, 3.5), TIMBER)
+    for (a, b) in (((-12.6, -14.6), (11.6, -14.6)),):
+        for i in range(9):
+            x = a[0] + i * 3.0
+            k.box(0.35, 0.35, 1.6, (x, -14.6, 0.8), TIMBER)
+        k.box(24.2, 0.25, 0.3, (-0.5, -14.6, 1.3), TIMBER_LIGHT, ao=0)
     k.box(22, 12, 0.15, (0, -7.5, 0.07), 0x3a3330, var=0.15, ao=0)
     # The hearth and chimney.
     k.box(6, 4.5, 2.6, (-7, -5, 1.3), STONE_GREY, var=0.1)
     k.box(5, 3.5, 0.2, (-7, -5.2, 2.65), 0xff8a3a, mat="forge", var=0.2, ao=0)
-    k.box(5.6, 4.2, 1.6, (-7, -4.6, 5.3), STONE_DARK, var=0.06)
     k.box(2.8, 2.8, 17, (-7, -3.2, 8.5 + 4), STONE_GREY, var=0.08)
     k.box(3.3, 3.3, 0.6, (-7, -3.2, 21.2), STONE, ao=0)
     k.mark("flame", (-7, -5.2, 2.8))

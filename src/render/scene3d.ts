@@ -38,6 +38,8 @@ import { PROP_SCALE, propCopy } from "./props";
 import { seeded } from "../engine/rng";
 import { GRADE, tickFire } from "./fire";
 import { modelRig } from "./models";
+import { TownView } from "./city";
+import { TOWN } from "../game/hub";
 import { buildRig, ghostify, poseFor, type Pose, type Rig } from "./rigs";
 import { char, Feel, GRADES, numbers, reduceFlash, THEME_STONE, type Grade } from "./feel";
 
@@ -240,6 +242,12 @@ export class Scene3D {
   /** A lantern's worth of warm light, carried high enough that nothing passes through it. */
   private playerLight = new THREE.PointLight(0xc4d8ff, 15000, 620, 2);
   private sun = new THREE.DirectionalLight(0xffe9d0, 1.9);
+  private ambient = new THREE.AmbientLight(0xffffff, 0.4);
+  private hemi = new THREE.HemisphereLight(0xbcd0ff, 0x2a2018, 0.95);
+  private rim = new THREE.DirectionalLight(0x6f9cff, 0.9);
+  /** Veyra's plaza, shown in place of the room while the hunter is in town (city.ts). */
+  private town!: TownView;
+  private wasTown = false;
   private enemies = new Map<Enemy, Rig>();
   private allies = new Map<Ally, Rig>();
   /** Figures on stage in the cutscene being played. */
@@ -333,8 +341,7 @@ export class Scene3D {
     // A dim cool sky, a warm key light from the camera's side so faces are
     // lit, and a cold rim from behind to pick figures out of the dark.
     // Dim enough that torches and the hunter's own light do the work, bright enough to read a fight.
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-    this.scene.add(new THREE.HemisphereLight(0xbcd0ff, 0x2a2018, 0.95));
+    this.scene.add(this.ambient, this.hemi);
     // The far side of a room sinks into murk.
     this.scene.fog = new THREE.FogExp2(0x05060a, 0.0002);
     const sun = this.sun;
@@ -352,7 +359,7 @@ export class Scene3D {
     sc.far = 2400;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.6;
-    const rim = new THREE.DirectionalLight(0x6f9cff, 0.9);
+    const rim = this.rim;
     rim.position.set(ROOM.w / 2 - 500, 500, ROOM.h / 2 - 700);
     rim.target.position.set(ROOM.w / 2, 0, ROOM.h / 2);
     this.scene.add(sun, sun.target, rim, rim.target);
@@ -411,6 +418,7 @@ export class Scene3D {
       });
     this.trails = { dagger: trail("dagger"), sword: trail("sword"), spear: trail("spear") };
     this.effects = new Effects(this.scene);
+    this.town = new TownView(this.scene, disposeTree);
     // A soft gold bubble: a wireframe cage here read as a rendering fault.
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(36, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.wardShell.visible = false;
@@ -492,6 +500,7 @@ export class Scene3D {
   }
 
   dispose(): void {
+    this.town.dispose();
     disposeTree(this.scene);
     this.preview.dispose();
     this.composer.dispose();
@@ -1206,7 +1215,7 @@ export class Scene3D {
       p.lungeT > 0 ? "thrust" : p.dashT > 0 ? "leap" : drawing ? "bow" : !swinging ? "idle" : type === "bow" || type === "staff" ? "bow" : type === "spear" ? "thrust" : "attack";
     this.hunter.animate({
       time: this.animClock,
-      moving: p.moving && w.mode === "gate",
+      moving: p.moving && (w.mode === "gate" || !!w.town),
       pose,
       // While the string is drawn, the shot is held at its drawn-back moment.
       swing: drawing ? 0 : Math.min(1, Math.max(0, since / 0.2)),
@@ -1232,6 +1241,17 @@ export class Scene3D {
       const t = light.userData.torch as Torch | null;
       light.intensity = t ? t.base * (0.82 + 0.12 * Math.sin(this.clock * 11 + t.phase) + 0.06 * Math.sin(this.clock * 27 + t.phase * 3)) : 0;
     }
+    // The town borrows the same lights (never adding any) and sets them after the room's torches.
+    const inTown = this.town.sync(w, dt, this.clock, alpha, { scene: this.scene, renderer: this.renderer, sun: this.sun, rim: this.rim, hemi: this.hemi, ambient: this.ambient, player: this.playerLight, torches: this.torchLights, lit: this.quality === "high" ? TORCH_LIGHTS : this.quality === "medium" ? 2 : 0 }, this.target);
+    if (inTown !== this.wasTown) {
+      this.wasTown = inTown;
+      snap = true;
+      // Back from town: the room is built again, lending its torches their lights back.
+      if (!inTown) this.builtRoom = -2;
+      else this.effects.setRoom(null);
+    }
+    this.roomGroup.visible = !inTown;
+    if (inTown) this.gradeTo = GRADES.town;
     const stage = this.syncActors(w, alpha);
     // Only the figure blinks or hides; its lamp stays, so the count of lights never changes.
     this.hunter.root.visible = !stage && !blinking && w.mode !== "dead" && w.mode !== "title";
@@ -1252,8 +1272,9 @@ export class Scene3D {
     this.syncGrade(w, dt);
 
     // Follow the player, but stop before showing much beyond the walls.
-    const tx = stage ? stage.x : THREE.MathUtils.clamp(at.x, 520, ROOM.w - 520);
-    const tz = stage ? stage.y : THREE.MathUtils.clamp(at.y, 330, ROOM.h - 260);
+    const [bw, bh] = inTown ? [TOWN.w, TOWN.h] : [ROOM.w, ROOM.h];
+    const tx = stage ? stage.x : THREE.MathUtils.clamp(at.x, inTown ? 640 : 520, bw - (inTown ? 640 : 520));
+    const tz = stage ? stage.y : THREE.MathUtils.clamp(at.y, 330, bh - 260);
     // A cutscene moves the camera in and out; play always stands at 1.
     // The ultimate showcase pushes in slowly on the ring of targets.
     const show = w.practice ? 1.15 + 0.25 * Math.min(1, w.practice.age / 3) : 0;

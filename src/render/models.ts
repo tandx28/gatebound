@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { EnemyKind } from "../game/config";
 import type { ActorKind } from "../game/cutscenes";
 import type { WeaponType } from "../game/items";
+import { loadCity } from "./cityModels";
 import { loadProps } from "./props";
 import { buildRig, weaponProp, type Anim, type Held, type Pose, type Rig } from "./rigs";
 import { animateWeapon, lookKey, weaponModel, type WeaponLook } from "./weapons";
@@ -93,9 +94,21 @@ export const NPC_MODELS: Record<"mara" | "dov" | "rival", ModelSpec> = {
   rival: { file: "knight", pack: "adventurer", size: 1.08, tint: 0x8a86b0, show: ["2H_Sword"], strike: "2H_Melee_Attack_Slice" },
 };
 
+/**
+ * The townsfolk of Veyra's plaza, by look (`Townsfolk.look`, FOLK_LOOKS in
+ * town.ts): a porter, a scholar, a carter with a mug, a hooded traveller.
+ * Same models as the hunters, in plain working colours and empty-handed.
+ */
+export const TOWNSFOLK_MODELS: ModelSpec[] = [
+  { file: "rogue", pack: "adventurer", size: 0.94, tint: 0xb89a74, show: [], strike: "1H_Melee_Attack_Chop" },
+  { file: "mage", pack: "adventurer", size: 0.92, tint: 0x7a8a68, show: ["Spellbook"], strike: "Spellcast_Shoot" },
+  { file: "barbarian", pack: "adventurer", size: 0.9, tint: 0xa07a5a, show: ["Mug"], strike: "1H_Melee_Attack_Chop" },
+  { file: "rogue_hooded", pack: "adventurer", size: 0.95, tint: 0x8a6a8a, show: [], strike: "1H_Melee_Attack_Chop" },
+];
+
 /** Every file the game loads. */
 export const MODEL_FILES = [
-  ...new Set([HUNTER_MODEL, ...Object.values(MODELS), ...Object.values(NPC_MODELS)].map((s) => s.file).concat(Object.values(CARRIER))),
+  ...new Set([HUNTER_MODEL, ...Object.values(MODELS), ...Object.values(NPC_MODELS), ...TOWNSFOLK_MODELS].map((s) => s.file).concat(Object.values(CARRIER))),
 ];
 
 /**
@@ -152,8 +165,9 @@ export async function loadModels(base: string): Promise<void> {
   // The creatures are optional: one that fails to load keeps its built figure.
   const creatures = Promise.allSettled(CREATURE_FILES.map((file) => one(`gen/${file}`)));
   const props = loadProps(base);
+  const city = loadCity(base);
   await Promise.all(MODEL_FILES.map(one));
-  await Promise.all([creatures, props]);
+  await Promise.all([creatures, props, city]);
   ready = true;
 }
 
@@ -773,6 +787,12 @@ export function bend(holder: THREE.Object3D | undefined, draw: number): void {
       o.position.x = -d;
     }
   });
+}
+
+/** A modelled townsperson of the given look, or null until the models have loaded. */
+export function townRig(look: number, radius = 14): Rig | null {
+  const n = TOWNSFOLK_MODELS.length;
+  return build(TOWNSFOLK_MODELS[((Math.floor(look) % n) + n) % n], radius, false);
 }
 
 /** A modelled figure for an enemy kind, or null if it has none or they have not loaded. */
