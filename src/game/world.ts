@@ -1,3 +1,4 @@
+import { stepHints } from "./hints";
 import type { Controls } from "../engine/input";
 import { clamp, norm } from "../engine/vec";
 import { makeAlly, stepAlly, stepAllyShots } from "./allies";
@@ -129,7 +130,7 @@ import {
 } from "./profile";
 import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
-import { hoveredItem, keysButtons, hubButtons, pauseButtons, pointIn, statButton, titleButton } from "./ui";
+import { hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
 import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
@@ -150,13 +151,15 @@ export function createWorld(rng: () => number = Math.random): World {
     heat: [],
     encounter: null,
     rift: null,
+    hint: null,
+    pauseFocus: 0,
     town: null,
     pendingDialogue: [],
     dirty: false,
     requests: [],
     sounds: [],
     settings: {
-      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true },
+      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true, textSize: 1, reduceFlash: false, patterns: false },
     settingsDirty: false,
     today: 0,
     gateKind: "normal",
@@ -2084,8 +2087,13 @@ function stepPause(w: World, input: Controls): void {
     w.menu = "none";
     return;
   }
-  if (!input.consume("Mouse0")) return;
-  const hit = pauseButtons(w).find((b) => pointIn(b.rect, input.mouseX, input.mouseY));
+  // The keyboard walks the actions and Enter uses the one picked.
+  const n = PAUSE_ACTIONS.length;
+  if (input.consume("ArrowUp", "KeyW")) w.pauseFocus = (w.pauseFocus + n - 1) % n;
+  if (input.consume("ArrowDown", "KeyS")) w.pauseFocus = (w.pauseFocus + 1) % n;
+  const keyed = input.consume("Enter") ? `pause:${PAUSE_ACTIONS[w.pauseFocus % n]}` : null;
+  if (!keyed && !input.consume("Mouse0")) return;
+  const hit = keyed ? pauseButtons(w).find((b) => b.id === keyed) : pauseButtons(w).find((b) => pointIn(b.rect, input.mouseX, input.mouseY));
   if (!hit) return;
   if (hit.id.startsWith("set:")) return applySetting(w, hit.id.slice(4));
   sfx(w, "click");
@@ -2166,6 +2174,7 @@ export function step(w: World, input: Controls, dt: number): void {
   // Only the notices on screen age; the rest wait their turn behind them.
   for (const n of w.notices.slice(0, NOTICES_SHOWN)) n.life -= dt;
   w.notices = w.notices.filter((n) => n.life > 0);
+  stepHints(w, dt);
 
   // Outside the field, any press of the attack button belongs to something else.
   if (w.mode !== "gate" || w.cutscene || w.menu !== "none") w.attackLatched = input.attackHeld;
@@ -2196,6 +2205,7 @@ export function step(w: World, input: Controls, dt: number): void {
   }
   if (w.mode === "gate" && input.consume("Escape")) {
     w.menu = "pause";
+    w.pauseFocus = 0;
     sfx(w, "click");
     return;
   }
@@ -2347,8 +2357,11 @@ export function step(w: World, input: Controls, dt: number): void {
     for (const e of w.enemies) burst(w, e.x, e.y, "#e5484d", 10, 200);
     // The fight ends, but what the boss left behind stays to be bound.
     const left = w.remnants.filter((r) => KINDS[r.kind].boss);
+    // The boss's body stays to collapse where it fell; it is only drawn, never fought.
+    const fallen = w.corpses.filter((c) => KINDS[c.kind].boss);
     clearField(w);
     w.remnants = left;
+    w.corpses = fallen;
     w.shake = Math.max(w.shake, 14);
     const trial = room?.kind === "trial";
     if (trial) trialReward(w);

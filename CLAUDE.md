@@ -156,6 +156,7 @@ src/game/
   classes.test.ts       classes, extra skill slots, new skills, time trial, boss rush,
                         and a check that every tab's buttons fit at 1280 × 720
   bestiary.ts           kills per kind, lore, damage bonus tiers
+  hints.ts              one-time hint cards (HINTS table), shown once per save
   redactor.ts           the hidden boss: its moves and its hazards on the floor
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
@@ -165,6 +166,7 @@ src/game/
 src/render/
   scene3d.ts            the 3D view; reads World, owns all GPU objects
   hud.ts                the 2D overlay: bars, board, menus, captions
+  hudTown.ts            the plaza overlay: E prompt, plaza map, badges, keys line
   effects.ts            3D skill and ultimate effects, auras, ash, dust, hazards
   rigs.ts               built figures and poses for every kind
   models.ts             KayKit model specs, loading, animation
@@ -279,7 +281,11 @@ redraws; use it because background tabs throttle frames), `__input`,
   offenders. Draw windows with `panel()` (gradient, bracket corners), cut
   text with `fit()` (ellipsis) rather than clipping it, and keep text at
   10 px or more. Gauge easing and the damage flash live in `shown` in
-  hud.ts: drawing state only, never read by the game.
+  hud.ts: drawing state only, never read by the game. Reading text
+  (notices, hints, dialogue, tooltips, item card, tracker) goes through
+  `px()` so the Text Size setting reaches it; anything that flashes or
+  pulses checks `settings.reduceFlash`. hud.ts exports its drawing kit for
+  hudTown.ts: use those names only inside functions (the two load in a cycle).
 - **Cutscenes** are in-engine, under 40 seconds each, skippable by holding
   Esc for 2 seconds, and replayable from the Story tab.
 - **Build first, test once.** When several features are agreed, write them

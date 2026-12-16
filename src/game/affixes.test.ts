@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../engine/input";
 import { seeded } from "../engine/rng";
-import { AFFIX, ELITE, ROOM, STEP } from "./config";
+import { AFFIX, ELITE, STEP } from "./config";
 import { affixPace, AFFIX_IDS, eliteName, makeElite, stepAffixes, type AffixId } from "./affixes";
 import { damageEnemy, spawnEnemy } from "./enemies";
 import type { Enemy, World } from "./state";

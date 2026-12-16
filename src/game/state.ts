@@ -447,6 +447,10 @@ export interface Profile {
   bounties: Bounty[];
   /** Days in a row a bounty was claimed. */
   streak: Streak;
+  /** One-time hints already shown (ids from HINTS in hints.ts), so each appears once. */
+  hintsSeen: string[];
+  /** Show one-time hints at all. The System tab switches them off. */
+  hints: boolean;
   /** The last gate entered from the board (a hubAction id such as "gate:C" or "gate:tower"), for R in town; null if none. */
   lastGate: string | null;
   /** How many replayable scenes the Story tab listed when last looked at; more than this badges the notice board. */
@@ -542,7 +546,16 @@ export interface Settings {
   autoQuality: boolean;
   /** Keys the player has moved: the action's default key to the key now used. */
   keys: Record<string, string>;
+  /** Reading text on the overlay (notices, hints, dialogue, tooltips) at 1, 1.15 or 1.3 times its size. */
+  textSize: number;
+  /** Fewer screen flashes and less shaking: the render reads this and tones both down. */
+  reduceFlash: boolean;
+  /** Danger marks on the floor carry inner rings too, so they read without telling red from other colours. */
+  patterns: boolean;
 }
+
+/** The text sizes the System tab steps through. */
+export const TEXT_SIZES = [1, 1.15, 1.3];
 
 export type Quality = "high" | "medium" | "low";
 export const QUALITIES: Quality[] = ["high", "medium", "low"];
@@ -604,6 +617,10 @@ export interface World {
   encounter: Encounter | null;
   /** The Daily Rift in progress: its day and seconds spent so far. Null in any other gate. */
   rift: { day: number; time: number } | null;
+  /** The one-time hint on screen (see hints.ts): which, its words, and seconds left. */
+  hint: { id: string; text: string; t: number } | null;
+  /** Which pause-menu action the keyboard has picked (arrow keys move it, Enter uses it). */
+  pauseFocus: number;
   /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
   town: TownState | null;
   /** Dialogue and cutscene ids waiting for the next visit to the gate board. */

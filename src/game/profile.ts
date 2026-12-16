@@ -88,6 +88,7 @@ import {
   healPlayer,
   noAilments,
   QUALITIES,
+  TEXT_SIZES,
   sfx,
   visibleTabs,
   isCaller,
@@ -165,6 +166,8 @@ export function newProfile(): Profile {
     heatPick: [],
     heatBest: newHeatBest(),
     rift: { day: 0, dayBest: 0, best: 0, clears: 0 },
+    hintsSeen: [],
+    hints: true,
     lastGate: null,
     storyRead: 0,
   };
@@ -1060,7 +1063,14 @@ export function applySetting(w: World, arg: string): void {
   else if (arg === "tips") {
     w.profile.tips = !w.profile.tips;
     w.dirty = true;
-  } else if (arg === "keys") {
+  } else if (arg === "hints") {
+    w.profile.hints = !w.profile.hints;
+    // Switching them off also takes down the one on screen.
+    if (!w.profile.hints) w.hint = null;
+    w.dirty = true;
+  } else if (arg === "text") s.textSize = TEXT_SIZES[(TEXT_SIZES.indexOf(s.textSize) + 1) % TEXT_SIZES.length];
+  else if (arg === "flash") s.reduceFlash = !s.reduceFlash;
+  else if (arg === "patterns") s.patterns = !s.patterns; else if (arg === "keys") {
     w.menu = "keys";
     w.rebinding = null;
   } else if (arg === "keys-reset") s.keys = {};

@@ -8,6 +8,7 @@ import { beginStory, bindKey, refreshDerived } from "./game/profile";
 import { applySave, parseSave, SAVE_KEY, toSave } from "./game/save";
 import { createWorld, step, toSelect } from "./game/world";
 import { fileButtonAt } from "./game/ui";
+import { TEXT_SIZES } from "./game/state";
 import { drawHud } from "./render/hud";
 import { loadModels } from "./render/models";
 import { loadWeapons } from "./render/weaponModels";
@@ -92,6 +93,9 @@ function loadSettings(): void {
     if (typeof r.shake === "boolean") world.settings.shake = r.shake;
     if (r.quality === "high" || r.quality === "medium" || r.quality === "low") world.settings.quality = r.quality;
     if (typeof r.autoQuality === "boolean") world.settings.autoQuality = r.autoQuality;
+    if (typeof r.textSize === "number" && TEXT_SIZES.includes(r.textSize)) world.settings.textSize = r.textSize;
+    if (typeof r.reduceFlash === "boolean") world.settings.reduceFlash = r.reduceFlash;
+    if (typeof r.patterns === "boolean") world.settings.patterns = r.patterns;
     if (typeof r.keys === "object" && r.keys !== null) {
       // Only known actions, each on a key named by a plain string.
       for (const [action] of BINDABLE) {
@@ -357,7 +361,8 @@ function frame(now: number): void {
   // Each stage is guarded on its own, so a fault in one cannot stop the others,
   // and the next frame is always scheduled.
   const elapsed = Math.min(0.1, (now - last) / 1000);
-  acc += elapsed;
+  // A moment of slow time as a gate's last foe falls (the view decides; the steps stay the same size).
+  acc += elapsed * scene.timeScale;
   last = now;
 
   try {

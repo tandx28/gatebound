@@ -41,6 +41,8 @@ function run(w: World, c: Controls, seconds: number): void {
 
 function arena(): { w: World; c: FakeControls } {
   const w = createWorld(() => 0.5);
+  // One-time hints chime on their own; these tests listen for the fight alone.
+  w.profile.hints = false;
   enterArena(w);
   w.sounds = [];
   return { w, c: new FakeControls() };
