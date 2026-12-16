@@ -156,6 +156,13 @@ src/game/
   classes.test.ts       classes, extra skill slots, new skills, time trial, boss rush,
                         and a check that every tab's buttons fit at 1280 × 720
   bestiary.ts           kills per kind, lore, damage bonus tiers
+  bounties.ts           daily bounties and the weekly contract (verb + target + twist,
+                        seeded from the date), the streak, the gate Tally for twists
+  merchant.ts           the wandering merchant's daily stock, Ledger Marks spending,
+                        cosmetics (glowTint/auraTint, read by the render)
+  records.ts            personal records for the Lodge, trophies for the Trophy Hall
+  loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
+                        openPanel, parseLoop; uiLoop.ts lays out the town panels
   hints.ts              one-time hint cards (HINTS table), shown once per save
   redactor.ts           the hidden boss: its moves and its hazards on the floor
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
@@ -166,6 +173,7 @@ src/game/
 src/render/
   scene3d.ts            the 3D view; reads World, owns all GPU objects
   hud.ts                the 2D overlay: bars, board, menus, captions
+  hudLoop.ts            the town panels: bounties, merchant, Lodge, Trophy Hall
   hudTown.ts            the plaza overlay: E prompt, plaza map, badges, keys line
   effects.ts            3D skill and ultimate effects, auras, ash, dust, hazards
   rigs.ts               built figures and poses for every kind
