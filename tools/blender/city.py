@@ -130,7 +130,8 @@ class Kit:
         self.frame = Matrix.Identity(4)
 
     def _take(self, o, hexc, mat, var, ao, top, fn, live):
-        o.matrix_world = self.frame @ o.matrix_world
+        # The basis, not matrix_world: a scale just set is not in matrix_world until the scene updates.
+        o.matrix_basis = self.frame @ o.matrix_basis
         _apply(o)
         _set(o, mat)
         paint(o, hexc, var, ao, top, fn)
@@ -149,7 +150,7 @@ class Kit:
         """A round (or many-sided) post or drum standing on `loc`, or turned by `rot` about its foot."""
         bpy.ops.mesh.primitive_cone_add(radius1=r1, radius2=r2, depth=h, vertices=verts, location=(0, 0, h / 2))
         o = _obj("cyl")
-        o.matrix_world = Matrix.Translation(loc) @ _euler(rot) @ o.matrix_world
+        o.matrix_basis = Matrix.Translation(loc) @ _euler(rot) @ o.matrix_basis
         return self._take(o, hexc, mat, var, ao, top, fn, live)
 
     def rod(self, r, a, b, hexc, verts=6, mat="metal", live=None):
