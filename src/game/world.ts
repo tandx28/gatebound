@@ -140,6 +140,7 @@ export function createWorld(rng: () => number = Math.random): World {
     dialogue: null,
     rebinding: null,
     cutscene: null,
+    town: null,
     pendingDialogue: [],
     dirty: false,
     requests: [],

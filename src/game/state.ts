@@ -3,6 +3,7 @@ import type { CutsceneState } from "./cutscenes";
 import { applyDamage, type Circle } from "./combat";
 import { type ArmyOrder, type ClassId, PARRY, PLAYER, STATUS, TOTEM, VANGUARD, type EnemyKind, type Rank, type SkillId, type StatusId } from "./config";
 import type { Dungeon } from "./dungeon";
+import type { TownState } from "./hub";
 import { PERK, PERK_IDS, type BagId, type EquipSlot, type PerkId, type PowerId, type SupplyId, type WeaponType } from "./items";
 import type { QuestState } from "./quests";
 import type { Line } from "./story";
@@ -556,6 +557,8 @@ export interface World {
   rebinding: string | null;
   /** A cutscene on screen, if any. It stops everything else. */
   cutscene: CutsceneState | null;
+  /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
+  town: TownState | null;
   /** Dialogue and cutscene ids waiting for the next visit to the gate board. */
   pendingDialogue: string[];
   /** True when the profile changed and should be saved. */
