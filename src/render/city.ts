@@ -68,14 +68,14 @@ const DUSK = {
   sunFrom: new THREE.Vector3(-0.8, 0.5, -0.33).normalize(),
   rim: 0x7088ff,
   rimIntensity: 0.55,
-  sky: 0x8a86c8,
-  ground: 0x5a3a24,
-  hemiIntensity: 0.75,
-  ambient: 0xffd2b0,
-  ambientIntensity: 0.22,
-  fog: 0x3a2a36,
-  fogDensity: 0.00022,
-  exposure: 1.3,
+  sky: 0x9aa4e0,
+  ground: 0x4a3a30,
+  hemiIntensity: 1.15,
+  ambient: 0xe8dcd0,
+  ambientIntensity: 0.45,
+  fog: 0x40344a,
+  fogDensity: 0.00018,
+  exposure: 1.35,
   /** The hunter's own lamp, warmer and gentler than in a gate. */
   player: 0xffd2a0,
   playerIntensity: 6000,
@@ -83,10 +83,38 @@ const DUSK = {
 
 /** Roughly how high each building's roof stands, for the smoke and the camera's sake. */
 const FLAME_LOOK = {
-  lamp: { r: 2.4, h: 6, base: 9000, color: 0xffb050 },
-  fire: { r: 6, h: 18, base: 20000, color: 0xff8a3c },
-  blue: { r: 5, h: 15, base: 14000, color: 0x5ee6ff },
+  lamp: { r: 2, h: 5, base: 5500, color: 0xffb050 },
+  fire: { r: 4.5, h: 13, base: 7000, color: 0xff8a3c },
+  blue: { r: 4, h: 12, base: 8000, color: 0x5ee6ff },
 };
+
+/**
+ * How a building's model is turned about the vertical (three.js rotation.y):
+ * each is built with its front toward the plaza's south (+y) and turned to
+ * face its own way; the lodge and trophy hall are built as they stand.
+ */
+export function buildingTurn(id: BuildingId, facing: number): number {
+  if (id === "lodge" || id === "trophies") return 0;
+  return -(facing - Math.PI / 2);
+}
+
+/** Every piece of city.glb the view asks for by name. */
+export const CITY_PIECES = [
+  ...BUILDINGS.map((b) => `bld_${b.id}`),
+  "portal",
+  "lantern_post",
+  "stall_0",
+  "stall_1",
+  "tree",
+  "fountain",
+  "city_wall",
+  "wall_tower",
+  "house_0",
+  "house_1",
+  "house_2",
+  "house_3",
+  "spire",
+];
 
 /** Who stands in for Mara and Dov before the models arrive. */
 const STAND_IN = { mara: "pyro", dov: "brute" } as const;
@@ -125,14 +153,14 @@ function cobbles(): THREE.CanvasTexture {
     let x = -Math.random() * 40;
     while (x < size) {
       const w = h * (0.8 + Math.random() * 0.7);
-      const v = 120 + Math.floor(Math.random() * 50);
-      const warm = Math.random() * 14;
+      const v = 112 + Math.floor(Math.random() * 46);
+      const warm = Math.random() * 8;
       const draw = (ox: number) => {
         const cx = x + w / 2 + ox;
         const cy = r * h + h / 2;
         const g = ctx.createRadialGradient(cx - w * 0.15, cy - h * 0.2, 1, cx, cy, w * 0.6);
-        g.addColorStop(0, `rgb(${v + 22 + warm},${v + 16},${v + 6})`);
-        g.addColorStop(1, `rgb(${v - 30 + warm},${v - 36},${v - 44})`);
+        g.addColorStop(0, `rgb(${v + 16 + warm},${v + 13},${v + 10})`);
+        g.addColorStop(1, `rgb(${v - 34 + warm},${v - 36},${v - 38})`);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.ellipse(cx, cy, w / 2 - 3, h / 2 - 3, (Math.random() - 0.5) * 0.2, 0, Math.PI * 2);
@@ -231,10 +259,10 @@ const SWIRL_FRAGMENT = /* glsl */ `
     float fine = sin(a * 7.0 - r * 16.0 + time * 3.1) * 0.5 + 0.5;
     float core = 1.0 - smoothstep(0.0, 0.5, r);
     float rim = smoothstep(0.75, 0.98, r) * (1.0 - smoothstep(0.98, 1.0, r));
-    float k = 0.35 + 0.45 * arms + 0.2 * fine + core * 0.6 + rim * 0.8;
-    vec3 deep = vec3(0.04, 0.08, 0.22);
-    vec3 c = mix(deep, color, k * (0.25 + 0.75 * open));
-    c += vec3(0.8, 0.95, 1.0) * core * core * 0.5 * open;
+    float k = 0.25 + 0.35 * arms + 0.15 * fine + core * 0.3 + rim * 0.5;
+    vec3 deep = vec3(0.03, 0.06, 0.18);
+    vec3 c = mix(deep, color * 0.75, k * (0.2 + 0.6 * open));
+    c += vec3(0.6, 0.85, 1.0) * core * core * 0.18 * open;
     gl_FragColor = vec4(c, 0.92);
   }
 `;
@@ -461,7 +489,7 @@ export class TownView {
       window: this.material("window", std({ roughness: 0.5, emissive: 0xffa040, emissiveIntensity: 1.5 })),
       accent: this.material("accent", std({ roughness: 0.4, emissive: 0x5ee6ff, emissiveIntensity: 1.4 })),
       violet: this.material("violet", std({ roughness: 0.4, emissive: 0x8a6cff, emissiveIntensity: 1.3 })),
-      forge: this.material("forge", std({ roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: 1.8 })),
+      forge: this.material("forge", std({ roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: 1.0 })),
       water: this.material("water", std({ color: 0x8ab8d0, roughness: 0.08, metalness: 0.3, emissive: 0x1a4a6a, emissiveIntensity: 0.3 })),
     };
   }
@@ -501,12 +529,6 @@ export class TownView {
     this.lamps.push({ x: at.x, y: at.y + look.h * 0.6, z: at.z, color: look.color, base: look.base, phase: Math.random() * 10 });
   }
 
-  /** How a building's model is turned: built facing the plaza's south, turned to face its own way; the corner halls stand as built. */
-  private static turnOf(id: BuildingId, facing: number): number {
-    if (id === "lodge" || id === "trophies") return 0;
-    return -(facing - Math.PI / 2);
-  }
-
   private build(w: World): void {
     const pr = w.profile;
     const rank = RANK_IDS.indexOf(pr.hunterRank);
@@ -515,7 +537,7 @@ export class TownView {
     this.buildSky();
 
     for (const b of BUILDINGS) {
-      const made = this.piece(`bld_${b.id}`, b.x, b.y, TownView.turnOf(b.id, b.facing));
+      const made = this.piece(`bld_${b.id}`, b.x, b.y, buildingTurn(b.id, b.facing));
       if (!made) this.root.add(this.standIn(b.w * 0.92, b.h * 0.92, b.id === "archive" || b.id === "merchant" ? 70 : 140, b.x, b.y, 0xb89a78));
       if (made && b.id === "association") this.signs(made, pr.hunterRank);
       if (made && b.id === "trophies") this.trophies(made, w);
@@ -562,7 +584,7 @@ export class TownView {
     const margin = 900;
     const W = TOWN.w + margin * 2;
     const H = TOWN.h + margin * 2;
-    tex.repeat.set(W / 300, H / 300);
+    tex.repeat.set(W / 160, H / 160);
     const geo = new THREE.PlaneGeometry(W, H, 120, 80);
     geo.rotateX(-Math.PI / 2);
     geo.translate(TOWN.w / 2, 0, TOWN.h / 2);
@@ -587,9 +609,9 @@ export class TownView {
       // Beyond the plaza, the lanes between the houses lie in the houses' shade.
       const out = Math.max(-x, x - TOWN.w, -y, y - TOWN.h, 0);
       k *= 1 - 0.35 * THREE.MathUtils.smoothstep(out, 0, 200);
-      colours[i * 3] = k * 1.0;
-      colours[i * 3 + 1] = k * 0.9;
-      colours[i * 3 + 2] = k * 0.8;
+      colours[i * 3] = k * 0.96;
+      colours[i * 3 + 1] = k * 0.92;
+      colours[i * 3 + 2] = k * 0.88;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
     const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.93, metalness: 0.02 });
@@ -712,8 +734,7 @@ export class TownView {
       const weapon = weaponModel(type, lookOf(it, 0.7));
       const holder = new THREE.Group();
       holder.add(weapon);
-      // Standing on its pommel, point up, its flat to the plaza.
-      weapon.rotation.z = Math.PI / 2;
+      // Weapons are built upright: it stands on its pommel, point up, its flat to the plaza.
       const box = new THREE.Box3().setFromObject(holder);
       weapon.position.y -= box.min.y;
       holder.position.copy(o.getWorldPosition(new THREE.Vector3()));
@@ -744,7 +765,7 @@ export class TownView {
     disc.position.set(x, 4.2 * scale, y);
     this.root.add(disc);
     this.portals.push({ id, mat });
-    this.lamps.push({ x, y: 50, z: y, color: 0x5ec8ff, base: 16000 * scale, phase: x });
+    this.lamps.push({ x, y: 50, z: y, color: 0x5ec8ff, base: 7000 * scale, phase: x });
     if (id === "gate") {
       // A faint column of light over the main portal: the square's centrepiece, seen from every corner.
       this.beam = new THREE.ShaderMaterial({
@@ -754,7 +775,7 @@ export class TownView {
           uniform float time; varying vec2 vUv;
           void main() {
             float a = (1.0 - vUv.y) * (1.0 - vUv.y) * (0.6 + 0.4 * sin(vUv.x * 37.7 + time * 1.5 - vUv.y * 6.0));
-            gl_FragColor = vec4(vec3(0.35, 0.8, 1.0) * a * 0.35, 1.0);
+            gl_FragColor = vec4(vec3(0.35, 0.8, 1.0) * a * 0.14, 1.0);
           }`,
         transparent: true,
         depthWrite: false,
@@ -964,8 +985,8 @@ export class TownView {
     for (const l of this.locks) l.visible = !caller;
     const m = this.mats;
     if (m.window) m.window.emissiveIntensity = 1.45 + 0.08 * Math.sin(clock * 7.3) + 0.05 * Math.sin(clock * 17.1);
-    if (m.forge) m.forge.emissiveIntensity = 1.6 + 0.4 * Math.sin(clock * 5.1) * Math.sin(clock * 2.3);
-    if (m.accent) m.accent.emissiveIntensity = 1.2 + 0.35 * Math.sin(clock * 1.6);
+    if (m.forge) m.forge.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock * 5.1) * Math.sin(clock * 2.3);
+    if (m.accent) m.accent.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock * 1.6);
     // The echo yard wakes for a Caller; to anyone else it barely glows.
     if (m.violet) m.violet.emissiveIntensity = caller ? 1.3 + 0.4 * Math.sin(clock * 2.2) : 0.35;
     if (m.water) m.water.emissiveIntensity = 0.3 + 0.1 * Math.sin(clock * 3);

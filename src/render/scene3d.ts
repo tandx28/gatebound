@@ -1291,8 +1291,9 @@ export class Scene3D {
 
     // Follow the player, but stop before showing much beyond the walls.
     const [bw, bh] = inTown ? [TOWN.w, TOWN.h] : [ROOM.w, ROOM.h];
-    const tx = stage ? stage.x : THREE.MathUtils.clamp(at.x, inTown ? 640 : 520, bw - (inTown ? 640 : 520));
-    const tz = stage ? stage.y : THREE.MathUtils.clamp(at.y, 330, bh - 260);
+    const tx = stage ? stage.x : THREE.MathUtils.clamp(at.x, inTown ? 420 : 520, bw - (inTown ? 420 : 520));
+    // The plaza lets the view climb higher, so the Association's front is seen whole.
+    const tz = stage ? stage.y : THREE.MathUtils.clamp(at.y, inTown ? 170 : 330, bh - (inTown ? 170 : 260));
     // A cutscene moves the camera in and out; play always stands at 1.
     // The ultimate showcase pushes in slowly on the ring of targets.
     const show = w.practice ? 1.15 + 0.25 * Math.min(1, w.practice.age / 3) : 0;

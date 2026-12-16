@@ -162,7 +162,8 @@ of the code and its rules.
 The creatures that are not people or skeletons (the charger, leaper,
 exploder, egg, totem, Brood Queen, warden and colossus), the Knight Commander
 (mounted, and on foot once unhorsed), the secret boss, every pillar shape,
-all 33 named weapons, the rooms' walls, doorways and props, and the site's
+all 33 named weapons, the rooms' walls, doorways and props, the city of
+Veyra's buildings, houses, walls and portals, and the site's
 pictures are built in Blender **by script**, in
 `tools/blender/`: no hand-made files, so anyone can rebuild or change them.
 
