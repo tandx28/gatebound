@@ -158,6 +158,9 @@ export function newProfile(): Profile {
     scenesSeen: [],
     ultPick: null,
     penalties: 0,
+    marks: 0,
+    bounties: [],
+    streak: { day: "", count: 0 },
   };
 }
 

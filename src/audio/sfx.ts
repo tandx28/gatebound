@@ -488,6 +488,13 @@ export const RECIPES: Record<string, Recipe> = {
       thump(v, 100, 40, 0.3, 0.16);
     },
   },
+  // ---- The city hub and the daily loop. Placeholders reusing simple voices; the audio pass replaces them.
+  portal: { dur: 0.6, max: 1, play: (v) => notes(v, "sine", [392, 587, 784], 0.12, 0.4, 0.08) },
+  bounty: { dur: 0.6, max: 1, play: (v) => notes(v, "triangle", [659, 880, 1175], 0.09, 0.35, 0.15) },
+  marks: { dur: 0.4, max: 1, play: (v) => notes(v, "sine", [1175, 1568], 0.08, 0.3, 0.08) },
+  hint: { dur: 0.3, max: 1, play: (v) => tone(v, "sine", 1046, 1046, 0.2, 0.06) },
+  heat: { dur: 0.4, max: 1, play: (v) => tone(v, "sawtooth", 220, 330, 0.3, 0.05) },
+  talk: { dur: 0.15, cents: 40, max: 1, play: (v) => tone(v, "triangle", 520, 480, 0.1, 0.05) },
 };
 
 export const SOUND_IDS = Object.keys(RECIPES);

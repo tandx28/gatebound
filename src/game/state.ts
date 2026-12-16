@@ -4,6 +4,7 @@ import { applyDamage, type Circle } from "./combat";
 import { type ArmyOrder, type ClassId, PARRY, PLAYER, STATUS, TOTEM, VANGUARD, type EnemyKind, type Rank, type SkillId, type StatusId } from "./config";
 import type { Dungeon } from "./dungeon";
 import type { TownState } from "./hub";
+import type { Bounty, Streak } from "./bounties";
 import { PERK, PERK_IDS, type BagId, type EquipSlot, type PerkId, type PowerId, type SupplyId, type WeaponType } from "./items";
 import type { QuestState } from "./quests";
 import type { Line } from "./story";
@@ -421,6 +422,12 @@ export interface Profile {
   scenesSeen: string[];
   /** How many penalty zones the hunter has been sent to; the first is gentler. */
   penalties: number;
+  /** Ledger Marks: earned only from bounties and the Daily Rift, spent at the wandering merchant. */
+  marks: number;
+  /** Today's and this week's bounties (see bounties.ts); replaced when the day or week turns. */
+  bounties: Bounty[];
+  /** Days in a row a bounty was claimed. */
+  streak: Streak;
   /** The ultimate the hunter chose for Y, when more than one worn mythic has one. */
   ultPick: PowerId | null;
 }
