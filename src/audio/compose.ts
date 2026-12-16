@@ -5,7 +5,8 @@ import { pick, seeded } from "../engine/rng";
  * its own key, tempo and patterns. Nothing here touches audio.
  */
 
-export type SongKind = "calm" | "gate" | "boss";
+/** "town" is Veyra's plaza theme: major keys, a plucked lead, hand percussion. */
+export type SongKind = "calm" | "gate" | "boss" | "town";
 
 /** Steps are sixteenth notes: 16 to a bar, and a song loops over 4 bars. */
 export const STEPS_PER_BAR = 16;
@@ -95,6 +96,8 @@ export function degreeNote(root: number, scale: number[], degree: number): numbe
 }
 
 export function compose(seed: number, kind: SongKind): Song {
+  // The town theme has its own writer, so adding it changed no existing song.
+  if (kind === "town") return composeTown(seed);
   const rng = seeded(seed * 2654435761 + (kind === "boss" ? 97 : kind === "calm" ? 31 : 0));
   // Boss music leans on the darkest modes.
   const scales = kind === "boss" ? SCALES.slice(2) : SCALES;
@@ -156,6 +159,93 @@ export function compose(seed: number, kind: SongKind): Song {
   };
 }
 
+/** Warm, open keys for the plaza at dusk: no minor modes. */
+const TOWN_SCALES: [string, number[]][] = [
+  ["major", [0, 2, 4, 5, 7, 9, 11]],
+  ["mixolydian", [0, 2, 4, 5, 7, 9, 10]],
+];
+/** Major-key chord loops (I V vi IV and friends), as scale degrees. */
+const TOWN_PROGRESSIONS = [
+  [0, 4, 5, 3],
+  [0, 3, 4, 0],
+  [0, 5, 3, 4],
+  [0, 3, 0, 4],
+  [5, 3, 0, 4],
+];
+/** Where the lute plucks in a bar: unhurried, with a held note at the end of the phrase. */
+const TOWN_RHYTHMS = ["x.x.x...x.x.x...", "x...x.x.x...x...", "x.x...x.x.x.x...", "x..x..x.x...x..."];
+/** The lute keeps to the major pentatonic inside the scale, so it never clashes with the chords. */
+const PENTA = [0, 1, 2, 4, 5];
+const pentaDegree = (i: number): number => PENTA[((i % 5) + 5) % 5] + 7 * Math.floor(i / 5);
+
+/**
+ * Veyra's plaza theme. Built to the same Song shape so the player and the
+ * loop variations work on it unchanged: bass on the first and third beats,
+ * a harp-like broken chord on eighths, a plucked lute melody whose third bar
+ * answers the first, a frame drum and a shaker for percussion, no snare.
+ */
+function composeTown(seed: number): Song {
+  const rng = seeded(seed * 2654435761 + 53);
+  const [scaleName, scale] = TOWN_SCALES[pick(rng, TOWN_SCALES.length)];
+  const root = 43 + pick(rng, 7);
+  const bpm = 78 + pick(rng, 11);
+  const chords = TOWN_PROGRESSIONS[pick(rng, TOWN_PROGRESSIONS.length)];
+  const rhythm = mask(TOWN_RHYTHMS[pick(rng, TOWN_RHYTHMS.length)]);
+  const shape = ARP_SHAPES[pick(rng, ARP_SHAPES.length)];
+
+  const bass: (number | null)[] = [];
+  const arp: (number | null)[] = [];
+  const lead: (number | null)[] = [];
+  // The first bar's melody, remembered so the third bar can echo its shape a step higher.
+  const motif: number[] = [];
+  let at = 0;
+
+  for (let bar = 0; bar < BARS; bar++) {
+    const chord = chords[bar];
+    const tones = [chord, chord + 2, chord + 4, chord + 7];
+    let k = 0;
+    for (let s = 0; s < STEPS_PER_BAR; s++) {
+      bass.push(s === 0 ? degreeNote(root, scale, chord) : s === 8 ? degreeNote(root, scale, chord + 4) : null);
+      arp.push(s % 2 === 0 ? degreeNote(root + 12, scale, tones[shape[(s / 2) % shape.length]]) : null);
+
+      if (!rhythm[s]) {
+        lead.push(null);
+        continue;
+      }
+      let note: number;
+      if (bar === 2 && k < motif.length) {
+        note = motif[k] + 1;
+      } else if (bar === BARS - 1 && s >= 12) {
+        // The phrase comes home on the tonic.
+        note = 0;
+      } else {
+        at = s === 0 ? pick(rng, 3) : Math.max(-2, Math.min(7, at + pick(rng, 5) - 2));
+        note = at;
+      }
+      if (bar === 0) motif.push(note);
+      k += 1;
+      lead.push(degreeNote(root + 24, scale, pentaDegree(note)));
+    }
+  }
+
+  return {
+    seed,
+    kind: "town",
+    bpm,
+    root,
+    scaleName,
+    scale,
+    chords,
+    bass,
+    arp,
+    lead,
+    kick: mask("x.......x......."),
+    snare: mask("................"),
+    hat: mask(pick(rng, 2) === 0 ? "..x...x...x...x." : "..x.x.x...x.x.xx"),
+    toms: mask("................"),
+  };
+}
+
 /** The three notes of the chord for a bar, in the middle register. */
 export function chordNotes(song: Song, bar: number): number[] {
   const d = song.chords[bar % BARS];
@@ -177,7 +267,8 @@ export function loopPlan(song: Song, loop: number): LoopPlan {
     leadRest: n === 2 || n === 6,
     arpReverse: n % 2 === 1 && rng() < 0.6,
     // Calm songs have no drums to roll on, nor any to drop.
-    fill: song.kind !== "calm" && n % 2 === 1,
+    fill: song.kind !== "calm" && song.kind !== "town" && n % 2 === 1,
+    // The town has hand drums to rest, but no snare to roll.
     breakdown: song.kind !== "calm" && n === 4,
   };
 }

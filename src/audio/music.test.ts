@@ -3,9 +3,9 @@ import { seeded } from "../engine/rng";
 import { makeEnemy } from "../game/enemies";
 import { createWorld, enterArena, enterGate, enterPenalty, enterRoom, type World } from "../game/world";
 import { BARS, chordNotes, compose, degreeNote, loopPlan, midiToHz, SONG_STEPS, STEPS_PER_BAR, type SongKind } from "./compose";
-import { dungeonSeed, layerGains, LAYERS, musicState, type Scene } from "./director";
+import { dungeonSeed, layerGains, LAYERS, musicState, TOWN_SEEDS, type Scene } from "./director";
 
-const KINDS: SongKind[] = ["calm", "gate", "boss"];
+const KINDS: SongKind[] = ["calm", "gate", "boss", "town"];
 
 describe("compose", () => {
   it("is deterministic for a seed and kind", () => {
@@ -232,7 +232,7 @@ describe("musicState", () => {
 });
 
 describe("layerGains", () => {
-  const scenes: Scene[] = ["title", "board", "gate", "boss", "penalty", "rest"];
+  const scenes: Scene[] = ["title", "board", "gate", "boss", "penalty", "rest", "town", "townboard"];
 
   it("every gain is between 0 and 1 in every scene", () => {
     for (const scene of scenes) {
@@ -321,5 +321,81 @@ describe("loop variations", () => {
       expect(compose(seed, "gate").toms.some(Boolean)).toBe(false);
       expect(compose(seed, "boss").toms.length).toBe(STEPS_PER_BAR);
     }
+  });
+});
+
+describe("the town theme", () => {
+  function inTown(boardOpen = false, today = 0): World {
+    const w = createWorld(seeded(5));
+    w.today = today;
+    w.town = { boardOpen, near: null, people: [], age: 0 };
+    return w;
+  }
+
+  it("is a slow major-key song with hand percussion and no snare", () => {
+    for (const seed of [...TOWN_SEEDS, 7, 99]) {
+      const s = compose(seed, "town");
+      expect(["major", "mixolydian"]).toContain(s.scaleName);
+      expect(s.bpm).toBeLessThan(96);
+      expect(s.kick[0]).toBe(true);
+      expect(s.hat.some(Boolean)).toBe(true);
+      expect(s.snare.some(Boolean)).toBe(false);
+      expect(s.toms.some(Boolean)).toBe(false);
+    }
+  });
+
+  it("the lute's phrase comes home to the tonic, and its third bar answers the first", () => {
+    for (const seed of TOWN_SEEDS) {
+      const s = compose(seed, "town");
+      const last = [...s.lead].reverse().find((n) => n !== null)!;
+      expect(((last - s.root) % 12 + 12) % 12).toBe(0);
+      // Same rhythm in bar one and bar three.
+      const bar = (b: number) => s.lead.slice(b * STEPS_PER_BAR, (b + 1) * STEPS_PER_BAR).map((n) => n !== null);
+      expect(bar(2)).toEqual(bar(0));
+    }
+  });
+
+  it("plays in the plaza, and stays (thinned) under the board instead of cross-fading", () => {
+    const walk = musicState(inTown(false));
+    expect(walk.scene).toBe("town");
+    expect(walk.kind).toBe("town");
+    const board = musicState(inTown(true));
+    expect(board.scene).toBe("townboard");
+    // Same song, so the player keeps the deck and only the layers move.
+    expect(board.seed).toBe(walk.seed);
+    expect(board.kind).toBe(walk.kind);
+  });
+
+  it("plays one of a few tunes per day", () => {
+    const seeds = new Set([0, 1, 2, 3].map((d) => musicState(inTown(false, 20000 + d)).seed));
+    expect(seeds.size).toBe(TOWN_SEEDS.length);
+    expect(musicState(inTown(false, 20000)).seed).toBe(musicState(inTown(true, 20000)).seed);
+  });
+
+  it("the board without a town, and every gate, are unchanged", () => {
+    const w = createWorld(seeded(1));
+    expect(musicState(w).scene).toBe("board");
+    const g = createWorld(seeded(11));
+    g.hiddenChance = 0;
+    enterGate(g, "E", { sealed: false });
+    expect(musicState(g).kind).toBe("gate");
+  });
+
+  it("walking has percussion and the lute; under the board the drums rest and the lute steps back", () => {
+    const walk = layerGains("town", 0);
+    const board = layerGains("townboard", 0);
+    expect(walk.drums).toBeGreaterThan(0);
+    expect(walk.lead).toBeGreaterThan(0);
+    expect(board.drums + board.snare + board.boss).toBe(0);
+    expect(board.lead).toBeLessThan(walk.lead);
+    expect(board.pad).toBeGreaterThan(0);
+  });
+
+  it("its loop variations rest the drums now and then but never roll a snare it lacks", () => {
+    const s = compose(TOWN_SEEDS[0], "town");
+    const plans = Array.from({ length: 16 }, (_, i) => loopPlan(s, i));
+    expect(plans.some((p) => p.fill)).toBe(false);
+    expect(plans.some((p) => p.breakdown)).toBe(true);
+    expect(new Set(plans.map((p) => JSON.stringify(p))).size).toBeGreaterThanOrEqual(3);
   });
 });

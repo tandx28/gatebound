@@ -127,7 +127,76 @@ export class Music {
     osc.stop(t + dur + 0.02);
   }
 
+  /**
+   * A plucked string: a bright wave through a lowpass that closes quickly,
+   * so the note starts with a twang and fades to a round tone, like a lute
+   * or harp. Two strings a hair apart in time and tune, as on a paired course.
+   */
+  private pluck(d: Deck, layer: Layer, note: number, t: number, dur: number, gain: number, bright: number): void {
+    const ctx = this.ctx!;
+    for (const [lag, cents, share] of [
+      [0, -4, 0.6],
+      [0.012, 4, 0.4],
+    ]) {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const amp = ctx.createGain();
+      const at = t + lag;
+      osc.type = "sawtooth";
+      osc.frequency.value = midiToHz(note);
+      osc.detune.value = cents;
+      filter.type = "lowpass";
+      filter.Q.value = 1.5;
+      filter.frequency.setValueAtTime(bright, at);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(300, midiToHz(note) * 1.5), at + Math.min(0.3, dur * 0.5));
+      amp.gain.setValueAtTime(0.0001, at);
+      amp.gain.exponentialRampToValueAtTime(gain * share, at + 0.003);
+      amp.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      osc.connect(filter).connect(amp).connect(d.layers[layer]);
+      osc.start(at);
+      osc.stop(at + dur + 0.03);
+    }
+  }
+
+  /**
+   * One step of the town theme: soft triangle pads, a round bass, a harp-like
+   * broken chord, a plucked lute on top, and a frame drum with a shaker. No
+   * saws in the pad and no snare: it is evening, not a fight.
+   */
+  private townStep(d: Deck, t: number, stepDur: number): void {
+    const { song, plan, step } = d;
+    const s = step % STEPS_PER_BAR;
+    const bar = Math.floor(step / STEPS_PER_BAR);
+    const drumsOut = plan.breakdown && bar === 0;
+
+    if (s === 0) {
+      const len = stepDur * STEPS_PER_BAR * 1.1;
+      for (const n of chordNotes(song, bar)) {
+        this.voice(d, "pad", "triangle", n, t, len, 0.06, 1400, len * 0.35, -6);
+        this.voice(d, "pad", "triangle", n, t, len, 0.05, 1400, len * 0.35, 6);
+      }
+    }
+
+    const bass = song.bass[step];
+    if (bass !== null) this.voice(d, "bass", "triangle", bass, t, stepDur * 7, 0.32, 700, 0.01);
+
+    let arp = song.arp[step];
+    if (plan.arpReverse) arp = song.arp[bar * STEPS_PER_BAR + (STEPS_PER_BAR - 2 - s + (s % 2) * 2)] ?? null;
+    if (arp !== null) this.pluck(d, "arp", arp, t, stepDur * 4, 0.09, 2200);
+
+    const lead = song.lead[step];
+    if (lead !== null && !(plan.leadRest && bar < 2)) {
+      // The phrase's last note rings longer.
+      const held = bar === BARS - 1 && s >= 12;
+      this.pluck(d, "lead", plan.leadDown ? lead - 12 : lead, t, stepDur * (held ? 10 : 5), 0.16, 3600);
+    }
+
+    if (!drumsOut && song.kick[s]) this.drum(d, "drums", 120, 70, t, 0.28, 0.42);
+    if (!drumsOut && song.hat[s]) this.hit(d, "drums", "bandpass", 5500, t, 0.06, (s % 4 === 2 ? 0.07 : 0.045) * (0.85 + Math.random() * 0.3));
+  }
+
   private scheduleStep(d: Deck, t: number, stepDur: number): void {
+    if (d.song.kind === "town") return this.townStep(d, t, stepDur);
     const { song, plan, step } = d;
     const s = step % STEPS_PER_BAR;
     const bar = Math.floor(step / STEPS_PER_BAR);

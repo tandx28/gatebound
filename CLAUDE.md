@@ -179,7 +179,10 @@ src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
                         createSession, frame(input) → Snapshot; build:sim bundles it
 src/audio/              sfx.ts (effects), mixer.ts (buses, ducking, voice limits),
                         compose.ts + director.ts + music.ts (songs, cross-fades,
-                        loop variations, the boss layer)
+                        loop variations, the boss layer, the town theme),
+                        ambience.ts (the town's bed and footsteps, driven from
+                        main.ts by reading w.town), fakeAudio.ts (Web Audio
+                        stand-in for tests)
 public/models/          trimmed .glb files (CC0) and their LICENSE.txt
 public/                 favicon.svg, icon-512.png, og.jpg (social card), manifest,
                         robots.txt, sitemap.xml: absolute URLs point at the live site

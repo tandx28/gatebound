@@ -92,8 +92,10 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
   against a clock) and the Boss Rush (every master at Rank S, timed).
 - Every key can be moved (System, or the pause menu: Controls).
 - Generated music with its own song per gate, cross-fading between scenes,
-  varying on each pass and adding war drums in boss fights; synthesised,
-  layered sound effects through a compressed, limited mix.
+  varying on each pass and adding war drums in boss fights; a plucked town
+  theme (one of three a day) over a bed of crowd, fountain, birds and the
+  smith's hammer; synthesised, layered sound effects through a compressed,
+  limited mix.
 - Progress saves in the browser. Saving inside a gate resumes at the room.
 
 ## Controls
