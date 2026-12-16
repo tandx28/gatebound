@@ -1,3 +1,4 @@
+import { numbers } from "./feel";
 import {
   BREAK,
   CLASSES,
@@ -283,22 +284,8 @@ function drawWorldLabels(ctx: Ctx, w: World, project: Project): void {
   }
   ctx.globalAlpha = 1;
 
-  ctx.textAlign = "center";
-  for (const t of w.texts) {
-    const s = project(t.x, t.y, 46);
-    ctx.globalAlpha = Math.min(1, t.life * 3);
-    // Bigger hits make bigger numbers; a crit pops in large and settles.
-    const n = Number(t.text);
-    const weight = Number.isFinite(n) && n > 0 ? Math.min(12, Math.log10(n) * 3.2) : 0;
-    const pop = t.big ? 1 + Math.max(0, t.life - 0.6) * 1.2 : 1;
-    ctx.font = `bold ${Math.round(((t.big ? 20 : 13) + weight) * pop)}px ${FONT}`;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(4,6,11,0.8)";
-    ctx.strokeText(t.text, s.x, s.y);
-    ctx.fillStyle = t.color;
-    ctx.fillText(t.text, s.x, s.y);
-  }
-  ctx.globalAlpha = 1;
+  // Damage, heal and word numbers: they pop, arc and merge (feel.ts).
+  numbers.draw(ctx, project, FONT);
 }
 
 function drawVitals(ctx: Ctx, w: World): void {

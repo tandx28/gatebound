@@ -2257,8 +2257,11 @@ export function step(w: World, input: Controls, dt: number): void {
     for (const e of w.enemies) burst(w, e.x, e.y, "#e5484d", 10, 200);
     // The fight ends, but what the boss left behind stays to be bound.
     const left = w.remnants.filter((r) => KINDS[r.kind].boss);
+    // The boss's body stays to collapse where it fell; it is only drawn, never fought.
+    const fallen = w.corpses.filter((c) => KINDS[c.kind].boss);
     clearField(w);
     w.remnants = left;
+    w.corpses = fallen;
     w.shake = Math.max(w.shake, 14);
     const trial = room?.kind === "trial";
     if (trial) trialReward(w);
