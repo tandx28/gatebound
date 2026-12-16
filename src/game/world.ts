@@ -1,3 +1,4 @@
+import { stepHints } from "./hints";
 import type { Controls } from "../engine/input";
 import { clamp, norm } from "../engine/vec";
 import { makeAlly, stepAlly, stepAllyShots } from "./allies";
@@ -5,6 +6,8 @@ import { circlesOverlap, inArc, rollDamage, separate } from "./combat";
 import { stepBossExtras } from "./bosses";
 import { stepRedactorHazards } from "./redactor";
 import { stepCutscene } from "./cutscenes";
+import { newTally } from "./bounties";
+import { loopRoomClear, loopRoomStart, loopTick } from "./loop";
 import { blockCircle, furnish, insidePillar, PILLAR, stepTraps } from "./rooms";
 import {
   ARCANIST,
@@ -127,7 +130,7 @@ import {
 } from "./profile";
 import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
-import { hoveredItem, keysButtons, hubButtons, pauseButtons, pointIn, statButton, titleButton } from "./ui";
+import { hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 
 export type { Enemy, Player, World } from "./state";
 
@@ -141,13 +144,16 @@ export function createWorld(rng: () => number = Math.random): World {
     dialogue: null,
     rebinding: null,
     cutscene: null,
+    hint: null,
+    pauseFocus: 0,
     town: null,
+    tally: newTally(),
     pendingDialogue: [],
     dirty: false,
     requests: [],
     sounds: [],
     settings: {
-      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true },
+      keys: {}, sfx: 0.7, music: 0.5, shake: true, quality: "high", autoQuality: true, textSize: 1, reduceFlash: false, patterns: false },
     settingsDirty: false,
     today: 0,
     gateKind: "normal",
@@ -366,6 +372,7 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.dungeon = dungeon;
   w.gateKind = kind;
   w.sealed = sealed;
+  w.tally = newTally();
   w.coldT = 0;
   w.emergency = null;
   w.penaltyT = 0;
@@ -801,6 +808,7 @@ export function enterRoom(w: World, id: number, from: Side | null): void {
   const p = w.player;
   w.roomId = id;
   clearField(w);
+  loopRoomStart(w);
   // Only a gate's own rooms are furnished: arenas, the rite and the tower stay bare.
   const furniture = furnish(w.rank, w.gateKind === "normal" || w.gateKind === "key" ? room : null);
   w.pillars = furniture.pillars;
@@ -1698,6 +1706,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
     p.dashX = dir.x;
     p.dashY = dir.y;
     p.dashT = PLAYER.dashTime;
+    w.tally.dashes += 1;
     p.dashCd = PLAYER.dashCooldown * (w.profile.classUnlocked && w.profile.cls === "ranger" ? RANGER.dash : 1);
     p.iframes = Math.max(p.iframes, PLAYER.dashIframes);
     p.attackT = 0;
@@ -2024,8 +2033,13 @@ function stepPause(w: World, input: Controls): void {
     w.menu = "none";
     return;
   }
-  if (!input.consume("Mouse0")) return;
-  const hit = pauseButtons(w).find((b) => pointIn(b.rect, input.mouseX, input.mouseY));
+  // The keyboard walks the actions and Enter uses the one picked.
+  const n = PAUSE_ACTIONS.length;
+  if (input.consume("ArrowUp", "KeyW")) w.pauseFocus = (w.pauseFocus + n - 1) % n;
+  if (input.consume("ArrowDown", "KeyS")) w.pauseFocus = (w.pauseFocus + 1) % n;
+  const keyed = input.consume("Enter") ? `pause:${PAUSE_ACTIONS[w.pauseFocus % n]}` : null;
+  if (!keyed && !input.consume("Mouse0")) return;
+  const hit = keyed ? pauseButtons(w).find((b) => b.id === keyed) : pauseButtons(w).find((b) => pointIn(b.rect, input.mouseX, input.mouseY));
   if (!hit) return;
   if (hit.id.startsWith("set:")) return applySetting(w, hit.id.slice(4));
   sfx(w, "click");
@@ -2106,6 +2120,7 @@ export function step(w: World, input: Controls, dt: number): void {
   // Only the notices on screen age; the rest wait their turn behind them.
   for (const n of w.notices.slice(0, NOTICES_SHOWN)) n.life -= dt;
   w.notices = w.notices.filter((n) => n.life > 0);
+  stepHints(w, dt);
 
   // Outside the field, any press of the attack button belongs to something else.
   if (w.mode !== "gate" || w.cutscene || w.menu !== "none") w.attackLatched = input.attackHeld;
@@ -2136,6 +2151,7 @@ export function step(w: World, input: Controls, dt: number): void {
   }
   if (w.mode === "gate" && input.consume("Escape")) {
     w.menu = "pause";
+    w.pauseFocus = 0;
     sfx(w, "click");
     return;
   }
@@ -2160,6 +2176,7 @@ export function step(w: World, input: Controls, dt: number): void {
   // Walking through a door ends this step: the new room starts fresh.
   // So does leaving by stone. (`mode` changes deep inside, so widen it.)
   if (w.roomId !== roomBefore || (w.mode as string) !== "gate") return;
+  loopTick(w, dt);
 
   // An enemy under the player's Domain lives at half speed.
   for (const e of w.enemies) {
@@ -2340,6 +2357,7 @@ export function step(w: World, input: Controls, dt: number): void {
       grantXp(w, bonus);
     }
     fireQuest(w, { type: "room", rank: w.rank });
+    loopRoomClear(w);
     // A key dungeon has no boss: it ends when every room is clear.
     if (w.gateKind === "key" && w.dungeon!.rooms.every((r) => r.cleared)) {
       w.clearT = 2.2;

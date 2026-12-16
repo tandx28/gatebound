@@ -4,6 +4,7 @@ import { itemDef, perksOf, type PerkId } from "../game/items";
 import type { Fx, World } from "../game/state";
 import { BOW } from "../game/items";
 import { SHOT_HUE } from "../game/allies";
+import { auraTint } from "../game/merchant";
 import type { Theme } from "../game/rooms";
 import { THEME_AIR, type Impact } from "./feel";
 
@@ -659,6 +660,12 @@ export class Effects {
       else if (look.motion === "swirl") this.motes.add(x, y, z, -Math.sin(a) * 60, 6, Math.cos(a) * 60, 0.6, look.color);
       else if (look.motion === "inward") this.motes.add(p.x + Math.cos(a) * 60, y, p.y + Math.sin(a) * 60, -Math.cos(a) * 90, 0, -Math.sin(a) * 90, 0.55, look.color);
       else this.motes.add(x, y, z, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.15, look.color);
+    }
+    // An aura bought from the merchant: its own motes, circling slowly upward.
+    const tint = auraTint(pr);
+    if (tint !== null && Math.random() < 0.7) {
+      const a = Math.random() * Math.PI * 2;
+      this.motes.add(p.x + Math.cos(a) * 20, 6 + Math.random() * 30, p.y + Math.sin(a) * 20, -Math.sin(a) * 30, 34 + Math.random() * 20, Math.cos(a) * 30, 1, tint);
     }
     // The Unstruck's title wears the margin's ink, in pale motes.
     if (pr.title === "unstruck" && Math.random() < 0.6) this.motes.add(p.x + (Math.random() - 0.5) * 30, 10 + Math.random() * 40, p.y + (Math.random() - 0.5) * 30, 0, 30, 0, 0.9, 0xb8b8c8);

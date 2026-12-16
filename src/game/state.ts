@@ -4,7 +4,8 @@ import { applyDamage, type Circle } from "./combat";
 import { type ArmyOrder, type ClassId, PARRY, PLAYER, STATUS, TOTEM, VANGUARD, type EnemyKind, type Rank, type SkillId, type StatusId } from "./config";
 import type { Dungeon } from "./dungeon";
 import type { TownState } from "./hub";
-import type { Bounty, Streak } from "./bounties";
+import type { Bounty, Streak, Tally } from "./bounties";
+import type { Records } from "./records";
 import { PERK, PERK_IDS, type BagId, type EquipSlot, type PerkId, type PowerId, type SupplyId, type WeaponType } from "./items";
 import type { QuestState } from "./quests";
 import type { Line } from "./story";
@@ -428,6 +429,24 @@ export interface Profile {
   bounties: Bounty[];
   /** Days in a row a bounty was claimed. */
   streak: Streak;
+  /** Cosmetics bought from the wandering merchant: "glow:ember", "aura:moss", "epithet:lamplit" (merchant.ts). */
+  cosmetics: string[];
+  /** The weapon glow, aura and epithet worn, by id within their kind; null for none. */
+  glow: string | null;
+  aura: string | null;
+  epithet: string | null;
+  /** Re-roll tokens held: each rolls new perks onto the weapon in hand. */
+  tokens: number;
+  /** Heat sigils held: the next gate cleared pays more for each one used. */
+  sigils: number;
+  /** Which of today's merchant offers (by index) are already bought. `day` is the day they were bought on. */
+  merchant: { day: number; bought: number[] };
+  /** Personal records not kept elsewhere (records.ts). */
+  records: Records;
+  /** One-time hints already shown (ids from HINTS in hints.ts), so each appears once. */
+  hintsSeen: string[];
+  /** Show one-time hints at all. The System tab switches them off. */
+  hints: boolean;
   /** The last gate entered from the board (a hubAction id such as "gate:C" or "gate:tower"), for R in town; null if none. */
   lastGate: string | null;
   /** How many replayable scenes the Story tab listed when last looked at; more than this badges the notice board. */
@@ -514,12 +533,23 @@ export interface Settings {
   autoQuality: boolean;
   /** Keys the player has moved: the action's default key to the key now used. */
   keys: Record<string, string>;
+  /** Reading text on the overlay (notices, hints, dialogue, tooltips) at 1, 1.15 or 1.3 times its size. */
+  textSize: number;
+  /** Fewer screen flashes and less shaking: the render reads this and tones both down. */
+  reduceFlash: boolean;
+  /** Danger marks on the floor carry inner rings too, so they read without telling red from other colours. */
+  patterns: boolean;
 }
+
+/** The text sizes the System tab steps through. */
+export const TEXT_SIZES = [1, 1.15, 1.3];
 
 export type Quality = "high" | "medium" | "low";
 export const QUALITIES: Quality[] = ["high", "medium", "low"];
 
-export type HubTab = "gates" | "trials" | "shop" | "supplies" | "gear" | "skills" | "hunter" | "bestiary" | "quests" | "story" | "echoes" | "system";
+export type HubTab = "gates" | "trials" | "shop" | "supplies" | "gear" | "skills" | "hunter" | "bestiary" | "quests" | "story" | "echoes" | "system"
+  /** The town's panels (loop.ts): reached from buildings and the town column, not the tab bar. */
+  | "bounties" | "merchant" | "lodge" | "trophies";
 export const HUB_TABS: HubTab[] = ["gates", "trials", "shop", "supplies", "gear", "skills", "hunter", "bestiary", "quests", "story", "echoes", "system"];
 
 /** Tabs on show: the Echoes tab appears once the class is earned. */
@@ -568,8 +598,14 @@ export interface World {
   rebinding: string | null;
   /** A cutscene on screen, if any. It stops everything else. */
   cutscene: CutsceneState | null;
+  /** The one-time hint on screen (see hints.ts): which, its words, and seconds left. */
+  hint: { id: string; text: string; t: number } | null;
+  /** Which pause-menu action the keyboard has picked (arrow keys move it, Enter uses it). */
+  pauseFocus: number;
   /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
   town: TownState | null;
+  /** Counters for the gate in progress that the bounties' twists and the records read (bounties.ts). */
+  tally: Tally;
   /** Dialogue and cutscene ids waiting for the next visit to the gate board. */
   pendingDialogue: string[];
   /** True when the profile changed and should be saved. */
@@ -818,7 +854,10 @@ export function hurtPlayer(w: World, amount: number, status?: StatusId): boolean
   const dmg = Math.round(amount * boost * guard);
   if (status) afflict(w, status);
   p.hp = applyDamage(p.hp, dmg);
-  if (dmg > 0) w.run.tookDamage = true;
+  if (dmg > 0) {
+    w.run.tookDamage = true;
+    w.tally.hits += 1;
+  }
   p.iframes = PLAYER.hurtIframes;
   p.hurtFlash = 0.25;
   w.shake = Math.max(w.shake, 10);

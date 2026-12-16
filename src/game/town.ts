@@ -5,6 +5,8 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_REACH, TOWN_SPAWN, type Buil
 import { itemDef } from "./items";
 import { owns, rushOpen, towerOpen } from "./profile";
 import { MAIN } from "./quests";
+import { claimable, syncBounties } from "./bounties";
+import { isTownTab } from "./loop";
 import { sfx, visibleTabs, type HubTab, type Profile, type World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
 
@@ -21,7 +23,7 @@ type Rect = { x: number; y: number; w: number; h: number };
  * Board tab for buildings that will have panels of their own (`tabs: []`),
  * until those panels exist. Extend `openBuilding` to show the real thing.
  */
-export const PANEL_TAB: Partial<Record<BuildingId, HubTab>> = { merchant: "quests", lodge: "hunter", trophies: "hunter" };
+export const PANEL_TAB: Partial<Record<BuildingId, HubTab>> = { merchant: "merchant", lodge: "lodge", trophies: "trophies" };
 
 /** What each portal opens, whether it is open to this hunter, and what it says when it is not. */
 export const PORTAL_RULES: Record<PortalId, { tab: HubTab; open: (w: World) => boolean; locked: string }> = {
@@ -140,7 +142,8 @@ export function openBoard(w: World, tab: HubTab, at: BuildingId | null = null): 
   t.at = at;
   t.target = null;
   t.goal = null;
-  w.tab = visibleTabs(w).includes(tab) ? tab : "gates";
+  // The town panels (loop.ts) are not on the tab bar, but a building may open one.
+  w.tab = visibleTabs(w).includes(tab) || isTownTab(tab) ? tab : "gates";
   w.hoverItem = null;
   sfx(w, "click");
 }
@@ -157,7 +160,10 @@ export function closeBoard(w: World): void {
 export function openBuilding(w: World, id: BuildingId): void {
   const b = BUILDINGS.find((x) => x.id === id);
   if (!b) return;
-  openBoard(w, b.tabs[0] ?? PANEL_TAB[id] ?? "gates", id);
+  // The notice board shows the bounties first whenever one is waiting to be claimed.
+  const ready = id === "archive" && w.profile.bounties.some(claimable);
+  openBoard(w, ready ? "bounties" : (b.tabs[0] ?? PANEL_TAB[id] ?? "gates"), id);
+  if (isTownTab(w.tab)) syncBounties(w);
 }
 
 /** Step into (or press E at) a portal: its tab if it is open to this hunter, a notice if not. */

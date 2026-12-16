@@ -8,6 +8,7 @@ import {
   FLASK,
   itemDef,
   itemName,
+  perksOf,
   POTION,
   sellValue,
   STONE,
@@ -15,6 +16,7 @@ import {
   TITLES,
   ULTIMATES,
   WEAPONS,
+  type PerkId,
   type Rarity,
   type SupplyId,
 } from "./items";
@@ -22,8 +24,10 @@ import { CUTSCENES, seenScenes } from "./cutscenes";
 import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
 import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
+import { loopButtons } from "./uiLoop";
+import { stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
-import { isCaller, visibleTabs, type BagKind, type BagSort, type World } from "./state";
+import { isCaller, visibleTabs, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
 
 /** Layout shared by the renderer and the click handling, so they agree. */
@@ -247,57 +251,54 @@ export function titleButton(): Rect {
   return { x: VIEW_W / 2 - 130, y: 400, w: 260, h: 52 };
 }
 
+/** Where a column of settings rows draws: the row's name at `labelX`, its controls at `ctlX`. */
+export interface SettingsColumn {
+  labelX: number;
+  ctlX: number;
+}
+
+/** Spacing between settings rows. */
+const SET_ROW = 40;
+
 /**
- * The three settings rows: effects volume, music volume, screen shake.
- * `labelX` is where the row's name starts and `ctlX` where its controls do.
+ * The settings rows in two groups: sound and picture, then help and
+ * access. With a second column the help group stands beside the first;
+ * without one it follows under it.
  */
-export function settingsButtons(w: World, labelX: number, ctlX: number, top: number): Button[] {
+export function settingsButtons(w: World, labelX: number, ctlX: number, top: number, second?: SettingsColumn): Button[] {
   const s = w.settings;
+  const pr = w.profile;
   const out: Button[] = [];
+  const toggle = (col: SettingsColumn, y: number, id: string, text: string, on: boolean) =>
+    out.push({ rect: { x: col.ctlX, y, w: 144, h: 28 }, id, label: on ? "ON" : "OFF", enabled: true, kind: "setting", text, textX: col.labelX, on });
+  const first: SettingsColumn = { labelX, ctlX };
   const volumes: ["sfx" | "music", string][] = [
     ["sfx", "EFFECTS VOLUME"],
     ["music", "MUSIC VOLUME"],
   ];
   volumes.forEach(([key, name], i) => {
-    const y = top + i * 40;
+    const y = top + i * SET_ROW;
     const value = `${Math.round(s[key] * 100)}%`;
     out.push({ rect: { x: ctlX, y, w: 34, h: 28 }, id: `set:${key}-`, label: "-", enabled: s[key] > 0, kind: "setting", text: name, sub: value, textX: labelX });
     out.push({ rect: { x: ctlX + 110, y, w: 34, h: 28 }, id: `set:${key}+`, label: "+", enabled: s[key] < 1, kind: "plain" });
   });
-  out.push({
-    rect: { x: ctlX, y: top + 80, w: 144, h: 28 },
-    id: "set:shake",
-    label: s.shake ? "ON" : "OFF",
-    enabled: true,
-    kind: "setting",
-    text: "SCREEN SHAKE",
-    textX: labelX,
-    on: s.shake,
-  });
-  out.push({ rect: { x: ctlX, y: top + 120, w: 144, h: 28 }, id: "set:quality", label: s.quality.toUpperCase(), enabled: true, kind: "setting", text: "GRAPHICS", textX: labelX });
-  out.push({
-    rect: { x: ctlX, y: top + 160, w: 144, h: 28 },
-    id: "set:autoq",
-    label: s.autoQuality ? "ON" : "OFF",
-    enabled: true,
-    kind: "setting",
-    text: "LOWER IF SLOW",
-    textX: labelX,
-    on: s.autoQuality,
-  });
-  out.push({
-    rect: { x: ctlX, y: top + 200, w: 144, h: 28 },
-    id: "set:tips",
-    label: w.profile.tips ? "ON" : "OFF",
-    enabled: true,
-    kind: "setting",
-    text: "FIRST-GATE TIPS",
-    textX: labelX,
-    on: w.profile.tips,
-  });
-  out.push({ rect: { x: ctlX, y: top + 240, w: 144, h: 28 }, id: "set:keys", label: "CHANGE KEYS", enabled: true, kind: "setting", text: "CONTROLS", textX: labelX });
+  toggle(first, top + 2 * SET_ROW, "set:shake", "SCREEN SHAKE", s.shake);
+  out.push({ rect: { x: ctlX, y: top + 3 * SET_ROW, w: 144, h: 28 }, id: "set:quality", label: s.quality.toUpperCase(), enabled: true, kind: "setting", text: "GRAPHICS", textX: labelX });
+  toggle(first, top + 4 * SET_ROW, "set:autoq", "LOWER IF SLOW", s.autoQuality);
+  out.push({ rect: { x: ctlX, y: top + 5 * SET_ROW, w: 144, h: 28 }, id: "set:keys", label: "CHANGE KEYS", enabled: true, kind: "setting", text: "CONTROLS", textX: labelX });
+  // The help and access group.
+  const col = second ?? first;
+  const top2 = second ? top : top + 6 * SET_ROW;
+  toggle(col, top2, "set:tips", "FIRST-GATE TIPS", pr.tips);
+  toggle(col, top2 + SET_ROW, "set:hints", "HINTS", pr.hints);
+  out.push({ rect: { x: col.ctlX, y: top2 + 2 * SET_ROW, w: 144, h: 28 }, id: "set:text", label: `${Math.round(s.textSize * 100)}%`, enabled: true, kind: "setting", text: "TEXT SIZE", textX: col.labelX });
+  toggle(col, top2 + 3 * SET_ROW, "set:flash", "REDUCE FLASHING", s.reduceFlash);
+  toggle(col, top2 + 4 * SET_ROW, "set:patterns", "COLOUR-SAFE MARKS", s.patterns);
   return out;
 }
+
+/** The System tab's two settings columns and the save buttons beside them. */
+export const SYSTEM = { top: 268, a: { labelX: 120, ctlX: 320 }, b: { labelX: 520, ctlX: 730 }, saveX: 950 };
 
 export const KEYS_PANEL: Rect = { x: VIEW_W / 2 - 380, y: 50, w: 760, h: 620 };
 
@@ -325,23 +326,28 @@ export function keysButtons(w: World): Button[] {
   return out;
 }
 
-export const PAUSE_PANEL: Rect = { x: VIEW_W / 2 - 220, y: 60, w: 440, h: 630 };
+export const PAUSE_PANEL: Rect = { x: VIEW_W / 2 - 380, y: 60, w: 760, h: 600 };
+
+/** The pause menu's two settings columns, under its actions. */
+export const PAUSE_SETTINGS = { top: 362, a: { labelX: PAUSE_PANEL.x + 40, ctlX: PAUSE_PANEL.x + 216 }, b: { labelX: PAUSE_PANEL.x + 400, ctlX: PAUSE_PANEL.x + 576 } };
+
+/** The pause menu's actions, in the order the arrow keys step through them. */
+export const PAUSE_ACTIONS = ["resume", "save", "exit"] as const;
 
 /** Buttons of the pause menu: actions on top, settings below. */
 export function pauseButtons(w: World): Button[] {
-  const labels: [string, string][] = [
-    ["resume", "RESUME"],
-    ["save", "SAVE GAME"],
-    ["exit", "SAVE AND EXIT"],
-  ];
-  const actions: Button[] = labels.map(([id, label], i) => ({
-    rect: { x: VIEW_W / 2 - 130, y: 150 + i * 52, w: 260, h: 40 },
+  const labels: Record<(typeof PAUSE_ACTIONS)[number], string> = { resume: "RESUME", save: "SAVE GAME", exit: "SAVE AND EXIT" };
+  const actions: Button[] = PAUSE_ACTIONS.map((id, i) => ({
+    rect: { x: VIEW_W / 2 - 150, y: 150 + i * 52, w: 300, h: 40 },
     id: `pause:${id}`,
-    label,
+    label: labels[id],
     enabled: true,
     kind: "plain" as const,
+    // The keyboard's pick is lit like a hovered button.
+    on: w.pauseFocus === i,
   }));
-  return [...actions, ...settingsButtons(w, PAUSE_PANEL.x + 40, PAUSE_PANEL.x + 256, 334)];
+  const ps = PAUSE_SETTINGS;
+  return [...actions, ...settingsButtons(w, ps.a.labelX, ps.a.ctlX, ps.top, ps.b)];
 }
 
 /** Section headings on the current tab, positioned to match the rows. */
@@ -721,9 +727,116 @@ export function hubButtons(w: World): Button[] {
     ];
     labels.push(["exit", "EXIT TO TITLE"]);
     labels.forEach(([id, label], i) => {
-      out.push({ rect: { x: 720, y: 262 + i * 54, w: 260, h: 40 }, id: `save:${id}`, label, enabled: true, kind: "plain" });
+      out.push({ rect: { x: SYSTEM.saveX, y: 262 + i * 54, w: 260, h: 40 }, id: `save:${id}`, label, enabled: true, kind: "plain" });
     });
-    out.push(...settingsButtons(w, 300, 500, 268));
+    out.push(...settingsButtons(w, SYSTEM.a.labelX, SYSTEM.a.ctlX, SYSTEM.top, SYSTEM.b));
+  }
+  // The town's panels and the column that reaches them (uiLoop.ts).
+  out.push(...loopButtons(w));
+  return out;
+}
+
+/** One line of an item's card: a number, and how it differs from what is worn. */
+export interface CompareRow {
+  label: string;
+  /** The hovered item's value, as shown. */
+  value: string;
+  /** Change against the worn item, as shown ("+3", "-0.10 s"); empty when there is none. */
+  delta: string;
+  /** Whether the change helps: true green, false red, null no change. */
+  better: boolean | null;
+}
+
+/** What the item card shows: its numbers against the worn item of the same slot, and the perks gained and lost. */
+export interface Comparison {
+  /** The worn item it is measured against; null when the slot is empty or it is the worn item itself. */
+  worn: string | null;
+  /** The hovered item is the one worn. */
+  isWorn: boolean;
+  rows: CompareRow[];
+  gained: PerkId[];
+  lost: PerkId[];
+  kept: PerkId[];
+}
+
+/** The worn item an owned item would stand in for: the weapon in hand for a weapon, else the slot's. */
+export function wornFor(pr: Profile, owned: string): string | null {
+  const def = itemDef(owned);
+  if (!def) return null;
+  if (def.slot !== "weapon") return pr.equipped[def.slot] ?? null;
+  const hand = pr.equipped[pr.activeWeapon === 1 ? "weapon2" : "weapon"];
+  return hand ?? pr.equipped[pr.activeWeapon === 1 ? "weapon" : "weapon2"] ?? null;
+}
+
+/** An item's numbers beside the worn one's: damage, speed, crit, health and the rest, and its perks. */
+export function compareItem(pr: Profile, owned: string): Comparison | null {
+  const def = itemDef(owned);
+  if (!def) return null;
+  const isWorn = EQUIP_SLOTS.some((s) => pr.equipped[s] === owned);
+  const wornItem = isWorn ? null : wornFor(pr, owned);
+  const other = wornItem ? itemDef(wornItem) : undefined;
+  const a = def.bonus;
+  const b = other?.bonus ?? {};
+  const rows: CompareRow[] = [];
+  /** `lower` marks numbers where less is better (time between swings). */
+  const add = (label: string, mine: number, theirs: number, show: (n: number) => string, lower = false) => {
+    if (mine === 0 && theirs === 0) return;
+    const d = mine - theirs;
+    const same = Math.abs(d) < 1e-9 || !wornItem;
+    rows.push({ label, value: show(mine), delta: same ? "" : `${d > 0 ? "+" : "-"}${show(Math.abs(d))}`, better: same ? null : lower ? d < 0 : d > 0 });
+  };
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  if (def.weapon) {
+    const wa = WEAPONS[def.weapon];
+    const wb = other?.weapon ? WEAPONS[other.weapon] : undefined;
+    add("Hit", wa.damage, wb?.damage ?? wa.damage, (n) => `x${n.toFixed(1)}`);
+    add("Swing", wa.cooldown, wb?.cooldown ?? wa.cooldown, (n) => `${n.toFixed(2)} s`, true);
+    add("Reach", wa.range, wb?.range ?? wa.range, (n) => String(Math.round(n)));
+  }
+  add("Damage", a.damage ?? 0, b.damage ?? 0, (n) => String(n));
+  add("Damage %", a.damagePct ?? 0, b.damagePct ?? 0, pct);
+  add("Crit", (a.crit ?? 0) + (def.weapon ? WEAPONS[def.weapon].crit : 0), (b.crit ?? 0) + (other?.weapon ? WEAPONS[other.weapon].crit : 0), pct);
+  add("Speed", a.speedPct ?? 0, b.speedPct ?? 0, pct);
+  add("Health", a.hp ?? 0, b.hp ?? 0, (n) => String(n));
+  add("Mana", a.mana ?? 0, b.mana ?? 0, (n) => String(n));
+  const mine = perksOf(owned);
+  const theirs = wornItem ? perksOf(wornItem) : [];
+  return {
+    worn: wornItem,
+    isWorn,
+    rows,
+    gained: mine.filter((p) => !theirs.includes(p)),
+    lost: theirs.filter((p) => !mine.includes(p)),
+    kept: mine.filter((p) => theirs.includes(p)),
+  };
+}
+
+/** One line of the quest tracker: what to do and how far along it is. */
+export interface TrackerEntry {
+  /** "main" for the story's next step, "bounty" for a daily or weekly bounty. */
+  kind: "main" | "bounty";
+  /** Small heading over the line: "MAIN QUEST", "DAILY BOUNTY", "WEEKLY CONTRACT". */
+  head: string;
+  text: string;
+  have: number;
+  goal: number;
+}
+
+/** The tracker shows the main quest's next step and at most this many bounties. */
+export const TRACKER_BOUNTIES = 2;
+
+/** The tracker's lines: the main quest's step, then the first unclaimed bounties, unfinished before finished. */
+export function trackerEntries(pr: Profile): TrackerEntry[] {
+  const out: TrackerEntry[] = [];
+  const q = pr.quests;
+  const main = MAIN[q.main];
+  if (main) out.push({ kind: "main", head: `MAIN QUEST  ${q.main + 1} / ${MAIN.length}`, text: main.title, have: Math.min(main.goal, q.progress[main.id] ?? 0), goal: main.goal });
+  // A weekly step waiting on the one before it is not yet something to work on.
+  const open = pr.bounties.filter((b) => !b.claimed && !stepLocked(pr, b));
+  // Unfinished first: those are what the hunter is working on; a finished one still shows, to be claimed.
+  const order = [...open.filter((b) => b.have < b.goal), ...open.filter((b) => b.have >= b.goal)];
+  for (const b of order.slice(0, TRACKER_BOUNTIES)) {
+    out.push({ kind: "bounty", head: b.span === "weekly" ? "WEEKLY CONTRACT" : "DAILY BOUNTY", text: b.text, have: Math.min(b.have, b.goal), goal: Math.max(1, b.goal) });
   }
   return out;
 }

@@ -27,6 +27,7 @@ import { BOW, WEAPONS, type WeaponType } from "../game/items";
 import { PREVIEW_VIEW, previewWeapon } from "../game/ui";
 import { WeaponPreview } from "./preview";
 import { ELEMENT, formOf, HAND_GLOW, lookOf, type WeaponLook } from "./weapons";
+import { glowTint } from "../game/merchant";
 import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/state";
 import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
@@ -766,7 +767,7 @@ export class Scene3D {
     const pr = w.profile;
     const owned = pr.equipped[pr.activeWeapon === 1 ? "weapon2" : "weapon"];
     // In the hand the glow is held back; the board's preview shows it in full.
-    return owned ? lookOf(owned, HAND_GLOW) : { rarity: null, element: null };
+    return owned ? { ...lookOf(owned, HAND_GLOW), tint: glowTint(pr) } : { rarity: null, element: null };
   }
 
   /** The fallen lie where they fell, then sink out of sight. */
@@ -936,7 +937,10 @@ export class Scene3D {
         this.rings.place(t.x, t.y, 0, t.radius, t.radius, 0x8ac060, 0.5);
       } else if (t.kind === "spike") {
         this.rings.place(t.x, t.y, 0, t.radius, t.radius, phase === "idle" ? 0x8a8f99 : 0xff3040, phase === "idle" ? 0.35 : 0.9);
-        if (phase === "warn") this.circles.place(t.x, t.y, 0, t.radius * k, t.radius * k, 0xff3040, 0.3);
+        if (phase === "warn") {
+          this.circles.place(t.x, t.y, 0, t.radius * k, t.radius * k, 0xff3040, 0.3);
+          this.dangerPattern(w, t.x, t.y, t.radius);
+        }
         if (phase === "on") this.circles.place(t.x, t.y, 0, t.radius, t.radius, 0xffe0e0, 0.75);
       } else {
         const width = TRAPS.flame.width * 2;
@@ -961,6 +965,7 @@ export class Scene3D {
         const k = 1 - e.t / EXPLODER.fuse;
         this.rings.place(e.x, e.y, 0, EXPLODER.blastRadius, EXPLODER.blastRadius, 0xffd84a, 0.8);
         this.circles.place(e.x, e.y, 0, EXPLODER.blastRadius * k, EXPLODER.blastRadius * k, 0xffb020, 0.35);
+        this.dangerPattern(w, e.x, e.y, EXPLODER.blastRadius);
       } else if (e.kind === "healer" && e.state === "cast") {
         this.rings.place(e.x, e.y, 0, HEALER.radius, HEALER.radius, 0x6dff9c, 0.5);
       } else if (e.kind === "summoner" && e.state === "cast") {
@@ -1015,13 +1020,15 @@ export class Scene3D {
       const k = 1 - z.t / z.total;
       this.rings.place(z.x, z.y, 0, z.radius, z.radius, 0xff3040, 0.9);
       this.circles.place(z.x, z.y, 0, z.radius * k, z.radius * k, 0xff3040, 0.18 + 0.3 * k);
+      this.dangerPattern(w, z.x, z.y, z.radius);
     }
     for (const s of w.shockwaves) {
       if (s.wait > 0) {
         // Warning: the ring flickers where it will start, and a faint disc fills it.
-        const flick = 0.45 + 0.45 * Math.sin(this.clock * 26);
+        const flick = w.settings.reduceFlash ? 0.75 : 0.45 + 0.45 * Math.sin(this.clock * 26);
         this.rings.place(s.x, s.y, 0, s.r, s.r, 0xffd84a, flick);
         this.circles.place(s.x, s.y, 0, s.r, s.r, 0xff5a60, 0.22);
+        this.dangerPattern(w, s.x, s.y, s.r);
       } else this.rings.place(s.x, s.y, 0, s.r, s.r, 0xff5a60, 0.9);
     }
     for (const f of w.fx) {
@@ -1089,6 +1096,17 @@ export class Scene3D {
     this.rings.end();
     this.lines.end();
     for (const pool of Object.values(this.sectors)) pool.end();
+  }
+
+  /**
+   * With colour-safe marks on (System tab), a circle about to hurt also
+   * carries two bright inner rings: a target that reads by its shape
+   * alone, for players who cannot tell its red from the floor.
+   */
+  private dangerPattern(w: World, x: number, y: number, r: number): void {
+    if (!w.settings.patterns) return;
+    this.rings.place(x, y, 0, r * 0.66, r * 0.66, 0xffffff, 0.75);
+    this.rings.place(x, y, 0, r * 0.33, r * 0.33, 0xffffff, 0.75);
   }
 
   private syncParticles(w: World): void {
