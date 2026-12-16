@@ -129,7 +129,9 @@ describe("difficulty curve, played by the bot", () => {
   it("rank C: a wall at level 13, routine by level 19", () => {
     // Measured near a half over many runs; a wider sample keeps this steady.
     expect(clearRate("C", 13, ["hunters_kris", "scale_vest"], 0.2, 24).rate).toBeLessThanOrEqual(0.7);
-    expect(clearRate("C", 19, ["voltaic_edge", "gatehide_mail"], 0.08).rate).toBeGreaterThanOrEqual(0.9);
+    // Sixteen runs: since encounters and elites came in, eight left this a coin's toss on one seed
+    // (measured over 40 seeds, it clears 95% with or without them).
+    expect(clearRate("C", 19, ["voltaic_edge", "gatehide_mail"], 0.08, 16).rate).toBeGreaterThanOrEqual(0.9);
   }, 120000);
 
   // From Rank B the hunter is an Echo Caller and brings a full squad.

@@ -19,6 +19,8 @@ import { burst, floatText, healPlayer, sfx, type Enemy, type World } from "./sta
  * tower, practice and the rest). Every damaging thing is warned first: the
  * collapsing floor's tiles crack before they fall, a mimic stirs before it
  * bites, a vault's waves arrive in their spawning burst like any pack.
+ * The vault is the hunter's choice: its waves start only when its seal is
+ * broken with E, so a hunter low on health can walk past it.
  */
 
 export type EncounterKind = "thief" | "altar" | "vault" | "rival" | "collapse" | "cart" | "chest";
@@ -27,7 +29,7 @@ export const ENCOUNTER_KINDS: EncounterKind[] = ["thief", "altar", "vault", "riv
 export const ENCOUNTERS: Record<EncounterKind, { name: string; about: string }> = {
   thief: { name: "Ledger Thief", about: "Catch it before it slips out through a door." },
   altar: { name: "Cursed Altar", about: "A pact for the rest of the gate: a gift and its price." },
-  vault: { name: "Sealed Vault", about: `Hold out ${ENCOUNTER.vault.time} seconds and it opens.` },
+  vault: { name: "Sealed Vault", about: `Break its seal and hold out ${ENCOUNTER.vault.time} seconds of waves; then it opens.` },
   rival: { name: "Rival Hunter", about: "An echo of another hunter wants a duel." },
   collapse: { name: "Collapsing Floor", about: "The floor gives way, a line at a time. Watch the cracks." },
   cart: { name: "Peddler's Cart", about: "Old Wick sells one thing, for gold, while he stays." },
@@ -60,9 +62,10 @@ export interface Encounter {
    * "waiting" until its room is first entered; "active" while it runs (the
    * thief flees, the vault's waves come, the floor falls, or the room is
    * still being cleared before an object appears); "offer" while an object
-   * waits for E; "waking" for a mimic about to bite; "done" once over.
+   * waits for E; "waking" for a mimic about to bite; "hold" while a
+   * vault's broken seal sends its waves; "done" once over.
    */
-  stage: "waiting" | "active" | "offer" | "waking" | "done";
+  stage: "waiting" | "active" | "offer" | "waking" | "hold" | "done";
   /** A timer whose meaning depends on the stage: the vault's clock, the next fall, the cart's stay. */
   t: number;
   /** Seconds to the vault's next wave. */
@@ -172,7 +175,8 @@ export function roomEntered(w: World, room: RoomNode): void {
   const mine = enc !== null && enc.stage === "waiting" && enc.roomId === room.id;
   // A rival duels alone; anything else may bring an elite.
   if (!(mine && enc.kind === "rival") && !w.profile.tips) {
-    const elites = (heatOn(w, "elites") ? 1 : 0) + (w.rng() < ELITE.chance ? 1 : 0);
+    // A sealed gate is hard enough already: only heat brings elites into it.
+    const elites = (heatOn(w, "elites") ? 1 : 0) + (!w.sealed && w.rng() < ELITE.chance ? 1 : 0);
     const plain = w.enemies.filter((e) => !e.boss && e.affixes.length === 0);
     for (let i = 0; i < elites && plain.length > 0; i++) makeElite(w, plain.splice(pick(w.rng, plain.length), 1)[0]);
   }
@@ -217,14 +221,6 @@ function startEncounter(w: World, enc: Encounter): void {
     e.t = 1.5;
     w.enemies.push(e);
     w.notices.push({ title: `RIVAL  ·  ${enc.name.toUpperCase()}`, body: "An echo of another hunter blocks the way. A duel: just the two of you.", life: 5 });
-    sfx(w, "alarm");
-  } else if (enc.kind === "vault") {
-    enc.t = ENCOUNTER.vault.time;
-    enc.wave = ENCOUNTER.vault.every;
-    const at = openSpot(w);
-    enc.x = at.x;
-    enc.y = at.y;
-    w.notices.push({ title: "A SEALED VAULT", body: `Hold this room for ${ENCOUNTER.vault.time} seconds and it opens. More will come.`, life: 5 });
     sfx(w, "alarm");
   } else if (enc.kind === "collapse") {
     enc.t = ENCOUNTER.collapse.grace;
@@ -284,15 +280,15 @@ export function stepRole(w: World, e: Enemy, dt: number): boolean {
   return true;
 }
 
-/** Keep the room's doors shut: the vault's clock is still running. */
+/** Keep the room's doors shut: a broken vault's clock is still running. */
 export function encounterHolds(w: World): boolean {
   const enc = w.encounter;
-  return enc !== null && enc.kind === "vault" && enc.stage === "active" && enc.roomId === w.roomId;
+  return enc !== null && enc.kind === "vault" && enc.stage === "hold" && enc.roomId === w.roomId;
 }
 
 /** Whether the hunter is close enough to the encounter's object to use it. */
 function inReach(w: World, enc: Encounter): boolean {
-  const reach = enc.kind === "altar" ? ENCOUNTER.altar.reach : enc.kind === "cart" ? ENCOUNTER.cart.reach : ENCOUNTER.chest.reach;
+  const reach = enc.kind === "altar" ? ENCOUNTER.altar.reach : enc.kind === "cart" ? ENCOUNTER.cart.reach : enc.kind === "vault" ? ENCOUNTER.vault.reach : ENCOUNTER.chest.reach;
   return Math.hypot(w.player.x - enc.x, w.player.y - enc.y) <= reach + w.player.radius;
 }
 
@@ -309,6 +305,7 @@ export function encounterPrompt(w: World): { x: number; y: number; text: string;
     const ware = WARES[enc.offer];
     return { x: enc.x, y: enc.y, text: near ? `Buy ${ware.name} (${ware.about}): ${warePrice(w, enc.offer)} gold` : "Peddler's Cart", near };
   }
+  if (enc.kind === "vault") return { x: enc.x, y: enc.y, text: near ? `Break the seal: hold ${ENCOUNTER.vault.time} s of waves, and it opens` : "Sealed Vault", near };
   return { x: enc.x, y: enc.y, text: near ? "Open the chest" : "Iron Chest", near };
 }
 
@@ -340,15 +337,16 @@ export function stepVariety(w: World, input: Controls, dt: number): void {
   if (enc.roomId !== w.roomId || enc.stage === "done" || enc.stage === "waiting") return;
   const room = w.dungeon!.rooms[enc.roomId];
 
-  if (enc.kind === "vault" && enc.stage === "active") return stepVault(w, enc, dt);
+  if (enc.kind === "vault" && enc.stage === "hold") return stepVault(w, enc, dt);
   if (enc.kind === "collapse" && enc.stage === "active") return stepCollapse(w, enc, dt, room.cleared);
-  if ((enc.kind === "altar" || enc.kind === "cart" || enc.kind === "chest") && enc.stage === "active" && room.cleared) {
+  if ((enc.kind === "altar" || enc.kind === "cart" || enc.kind === "chest" || enc.kind === "vault") && enc.stage === "active" && room.cleared) {
     enc.stage = "offer";
     enc.t = ENCOUNTER.cart.stay;
     const say: Record<string, [string, string]> = {
       altar: ["A CURSED ALTAR", "It offers a pact for the rest of this gate. E to accept, or walk away."],
       cart: ["A PEDDLER'S CART", "Old Wick sells one thing, and does not wait long. E to buy."],
       chest: ["AN IRON CHEST", "Treasure, or teeth. A true chest glints steady. E to open."],
+      vault: ["A SEALED VAULT", `E breaks its seal: the doors shut and waves come for ${ENCOUNTER.vault.time} seconds. Then it opens.`],
     };
     const [title, body] = say[enc.kind];
     w.notices.push({ title, body, life: 5 });
@@ -372,7 +370,18 @@ export function stepVariety(w: World, input: Controls, dt: number): void {
   if (!inReach(w, enc) || !input.consume("KeyE")) return;
   if (enc.kind === "altar") takePact(w, enc);
   else if (enc.kind === "cart") buyWare(w, enc);
+  else if (enc.kind === "vault") breakSeal(w, enc);
   else openChest(w, enc);
+}
+
+/** The vault's seal is broken: the doors shut and the waves begin. */
+function breakSeal(w: World, enc: Encounter): void {
+  enc.stage = "hold";
+  enc.t = ENCOUNTER.vault.time;
+  enc.wave = 1.5;
+  w.doorsOpen = false;
+  w.notices.push({ title: "THE SEAL BREAKS", body: `Hold this room for ${ENCOUNTER.vault.time} seconds. They are coming.`, life: 4 });
+  sfx(w, "alarm");
 }
 
 function stepVault(w: World, enc: Encounter, dt: number): void {
@@ -396,6 +405,7 @@ function stepVault(w: World, enc: Encounter, dt: number): void {
   }
   if (w.enemies.length > 0) return;
   enc.stage = "done";
+  w.doorsOpen = true;
   w.fx.push({ kind: "column", x: enc.x, y: enc.y, radius: 50, t: 1, total: 1, color: "#ffd84a" });
   pay(w, gold(w, ENCOUNTER.vault.gold), "THE VAULT OPENS", enc, upItem(w));
 }

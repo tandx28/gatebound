@@ -107,8 +107,8 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
   const lines: [string, string][] = [];
   if (w.rift) lines.push([`DAILY RIFT   ·   ${clock(w.rift.time)}${w.profile.records.rift > 0 ? `   ·   best ${clock(w.profile.records.rift)}` : ""}`, GOLD]);
   const enc = w.encounter;
+  if (enc && enc.roomId === w.roomId && enc.kind === "vault" && enc.stage === "hold") lines.push([enc.t > 0 ? `SEALED VAULT   ·   hold ${Math.ceil(enc.t)} s` : "SEALED VAULT   ·   clear the room", GOLD]);
   if (enc && enc.roomId === w.roomId && enc.stage === "active") {
-    if (enc.kind === "vault") lines.push([enc.t > 0 ? `SEALED VAULT   ·   hold ${Math.ceil(enc.t)} s` : "SEALED VAULT   ·   clear the room", GOLD]);
     const thief = w.enemies.find((e) => e.role === "thief");
     if (thief) lines.push([thief.state === "escape" ? "THE THIEF RUNS FOR THE DOOR" : `LEDGER THIEF   ·   escapes in ${Math.max(0, Math.ceil(thief.cd))} s`, GOLD]);
     if (enc.kind === "collapse") lines.push(["THE FLOOR IS GIVING WAY   ·   keep off the cracks", "#ff5a60"]);

@@ -150,12 +150,23 @@ describe("the cursed altar", () => {
 });
 
 describe("the sealed vault", () => {
-  it("keeps the doors shut while its clock runs, sends waves, then opens for a reward", () => {
+  it("waits for its seal to be broken; then shuts the doors, sends waves, and opens for a reward", () => {
     const { w, c } = at("vault");
     w.player.mantleT = 1e6;
     clearRoom(w, c);
+    const enc = w.encounter!;
+    expect(enc.stage).toBe("offer");
+    expect(w.doorsOpen).toBe(true);
+    // Left alone, nothing happens.
+    run(w, c, 10);
+    expect(w.enemies.length).toBe(0);
+    w.player.x = enc.x + 40;
+    w.player.y = enc.y;
+    c.press("KeyE");
+    run(w, c, STEP);
+    expect(enc.stage).toBe("hold");
     expect(w.doorsOpen).toBe(false);
-    run(w, c, ENCOUNTER.vault.every + 0.2);
+    run(w, c, 1.7);
     expect(w.enemies.length).toBe(ENCOUNTER.vault.wave);
     // Waves arrive gathering themselves, never mid-blow.
     for (const e of w.enemies) expect(e.state === "recover" || e.t > 0).toBe(true);
@@ -164,7 +175,7 @@ describe("the sealed vault", () => {
       run(w, c, 0.5);
     }
     clearRoom(w, c);
-    expect(w.encounter!.stage).toBe("done");
+    expect(enc.stage).toBe("done");
     expect(w.doorsOpen).toBe(true);
     expect(w.run.items.length).toBeGreaterThan(0);
   });

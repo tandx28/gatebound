@@ -197,7 +197,7 @@ export class EncounterView {
     this.altar.visible = !!(offering && enc.kind === "altar");
     this.chest.visible = !!(offering && enc.kind === "chest");
     this.cart.visible = !!(offering && enc.kind === "cart");
-    this.vault.visible = !!(here && enc && enc.kind === "vault" && enc.stage !== "waiting");
+    this.vault.visible = !!(here && enc && enc.kind === "vault" && enc.stage !== "waiting" && enc.stage !== "active");
     if (enc) {
       for (const prop of [this.altar, this.chest, this.cart, this.vault]) prop.position.set(enc.x, 0, enc.y);
       this.altarRune.opacity = 0.55 + 0.45 * Math.sin(clock * 3);

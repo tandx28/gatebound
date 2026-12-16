@@ -43,6 +43,18 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 - Five stats, levels to 60, equipment in six rarities with random perks,
   eight mythics earned only by deeds, titles, potions and a flask.
 - A daily quest, and a penalty zone if you miss it.
+- Heat: ten modifiers to switch on before a gate on the Gates tab (harder
+  enemies, no potions, darkness, a dash that costs health...), each paying
+  more experience and gold. The highest heat cleared per rank is recorded.
+- The Daily Rift (Trials tab, and its portal in town): the same gate for
+  every hunter on a given day, with two of the day's heat modifiers, timed,
+  and a first-clear bonus in gold and Ledger Marks.
+- In about one gate in three, something else is in a room: a Ledger Thief
+  running for a door with stolen loot, a cursed altar offering a pact, a
+  sealed vault to hold, a rival hunter's duel, a floor that falls in
+  warned lines, a peddler's cart, or a chest that may be a mimic.
+- Elites with one or two affixes (shielded, vampiric, splitting, hasting,
+  frostbound, thorned, shifting, caller), shown by a coloured ring and name.
 - Emergency quests, a hidden trial, key dungeons, gate breaks.
 - The Rite of Echoes: after it, the enemies you kill, bosses included, can
   be bound to fight beside you, ordered to hunt, guard or hold, sent away

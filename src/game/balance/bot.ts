@@ -364,6 +364,8 @@ export function applyLoadout(w: World, load: Loadout): void {
 export function playGate(rank: Rank, load: Loadout, reaction: number, seed: number, limit = 900, sealed = false): RunResult {
   const w = createWorld(seeded(seed));
   w.hiddenChance = 0;
+  // Not a first gate: encounters and elites happen as they would for a player (heat stays 0).
+  w.profile.tips = false;
   applyLoadout(w, load);
   enterGate(w, rank, { sealed });
   const bot = new Bot(reaction);

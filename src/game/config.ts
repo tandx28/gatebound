@@ -705,8 +705,8 @@ export const ENCOUNTER = {
   thief: { speed: 175, flee: 8, hp: 1.8, gold: 120, reach: 34 },
   /** A rival hunter's echo: a duel in place of the room's pack. */
   rival: { hp: 3, dmg: 1.05, gold: 220 },
-  /** A sealed vault: hold for `time` seconds of waves, then it opens. */
-  vault: { time: 20, every: 6, wave: 2, gold: 250 },
+  /** A sealed vault: once its seal is broken (E), hold for `time` seconds of waves, then it opens. */
+  vault: { time: 20, every: 6, wave: 2, gold: 250, reach: 100 },
   /** A collapsing room: a row or column of floor gives way, warned first. */
   collapse: { cols: 8, rows: 5, warn: 1.4, every: 2.4, grace: 2.5, damage: 16, gold: 150 },
   /** A cursed altar offering a pact for the rest of the gate. */

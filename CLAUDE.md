@@ -164,6 +164,12 @@ src/game/
   loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
                         openPanel, parseLoop; uiLoop.ts lays out the town panels
   hints.ts              one-time hint cards (HINTS table), shown once per save
+  heat.ts               heat modifiers picked on the Gates tab (HEATS), their hooks,
+                        altar pacts (PACTS), settling heat and the rift on a clear
+  rift.ts               the Daily Rift: day string, seed from the date, riftPlan
+  encounters.ts         in-gate encounters (thief, altar, vault, rival, collapse,
+                        cart, chest/mimic), elites on room entry, stepVariety
+  affixes.ts            elite affixes (AFFIXES): makeElite, stepAffixes, affixDeath
   redactor.ts           the hidden boss: its moves and its hazards on the floor
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
@@ -175,6 +181,10 @@ src/render/
   hud.ts                the 2D overlay: bars, board, menus, captions
   hudLoop.ts            the town panels: bounties, merchant, Lodge, Trophy Hall
   hudTown.ts            the plaza overlay: E prompt, plaza map, badges, keys line
+  hudHeat.ts            heat picker summary, darkness, elite labels, encounter
+                        prompts and timers
+  encounterView.ts      3D encounter props (altar, chest, cart, vault), falling tiles,
+                        elite affix rings and ward shells; pooled, no lights
   effects.ts            3D skill and ultimate effects, auras, ash, dust, hazards
   rigs.ts               built figures and poses for every kind
   models.ts             KayKit model specs, loading, animation
