@@ -92,8 +92,10 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
   against a clock) and the Boss Rush (every master at Rank S, timed).
 - Every key can be moved (System, or the pause menu: Controls).
 - Generated music with its own song per gate, cross-fading between scenes,
-  varying on each pass and adding war drums in boss fights; synthesised,
-  layered sound effects through a compressed, limited mix.
+  varying on each pass and adding war drums in boss fights; a plucked town
+  theme (one of three a day) over a bed of crowd, fountain, birds and the
+  smith's hammer; synthesised, layered sound effects through a compressed,
+  limited mix.
 - Progress saves in the browser. Saving inside a gate resumes at the room.
 
 ## Controls
@@ -116,6 +118,16 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 | J | Army orders: hunt, guard, hold |
 | C | Status and stat points |
 | Esc | Pause, save, settings |
+
+Between gates, in the city square:
+
+| Key | Action |
+| --- | --- |
+| W A S D, click | Walk (a click on a building walks there and opens it) |
+| E | Enter the building in front of you, or talk to Mara or Dov |
+| Tab | Open or close the gate board |
+| R | Back into the last kind of gate you entered |
+| Esc | Close the board; with it closed, pause |
 
 ## Run it locally
 

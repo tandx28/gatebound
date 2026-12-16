@@ -172,6 +172,8 @@ export function newProfile(): Profile {
     sigils: 0,
     merchant: { day: 0, bought: [] },
     records: newRecords(),
+    lastGate: null,
+    storyRead: 0,
   };
 }
 

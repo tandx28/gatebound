@@ -95,7 +95,8 @@ describe("bugs found in review", () => {
   it("an engine running faster than the game's steps does not lose key presses", () => {
     const idle = (pressed: string[] = []): BridgeInput => ({ move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, pointer: { x: 0, y: 0 }, attackHeld: false, pressed, held: [] });
     const game = createSession(6);
-    game.frame(idle(["Enter"]), 1 / 60, 100);
+    // Tab brings up the board over the plaza, where E turns its tabs.
+    game.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
     game.frame(idle(), 1 / 60, 100);
     const before = game.world.tab;
     // At 240 frames a second, a press often lands on a frame with no step.

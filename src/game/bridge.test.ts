@@ -4,13 +4,14 @@ import { createWorld } from "./world";
 import { seeded } from "../engine/rng";
 import { toSave } from "./save";
 
+// Between gates the hunter is in the plaza: Tab brings up the board.
 const idle = (pressed: string[] = []): BridgeInput => ({ move: { x: 0, y: 0 }, aim: { x: 900, y: 450 }, pointer: { x: 640, y: 360 }, attackHeld: false, pressed, held: [] });
 
 /** A scripted minute of play: into a gate, walk, swing, use skills. */
 function play(seed: number): string[] {
   const game = createSession(seed);
   const out: string[] = [];
-  game.frame(idle(["Enter"]), 1 / 60, 100);
+  game.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
   game.frame(idle(["Digit1"]), 1 / 60, 100);
   for (let i = 0; i < 600; i++) {
     const t = i / 60;
@@ -28,7 +29,7 @@ describe("the bridge another engine drives the game through", () => {
 
   it("every snapshot is plain data that survives a trip through JSON", () => {
     const game = createSession(3);
-    game.frame(idle(["Enter"]), 1 / 60, 100);
+    game.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
     game.frame(idle(["Digit1"]), 1 / 60, 100);
     const shot = game.frame(idle(), 0.5, 100);
     expect(JSON.parse(JSON.stringify(shot))).toEqual(shot);
@@ -40,7 +41,7 @@ describe("the bridge another engine drives the game through", () => {
     const a = createSession(3);
     const b = createSession(3);
     for (const g of [a, b]) {
-      g.frame(idle(["Enter"]), 1 / 60, 100);
+      g.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
       g.frame(idle(["Digit1"]), 1 / 60, 100);
     }
     const walk = (): BridgeInput => ({ ...idle(), move: { x: 1, y: 0 } });
@@ -54,7 +55,7 @@ describe("the bridge another engine drives the game through", () => {
 
   it("hands over the board's buttons, and a click on one acts as on the web", () => {
     const game = createSession(4);
-    let shot = game.frame(idle(["Enter"]), 1 / 60, 100);
+    let shot = game.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
     shot = game.frame(idle(), 1 / 60, 100);
     const shop = shot.buttons.find((b) => b.id === "tab:shop");
     expect(shop).toBeDefined();

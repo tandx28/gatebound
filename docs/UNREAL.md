@@ -33,7 +33,8 @@ one copy of them. The balance bot and the tests keep guarding both.
   one `BridgeInput` a frame (movement, aim, pointer, keys pressed and held) and
   gets back a `Snapshot`: the player, every enemy and echo with a stable id,
   shots, warning zones, effects, pillars, traps, notices, floating text,
-  sounds to play, camera shake, the current cutscene, and the board's and
+  sounds to play, camera shake, the current cutscene, the plaza between gates
+  (`town`: who walks it, what is in reach, badges), and the board's and
   pause menu's buttons laid out on the 1280 × 720 board. It runs the same fixed
   120 Hz steps as the web version.
 - **`npm run build:sim`**: builds `dist-sim/sim.mjs` (ES module) and
