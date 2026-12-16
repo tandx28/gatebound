@@ -28,6 +28,7 @@ import { LEAVABLE, NOTICES_SHOWN } from "../game/world";
 import { FURY, itemDef, itemName, MYTHICS, PERKS, POTION, POWERS, STONE, TITLES, ULTIMATES, WEAPONS, type Rarity } from "../game/items";
 import { BELT, beltCount, boundKey, keyName, slotOpen, STING, STRUCK_LINES, tutorialTip, ultimateOf } from "../game/profile";
 import { huntBonus, huntTier, LORE, tierKills } from "../game/bestiary";
+import { drawLoop } from "./hudLoop";
 import { CUT, CUTSCENES, SKIP_HOLD } from "../game/cutscenes";
 import { activeQuests, MAIN, questProgress } from "../game/quests";
 import { CHAPTERS } from "../game/story";
@@ -1246,6 +1247,8 @@ function drawHub(ctx: Ctx, w: World): void {
   for (const h of hubHeadings(w)) heading(ctx, h.text, h.x, h.y);
   // The preview's panel first, so its own button is drawn on top of it.
   if (w.tab === "shop" || w.tab === "gear") drawPreview(ctx, w);
+  // The town's panels (hudLoop.ts), under their own buttons.
+  drawLoop(ctx, w, { panel, fit, bar, heading });
   for (const b of hubButtons(w)) drawButton(ctx, w, b);
   if (w.tab === "gates") drawHeatPanel(ctx, w, mouse.x, mouse.y);
 

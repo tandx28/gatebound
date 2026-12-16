@@ -52,7 +52,7 @@ export function drawHeatPanel(ctx: Ctx, w: World, mx: number, my: number): void 
     return;
   }
   const heat = heatTotal(pr.heatPick);
-  const best = RANK_IDS.filter((r) => pr.heatBest[r] > 0).map((r) => `${r} ${pr.heatBest[r]}`).join(", ");
+  const best = RANK_IDS.filter((r) => (pr.records.heat[r] ?? 0) > 0).map((r) => `${r} ${pr.records.heat[r]}`).join(", ");
   ctx.fillStyle = heat > 0 ? HEAT_RED : MUTED;
   const head = heat > 0 ? `HEAT ${heat}   ·   experience and gold +${Math.round(heatReward(pr.heatPick) * 100)}%` : "HEAT 0   ·   pick modifiers for a harder gate and a richer one";
   ctx.fillText(fit(ctx, `${head}   ·   best cleared: ${best || "none yet"}`, VIEW_W - 120), 60, y);
@@ -105,7 +105,7 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
 
   // Timers, one line each under the other banners.
   const lines: [string, string][] = [];
-  if (w.rift) lines.push([`DAILY RIFT   ·   ${clock(w.rift.time)}${w.profile.rift.best > 0 ? `   ·   best ${clock(w.profile.rift.best)}` : ""}`, GOLD]);
+  if (w.rift) lines.push([`DAILY RIFT   ·   ${clock(w.rift.time)}${w.profile.records.rift > 0 ? `   ·   best ${clock(w.profile.records.rift)}` : ""}`, GOLD]);
   const enc = w.encounter;
   if (enc && enc.roomId === w.roomId && enc.stage === "active") {
     if (enc.kind === "vault") lines.push([enc.t > 0 ? `SEALED VAULT   ·   hold ${Math.ceil(enc.t)} s` : "SEALED VAULT   ·   clear the room", GOLD]);

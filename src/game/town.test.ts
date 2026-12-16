@@ -139,8 +139,8 @@ describe("the plaza between gates", () => {
     expect(w.town!.near).toBeNull();
   });
 
-  it("E at a door opens that building's first tab; panel-less buildings fall back to a tab", () => {
-    for (const [id, tab] of [["smithy", "shop"], ["shrine", "skills"], ["association", "gates"], ["archive", "story"], ["lodge", "hunter"], ["merchant", "quests"]] as const) {
+  it("E at a door opens that building's first tab; the Lodge, Trophy Hall and merchant open their own panels", () => {
+    for (const [id, tab] of [["smithy", "shop"], ["shrine", "skills"], ["association", "gates"], ["archive", "story"], ["lodge", "lodge"], ["trophies", "trophies"], ["merchant", "merchant"]] as const) {
       const { w, c } = plaza();
       const b = BUILDINGS.find((x) => x.id === id)!;
       standAt(w, b.door.x, b.door.y);

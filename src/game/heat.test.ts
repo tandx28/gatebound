@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../engine/input";
 import { seeded } from "../engine/rng";
-import { HEAT_TUNE, PLAYER, RANK_IDS, ROOM, STEP } from "./config";
+import { HEAT_TUNE, PLAYER, ROOM, STEP } from "./config";
 import { spawnEnemy } from "./enemies";
 import { canDrink, cleanHeat, dropChanceMult, dropWeights, enemyPace, HEAT_IDS, HEATS, heatReward, heatTotal, toggleHeat } from "./heat";
 import { DROP_WEIGHT } from "./items";
@@ -210,50 +210,42 @@ describe("heat modifiers", () => {
     w.profile.tips = false;
     w.profile.heatPick = ["fury", "elites"];
     enterGate(w, "D", { sealed: false });
+    expect(w.tally.heat).toBe(5);
     settleClear(w);
-    expect(w.profile.heatBest.D).toBe(5);
+    expect(w.profile.records.heat.D).toBe(5);
     expect(w.run.summary.some((l) => l.includes("Heat 5"))).toBe(true);
     w.profile.heatPick = ["dark"];
     enterGate(w, "D", { sealed: false });
     settleClear(w);
-    expect(w.profile.heatBest.D).toBe(5);
+    expect(w.profile.records.heat.D).toBe(5);
   });
 });
 
 describe("heat in the save", () => {
-  it("round-trips the picks, the records and the rift; garbage is bounded", () => {
+  it("round-trips the picks and the rift's day; garbage is bounded", () => {
     const w = createWorld(seeded(1));
     w.profile.heatPick = ["swarm", "dry"];
-    w.profile.heatBest = { E: 3, D: 0, C: 7, B: 0, A: 0, S: 1 };
-    w.profile.rift = { day: 20803, dayBest: 95, best: 80, clears: 4 };
+    w.profile.rift = { day: 20803, dayBest: 95, clears: 4 };
     const back = parseSave(JSON.parse(JSON.stringify(toSave(w))))!;
     expect(back.profile.heatPick).toEqual(["dry", "swarm"]);
-    expect(back.profile.heatBest).toEqual(w.profile.heatBest);
     expect(back.profile.rift).toEqual(w.profile.rift);
 
     const bad = JSON.parse(JSON.stringify(toSave(w)));
     bad.profile.heatPick = ["fury", "toString", 9];
-    bad.profile.heatBest = { E: 1e9, D: -4, constructor: 3 };
-    bad.profile.rift = { day: "x", best: -1, clears: 1e99 };
+    bad.profile.rift = { day: "x", dayBest: -1, clears: 1e99 };
     const p = parseSave(bad)!.profile;
     expect(p.heatPick).toEqual(["fury"]);
-    expect(p.heatBest.E).toBe(heatTotal(HEAT_IDS));
-    expect(p.heatBest.D).toBe(0);
-    for (const r of RANK_IDS) expect(Number.isFinite(p.heatBest[r])).toBe(true);
-    expect(p.rift.day).toBe(0);
-    expect(p.rift.best).toBe(0);
+    expect(p.rift).toEqual({ day: 0, dayBest: 0, clears: 1e9 });
   });
 
   it("an old save without these fields loads with them empty", () => {
     const w = createWorld(seeded(1));
     const old = JSON.parse(JSON.stringify(toSave(w)));
     delete old.profile.heatPick;
-    delete old.profile.heatBest;
     delete old.profile.rift;
     const p = parseSave(old)!.profile;
     expect(p.heatPick).toEqual([]);
-    expect(p.heatBest).toEqual({ E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 });
-    expect(p.rift).toEqual({ day: 0, dayBest: 0, best: 0, clears: 0 });
+    expect(p.rift).toEqual({ day: 0, dayBest: 0, clears: 0 });
   });
 
   it("a gate saved mid-run comes back with its heat", () => {

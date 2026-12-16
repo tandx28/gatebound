@@ -62,21 +62,24 @@ describe("the Daily Rift", () => {
     settleClear(w);
     expect(w.profile.marks).toBe(RIFT.marks);
     expect(w.profile.gold - gold).toBeGreaterThanOrEqual(Math.round(RIFT.gold * RANKS.E.xpMult));
-    expect(w.profile.rift).toMatchObject({ day: DAY, dayBest: 100, best: 100, clears: 1 });
+    expect(w.profile.rift).toMatchObject({ day: DAY, dayBest: 100, clears: 1 });
+    expect(w.profile.records.rift).toBe(100);
     expect(riftBonusOpen(w.profile, DAY)).toBe(false);
 
     enterRift(w);
     w.rift!.time = 80;
     settleClear(w);
     expect(w.profile.marks).toBe(RIFT.marks);
-    expect(w.profile.rift).toMatchObject({ dayBest: 80, best: 80, clears: 2 });
+    expect(w.profile.rift).toMatchObject({ dayBest: 80, clears: 2 });
+    expect(w.profile.records.rift).toBe(80);
 
     w.today = DAY + 1;
     enterRift(w);
     w.rift!.time = 120;
     settleClear(w);
     expect(w.profile.marks).toBe(RIFT.marks * 2);
-    expect(w.profile.rift).toMatchObject({ day: DAY + 1, dayBest: 120, best: 80 });
+    expect(w.profile.rift).toMatchObject({ day: DAY + 1, dayBest: 120 });
+    expect(w.profile.records.rift).toBe(80);
   });
 
   it("its clock runs while the gate is fought", async () => {

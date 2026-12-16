@@ -6,6 +6,8 @@ import { circlesOverlap, inArc, rollDamage, separate } from "./combat";
 import { stepBossExtras } from "./bosses";
 import { stepRedactorHazards } from "./redactor";
 import { stepCutscene } from "./cutscenes";
+import { newTally, setGateHeat } from "./bounties";
+import { loopRoomClear, loopRoomStart, loopTick } from "./loop";
 import { blockCircle, furnish, insidePillar, PILLAR, stepTraps } from "./rooms";
 import {
   ARCANIST,
@@ -133,7 +135,7 @@ import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTo
 import { hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
-import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
+import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heatTotal, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
 import { riftPlan, riftUnlocked } from "./rift";
 
 export type { Enemy, Player, World } from "./state";
@@ -154,6 +156,7 @@ export function createWorld(rng: () => number = Math.random): World {
     hint: null,
     pauseFocus: 0,
     town: null,
+    tally: newTally(),
     pendingDialogue: [],
     dirty: false,
     requests: [],
@@ -378,6 +381,7 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.dungeon = dungeon;
   w.gateKind = kind;
   w.sealed = sealed;
+  w.tally = newTally();
   w.coldT = 0;
   w.emergency = null;
   w.penaltyT = 0;
@@ -424,6 +428,7 @@ export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean; dungeo
   w.run.overLevel = w.player.prog.level < RANKS[rank].minLevel;
   // Heat picked on the board (none in the first gate); about one gate in three holds an encounter.
   w.heat = opts.heat ?? (pr.tips ? [] : [...pr.heatPick]);
+  setGateHeat(w, heatTotal(w.heat));
   if (!opts.dungeon && encounterAllowed(w) && w.rng() < ENCOUNTER.chance) rollEncounter(w, w.rng);
   enterRoom(w, dungeon.startId, null);
   if (sealed) {
@@ -461,6 +466,7 @@ export function enterKeyGate(w: World): void {
   const dungeon = keyDungeon(rank, w.rng);
   beginGate(w, rank, dungeon, "key", false);
   w.heat = [...w.profile.heatPick];
+  setGateHeat(w, heatTotal(w.heat));
   enterRoom(w, dungeon.startId, null);
   w.notices.push({ title: "KEY DUNGEON", body: "Two rooms. Clear both for the reward.", life: 3 });
 }
@@ -796,6 +802,7 @@ export function resumeGate(w: World, snap: GateSnapshot): void {
   w.run = snap.run;
   w.bossDead = snap.bossDead;
   w.heat = cleanHeat(snap.heat);
+  setGateHeat(w, heatTotal(w.heat));
   enterRoom(w, snap.roomId, null);
   w.player.hp = Math.max(1, Math.min(w.player.d.maxHp, snap.hp));
   w.player.mana = Math.max(0, Math.min(w.player.d.maxMana, snap.mana));
@@ -841,6 +848,7 @@ export function enterRoom(w: World, id: number, from: Side | null): void {
   const p = w.player;
   w.roomId = id;
   clearField(w);
+  loopRoomStart(w);
   // Only a gate's own rooms are furnished: arenas, the rite and the tower stay bare.
   const furniture = furnish(w.rank, w.gateKind === "normal" || w.gateKind === "key" ? room : null);
   w.pillars = furniture.pillars;
@@ -1747,6 +1755,7 @@ function stepPlayer(w: World, input: Controls, dt: number): void {
     p.dashX = dir.x;
     p.dashY = dir.y;
     p.dashT = PLAYER.dashTime;
+    w.tally.dashes += 1;
     p.dashCd = PLAYER.dashCooldown * (w.profile.classUnlocked && w.profile.cls === "ranger" ? RANGER.dash : 1) * dashCooldownMult(w);
     dashCost(w);
     p.iframes = Math.max(p.iframes, PLAYER.dashIframes);
@@ -2231,6 +2240,7 @@ export function step(w: World, input: Controls, dt: number): void {
   // Walking through a door ends this step: the new room starts fresh.
   // So does leaving by stone. (`mode` changes deep inside, so widen it.)
   if (w.roomId !== roomBefore || (w.mode as string) !== "gate") return;
+  loopTick(w, dt);
 
   // An enemy under the player's Domain lives at half speed.
   for (const e of w.enemies) {
@@ -2415,6 +2425,7 @@ export function step(w: World, input: Controls, dt: number): void {
       grantXp(w, bonus);
     }
     fireQuest(w, { type: "room", rank: w.rank });
+    loopRoomClear(w);
     // A key dungeon has no boss: it ends when every room is clear.
     if (w.gateKind === "key" && w.dungeon!.rooms.every((r) => r.cleared)) {
       w.clearT = 2.2;

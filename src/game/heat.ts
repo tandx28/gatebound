@@ -1,4 +1,5 @@
-import { HEAT_TUNE, PACT, RANK_IDS, RANKS, RIFT, type Rank } from "./config";
+import { HEAT_TUNE, PACT, RANK_IDS, RANKS, RIFT } from "./config";
+import { noteRiftClear } from "./records";
 import { DROP_WEIGHT, type Rarity } from "./items";
 import { floatText, sfx, type Enemy, type Profile, type World } from "./state";
 
@@ -156,8 +157,9 @@ export function dropWeights(w: World): Record<Rarity, number> {
 }
 
 /**
- * A normal gate was cleared: record the heat it was cleared at, and pay the
- * Daily Rift's first clear of the day. Returns lines for the result screen.
+ * A normal gate was cleared (after the records took its heat and time, see
+ * loop.ts): say what heat it was cleared at, and pay the Daily Rift's first
+ * clear of the day. Returns lines for the result screen.
  */
 export function settleHeat(w: World): string[] {
   const pr = w.profile;
@@ -168,8 +170,7 @@ export function settleHeat(w: World): string[] {
     const first = pr.rift.day !== rift.day;
     pr.rift.clears += 1;
     pr.rift.dayBest = first ? secs : Math.min(pr.rift.dayBest || secs, secs);
-    const record = pr.rift.best === 0 || secs < pr.rift.best;
-    if (record) pr.rift.best = secs;
+    const record = noteRiftClear(w, secs);
     out.push(`Daily Rift cleared in ${clock(secs)}${record ? "  ·  a new best" : ""}`);
     if (first) {
       pr.rift.day = rift.day;
@@ -182,13 +183,7 @@ export function settleHeat(w: World): string[] {
     return out;
   }
   const heat = heatTotal(w.heat);
-  if (heat > 0) {
-    const best = pr.heatBest[w.rank];
-    if (heat > best) {
-      pr.heatBest[w.rank] = heat;
-      out.push(`Heat ${heat} cleared at Rank ${w.rank}: a new record`);
-    } else out.push(`Heat ${heat} cleared  ·  rewards +${Math.round(heatReward(w.heat) * 100)}%`);
-  }
+  if (heat > 0) out.push(`Heat ${heat} cleared  ·  rewards +${Math.round(heatReward(w.heat) * 100)}%  ·  best at Rank ${w.rank}: ${pr.records.heat[w.rank] ?? heat}`);
   return out;
 }
 
@@ -198,18 +193,10 @@ export function clock(secs: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** New-profile values for the fields this file owns. */
-export function newHeatBest(): Record<Rank, number> {
-  return { E: 0, D: 0, C: 0, B: 0, A: 0, S: 0 };
-}
-
 /** Read this file's profile fields from an untrusted save, bounded. */
 export function parseHeatFields(rf: Record<string, unknown>, profile: Profile): void {
   const num = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(0, Math.floor(v))) : 0);
   profile.heatPick = cleanHeat(rf.heatPick);
-  const best = typeof rf.heatBest === "object" && rf.heatBest !== null ? (rf.heatBest as Record<string, unknown>) : {};
-  const maxHeat = heatTotal(HEAT_IDS);
-  for (const r of RANK_IDS) profile.heatBest[r] = num(Object.prototype.hasOwnProperty.call(best, r) ? best[r] : 0, maxHeat);
   const rift = typeof rf.rift === "object" && rf.rift !== null ? (rf.rift as Record<string, unknown>) : {};
-  profile.rift = { day: num(rift.day, 1e7), dayBest: num(rift.dayBest, 1e6), best: num(rift.best, 1e6), clears: num(rift.clears, 1e9) };
+  profile.rift = { day: num(rift.day, 1e7), dayBest: num(rift.dayBest, 1e6), clears: num(rift.clears, 1e9) };
 }

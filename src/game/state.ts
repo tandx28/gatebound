@@ -4,7 +4,8 @@ import { applyDamage, type Circle } from "./combat";
 import { type ArmyOrder, type ClassId, PARRY, PLAYER, STATUS, TOTEM, VANGUARD, type EnemyKind, type Rank, type SkillId, type StatusId } from "./config";
 import type { Dungeon } from "./dungeon";
 import type { TownState } from "./hub";
-import type { Bounty, Streak } from "./bounties";
+import type { Bounty, Streak, Tally } from "./bounties";
+import type { Records } from "./records";
 import type { AffixId } from "./affixes";
 import type { Encounter } from "./encounters";
 import type { HeatId } from "./heat";
@@ -447,6 +448,20 @@ export interface Profile {
   bounties: Bounty[];
   /** Days in a row a bounty was claimed. */
   streak: Streak;
+  /** Cosmetics bought from the wandering merchant: "glow:ember", "aura:moss", "epithet:lamplit" (merchant.ts). */
+  cosmetics: string[];
+  /** The weapon glow, aura and epithet worn, by id within their kind; null for none. */
+  glow: string | null;
+  aura: string | null;
+  epithet: string | null;
+  /** Re-roll tokens held: each rolls new perks onto the weapon in hand. */
+  tokens: number;
+  /** Heat sigils held: the next gate cleared pays more for each one used. */
+  sigils: number;
+  /** Which of today's merchant offers (by index) are already bought. `day` is the day they were bought on. */
+  merchant: { day: number; bought: number[] };
+  /** Personal records not kept elsewhere (records.ts). */
+  records: Records;
   /** One-time hints already shown (ids from HINTS in hints.ts), so each appears once. */
   hintsSeen: string[];
   /** Show one-time hints at all. The System tab switches them off. */
@@ -459,13 +474,12 @@ export interface Profile {
   ultPick: PowerId | null;
   /** Heat modifiers picked on the Gates tab: in force in every gate entered from the board. */
   heatPick: HeatId[];
-  /** The highest heat cleared at each rank (0 = none). */
-  heatBest: Record<Rank, number>;
   /**
    * The Daily Rift: the day its first-clear bonus was last paid, the best
-   * time that day and ever (whole seconds, 0 = none), and clears in all.
+   * time that day (whole seconds, 0 = none), and clears in all. The best
+   * time ever, and the highest heat per rank, are in `records` (records.ts).
    */
-  rift: { day: number; dayBest: number; best: number; clears: number };
+  rift: { day: number; dayBest: number; clears: number };
 }
 
 export type Ending = "keeper" | "unwritten";
@@ -560,7 +574,9 @@ export const TEXT_SIZES = [1, 1.15, 1.3];
 export type Quality = "high" | "medium" | "low";
 export const QUALITIES: Quality[] = ["high", "medium", "low"];
 
-export type HubTab = "gates" | "trials" | "shop" | "supplies" | "gear" | "skills" | "hunter" | "bestiary" | "quests" | "story" | "echoes" | "system";
+export type HubTab = "gates" | "trials" | "shop" | "supplies" | "gear" | "skills" | "hunter" | "bestiary" | "quests" | "story" | "echoes" | "system"
+  /** The town's panels (loop.ts): reached from buildings and the town column, not the tab bar. */
+  | "bounties" | "merchant" | "lodge" | "trophies";
 export const HUB_TABS: HubTab[] = ["gates", "trials", "shop", "supplies", "gear", "skills", "hunter", "bestiary", "quests", "story", "echoes", "system"];
 
 /** Tabs on show: the Echoes tab appears once the class is earned. */
@@ -623,6 +639,8 @@ export interface World {
   pauseFocus: number;
   /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
   town: TownState | null;
+  /** Counters for the gate in progress that the bounties' twists and the records read (bounties.ts). */
+  tally: Tally;
   /** Dialogue and cutscene ids waiting for the next visit to the gate board. */
   pendingDialogue: string[];
   /** True when the profile changed and should be saved. */
@@ -871,7 +889,10 @@ export function hurtPlayer(w: World, amount: number, status?: StatusId): boolean
   const dmg = Math.round(amount * boost * guard);
   if (status) afflict(w, status);
   p.hp = applyDamage(p.hp, dmg);
-  if (dmg > 0) w.run.tookDamage = true;
+  if (dmg > 0) {
+    w.run.tookDamage = true;
+    w.tally.hits += 1;
+  }
   p.iframes = PLAYER.hurtIframes;
   p.hurtFlash = 0.25;
   w.shake = Math.max(w.shake, 10);

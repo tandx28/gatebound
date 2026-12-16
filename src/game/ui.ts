@@ -24,6 +24,8 @@ import { CUTSCENES, seenScenes } from "./cutscenes";
 import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
 import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
+import { loopButtons } from "./uiLoop";
+import { stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
 import { isCaller, visibleTabs, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
@@ -599,7 +601,7 @@ function riftRow(w: World): [string, string, boolean, string, string, string, st
   const plan = w.today > 0 ? riftPlan(w.today, w.player.prog.level) : null;
   const today = plan ? `Today, Rank ${plan.rank}: ${plan.heat.map((h) => HEATS[h].name).join(" + ")}, and a ${ENCOUNTERS[plan.encounter].name.toLowerCase()}.` : "A new rift opens every day.";
   const bonus = riftBonusOpen(pr, w.today) ? `First clear today: +${RIFT.marks} Ledger Marks and gold.` : "Today's bonus is claimed; times still count.";
-  const best = `Best ${pr.rift.best > 0 ? clock(pr.rift.best) : "none yet"}${pr.rift.day === w.today && pr.rift.dayBest > 0 ? `   ·   today ${clock(pr.rift.dayBest)}` : ""}`;
+  const best = `Best ${pr.records.rift > 0 ? clock(pr.records.rift) : "none yet"}${pr.rift.day === w.today && pr.rift.dayBest > 0 ? `   ·   today ${clock(pr.rift.dayBest)}` : ""}`;
   return ["gate:rift", "DAILY RIFT", riftUnlocked(pr) && plan !== null, `${RIFT.unlock} GATES`, today, `The same gate for every hunter today, timed. ${bonus}`, best];
 }
 
@@ -766,6 +768,8 @@ export function hubButtons(w: World): Button[] {
     });
     out.push(...settingsButtons(w, SYSTEM.a.labelX, SYSTEM.a.ctlX, SYSTEM.top, SYSTEM.b));
   }
+  // The town's panels and the column that reaches them (uiLoop.ts).
+  out.push(...loopButtons(w));
   return out;
 }
 
@@ -864,7 +868,8 @@ export function trackerEntries(pr: Profile): TrackerEntry[] {
   const q = pr.quests;
   const main = MAIN[q.main];
   if (main) out.push({ kind: "main", head: `MAIN QUEST  ${q.main + 1} / ${MAIN.length}`, text: main.title, have: Math.min(main.goal, q.progress[main.id] ?? 0), goal: main.goal });
-  const open = pr.bounties.filter((b) => !b.claimed);
+  // A weekly step waiting on the one before it is not yet something to work on.
+  const open = pr.bounties.filter((b) => !b.claimed && !stepLocked(pr, b));
   // Unfinished first: those are what the hunter is working on; a finished one still shows, to be claimed.
   const order = [...open.filter((b) => b.have < b.goal), ...open.filter((b) => b.have >= b.goal)];
   for (const b of order.slice(0, TRACKER_BOUNTIES)) {
