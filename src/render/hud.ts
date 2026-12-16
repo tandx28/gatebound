@@ -31,6 +31,7 @@ import { CUT, CUTSCENES, SKIP_HOLD } from "../game/cutscenes";
 import { activeQuests, MAIN, questProgress } from "../game/quests";
 import { CHAPTERS } from "../game/story";
 import { STAT_KEYS, STAT_NAMES, xpToNext, type StatKey } from "../game/stats";
+import { drawDarkness, drawGateVariety, drawHeatPanel } from "./hudHeat";
 import {
   bagPage,
   hubButtons,
@@ -1215,6 +1216,7 @@ function drawHub(ctx: Ctx, w: World): void {
   // The preview's panel first, so its own button is drawn on top of it.
   if (w.tab === "shop" || w.tab === "gear") drawPreview(ctx, w);
   for (const b of hubButtons(w)) drawButton(ctx, w, b);
+  if (w.tab === "gates") drawHeatPanel(ctx, w, mouse.x, mouse.y);
 
   ctx.textAlign = "center";
   if (w.tab === "quests") drawQuests(ctx, w);
@@ -1733,6 +1735,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     gloom.addColorStop(1, "rgba(2,3,8,0.62)");
     ctx.fillStyle = gloom;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawDarkness(ctx, w, project);
     drawWorldLabels(ctx, w, project);
     drawVitals(ctx, w);
     drawAilments(ctx, w);
@@ -1741,6 +1744,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     drawMinimap(ctx, w);
     drawBossBar(ctx, w);
     drawAlerts(ctx, w);
+    drawGateVariety(ctx, w, project, Math.max(74, alertsBottom));
     drawTip(ctx, w);
     drawHelp(ctx, w);
   }

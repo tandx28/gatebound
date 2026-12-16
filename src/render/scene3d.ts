@@ -30,6 +30,7 @@ import { ELEMENT, formOf, HAND_GLOW, lookOf, type WeaponLook } from "./weapons";
 import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/state";
 import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
+import { EncounterView } from "./encounterView";
 import { KINDS, type EnemyKind } from "../game/config";
 import { CUT, CUTSCENES, type ActorKind, type CutActor } from "../game/cutscenes";
 import { roomTheme, TRAPS, trapPhase } from "../game/rooms";
@@ -266,6 +267,8 @@ export class Scene3D {
   /** One swing shape per melee weapon type. */
   private sectors: Record<Exclude<WeaponType, "bow" | "staff">, DecalPool>;
   private effects!: Effects;
+  /** Elite rings, encounter props and the collapsing floor (encounterView.ts). */
+  private encounters!: EncounterView;
   /** A material for each look of the player's own shots: arrows, charged arrows, staff bolts. */
   private shotLooks = new Map<ShotLook, THREE.MeshBasicMaterial>();
   private arrowGeo = new THREE.CylinderGeometry(0.35, 0.35, 1, 6).rotateZ(Math.PI / 2);
@@ -384,6 +387,7 @@ export class Scene3D {
     };
     this.slashes = { dagger: slash("dagger"), sword: slash("sword"), spear: slash("spear") };
     this.effects = new Effects(this.scene);
+    this.encounters = new EncounterView(this.scene);
     // A soft gold bubble: a wireframe cage here read as a rendering fault.
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(36, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.wardShell.visible = false;
@@ -1100,6 +1104,7 @@ export class Scene3D {
     this.syncShots(w, alpha);
     this.syncDecals(w);
     this.effects.sync(w, dt, this.clock);
+    this.encounters.sync(w, this.clock, alpha);
     this.syncParticles(w);
 
     // Follow the player, but stop before showing much beyond the walls.
