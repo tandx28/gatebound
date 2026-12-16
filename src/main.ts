@@ -357,7 +357,8 @@ function frame(now: number): void {
   // Each stage is guarded on its own, so a fault in one cannot stop the others,
   // and the next frame is always scheduled.
   const elapsed = Math.min(0.1, (now - last) / 1000);
-  acc += elapsed;
+  // A moment of slow time as a gate's last foe falls (the view decides; the steps stay the same size).
+  acc += elapsed * scene.timeScale;
   last = now;
 
   try {

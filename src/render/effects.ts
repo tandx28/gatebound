@@ -1,9 +1,11 @@
 import * as THREE from "three";
-import { LINES, REDACTOR, ROOM } from "../game/config";
+import { CORPSE, KINDS, LINES, REDACTOR, ROOM } from "../game/config";
 import { itemDef, perksOf, type PerkId } from "../game/items";
 import type { Fx, World } from "../game/state";
 import { BOW } from "../game/items";
 import { SHOT_HUE } from "../game/allies";
+import type { Theme } from "../game/rooms";
+import { THEME_AIR, type Impact } from "./feel";
 
 /**
  * The 3D effects that go beyond marks on the floor: falling stars, rock
@@ -26,6 +28,7 @@ class Pool {
     private parent: THREE.Object3D,
     private geo: THREE.BufferGeometry,
     private additive = true,
+    private map: THREE.Texture | null = null,
   ) {}
 
   begin(): void {
@@ -40,6 +43,7 @@ class Pool {
         depthWrite: false,
         blending: this.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
         side: THREE.DoubleSide,
+        map: this.map,
       });
       m = new THREE.Mesh(this.geo, mat);
       m.frustumCulled = false;
@@ -63,8 +67,66 @@ class Pool {
 
   dispose(): void {
     this.geo.dispose();
+    this.map?.dispose();
     for (const m of this.items) (m.material as THREE.Material).dispose();
   }
+}
+
+/** A soft round spot, dark in the middle and gone at the edge: the shadow a figure casts close round its feet. */
+function softSpot(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.45, "rgba(255,255,255,0.75)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/** A beam of light: brightest a third of the way down, fading at both ends and at its sides. */
+function shaftFade(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  const v = ctx.createLinearGradient(0, 0, 0, 128);
+  v.addColorStop(0, "rgba(255,255,255,0)");
+  v.addColorStop(0.35, "rgba(255,255,255,1)");
+  v.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, 32, 128);
+  ctx.globalCompositeOperation = "destination-in";
+  const h = ctx.createLinearGradient(0, 0, 32, 0);
+  h.addColorStop(0, "rgba(255,255,255,0)");
+  h.addColorStop(0.5, "rgba(255,255,255,1)");
+  h.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = h;
+  ctx.fillRect(0, 0, 32, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+/** A short-lived shape set off by an impact, drawn until its time runs out. */
+interface Flare {
+  kind: "streak" | "ring" | "dust";
+  x: number;
+  y: number;
+  angle: number;
+  size: number;
+  t: number;
+  max: number;
+  color: number;
+}
+
+/** A shaft of light falling into the room from above. */
+interface Shaft {
+  x: number;
+  z: number;
+  width: number;
+  lean: number;
+  phase: number;
 }
 
 /** Small glowing points that rise, fall or drift: auras, ash, dust. Not part of the simulation. */
@@ -155,6 +217,17 @@ export class Effects {
   private darkDisc: Pool;
   private darkRing: Pool;
   private stone: Pool;
+  /** Soft shadows round every figure's feet, under the sun's own. */
+  private contact: Pool;
+  private shaftPool: Pool;
+  /** Soft additive spots: where a shaft meets the floor. */
+  private glowSpot: Pool;
+  private shafts: Shaft[] = [];
+  private air = 0xbfd0ff;
+  private dust = 0x68728c;
+  private flares: Flare[] = [];
+  /** Lighter effects when the quality setting is low. */
+  rich = true;
   private motes = new Motes(900);
   private seenCorpses = new WeakSet<object>();
   private stepClock = 0;
@@ -177,10 +250,34 @@ export class Effects {
     this.darkDisc = new Pool(this.group, new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), false);
     this.darkRing = new Pool(this.group, new THREE.RingGeometry(1, 5, 96).rotateX(-Math.PI / 2), false);
     this.stone = new Pool(this.group, new THREE.CylinderGeometry(1, 1.15, 1, 8), false);
+    this.contact = new Pool(this.group, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), false, softSpot());
+    this.glowSpot = new Pool(this.group, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), true, softSpot());
+    this.shaftPool = new Pool(this.group, new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), true, shaftFade());
+  }
+
+  /**
+   * A new room: lay out its shafts of light from the theme. Where they fall is
+   * visual only, so it uses Math.random, never the game's dice.
+   */
+  setRoom(theme: Theme | null): void {
+    this.air = THEME_AIR[theme ?? "hall"];
+    this.dust = new THREE.Color(this.air).multiplyScalar(0.55).getHex();
+    this.shafts = [];
+    if (!theme || theme === "gate") return;
+    const n = theme === "cavern" ? 2 : theme === "throne" ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      this.shafts.push({
+        x: ((i + 0.5) / n) * ROOM.w + (Math.random() - 0.5) * 160,
+        z: 140 + Math.random() * 420,
+        width: 60 + Math.random() * 70,
+        lean: 0.28 + Math.random() * 0.12,
+        phase: Math.random() * 10,
+      });
+    }
   }
 
   private pools(): Pool[] {
-    return [this.glowSphere, this.glowCone, this.glowBox, this.glowColumn, this.glowRing, this.glowDisc, this.glowDome, this.glowTri, this.glowSquare, this.darkBox, this.darkDisc, this.darkRing, this.stone];
+    return [this.glowSphere, this.glowCone, this.glowBox, this.glowColumn, this.glowRing, this.glowDisc, this.glowDome, this.glowTri, this.glowSquare, this.darkBox, this.darkDisc, this.darkRing, this.stone, this.contact, this.shaftPool, this.glowSpot];
   }
 
   dispose(): void {
@@ -190,8 +287,12 @@ export class Effects {
   }
 
   /** Draw every effect for this frame. `clock` is the view's own ever-rising time. */
-  sync(w: World, dt: number, clock: number): void {
+  sync(w: World, dt: number, clock: number, impacts: Impact[] = []): void {
     for (const p of this.pools()) p.begin();
+    this.drawContact(w);
+    this.drawAir(w, dt, clock);
+    for (const i of impacts) this.react(i);
+    this.drawFlares(dt);
     // A cutscene shows only its own actors: the hunter's auras, rings,
     // footprints, marks and loot beams wait until it ends.
     const scene = w.cutscene !== null;
@@ -203,7 +304,6 @@ export class Effects {
     if (scene) this.prints = [];
     else this.drawPlayer(w, dt, clock);
     this.drawCorpses(w);
-    this.drawSparks(w);
     // A trail of sparks behind staff bolts and charged arrows.
     for (const s of w.allyShots) {
       if (!s.look || s.look === "arrow" || s.look === "quill") continue;
@@ -583,6 +683,9 @@ export class Effects {
     if (p.moving && Math.hypot(p.x - this.lastPrint.x, p.y - this.lastPrint.y) > 34) {
       this.lastPrint = { x: p.x, y: p.y };
       this.prints.push({ x: p.x, y: p.y, a: p.facing, t: 1.6 });
+      // A little dust kicked up at each step, behind the foot.
+      const n = this.rich ? 3 : 1;
+      for (let i = 0; i < n; i++) this.motes.add(p.x + (Math.random() - 0.5) * 10, 3, p.y + (Math.random() - 0.5) * 10, -Math.cos(p.facing) * 25 + (Math.random() - 0.5) * 30, 18 + Math.random() * 22, -Math.sin(p.facing) * 25 + (Math.random() - 0.5) * 30, 0.5 + Math.random() * 0.3, 0x6a6458);
       if (this.prints.length > 24) this.prints.shift();
     }
     for (const f of this.prints) f.t -= dt;
@@ -595,33 +698,167 @@ export class Effects {
     }
   }
 
-  /** Sparks where a blow lands: seen when an enemy's hit flash starts. Drawn here so the game's own dice are never touched. */
-  private flashes = new WeakMap<object, number>();
-  private drawSparks(w: World): void {
-    for (const e of w.enemies) {
-      const before = this.flashes.get(e) ?? 0;
-      this.flashes.set(e, e.flash);
-      if (e.flash <= before || e.flash < 0.05) continue;
-      for (let i = 0; i < 8; i++) {
+  /**
+   * What a blow, a kill or a level gained looks like, beyond the flash on the
+   * figure itself: sparks where a blow lands (a crit adds a burst of bright
+   * streaks), a ring and embers where a foe falls, a heavy dust ring for a boss.
+   */
+  private react(i: Impact): void {
+    const spark = (n: number, speed: number, colors: number[], up = 120) => {
+      for (let k = 0; k < n; k++) {
         const a = Math.random() * Math.PI * 2;
-        const v = 120 + Math.random() * 200;
-        this.motes.add(e.x, 26 + Math.random() * 14, e.y, Math.cos(a) * v, 40 + Math.random() * 120, Math.sin(a) * v, 0.25 + Math.random() * 0.15, i % 3 === 0 ? 0xffffff : 0xffd8a0);
+        // Most sparks fly on through, away from the hunter.
+        const bias = i.dx !== 0 || i.dy !== 0 ? 0.6 : 0;
+        const vx = Math.cos(a) * (1 - bias) + i.dx * bias;
+        const vz = Math.sin(a) * (1 - bias) + i.dy * bias;
+        const v = speed * (0.5 + Math.random() * 0.8);
+        this.motes.add(i.x, 26 + Math.random() * 14, i.y, vx * v, 40 + Math.random() * up, vz * v, 0.22 + Math.random() * 0.18, colors[k % colors.length]);
+      }
+    };
+    const flare = (kind: Flare["kind"], size: number, max: number, color: number, angle = 0) => this.flares.push({ kind, x: i.x, y: i.y, angle, size, t: max, max, color });
+    switch (i.kind) {
+      case "hit":
+        spark(8, 260, [0xffffff, 0xffd8a0, 0xffd8a0]);
+        break;
+      case "crit": {
+        spark(this.rich ? 18 : 10, 380, [0xffffff, 0xffe9a0, 0xffd84a], 180);
+        // A star of sharp streaks, thrown along the line of the blow.
+        const base = Math.atan2(i.dy, i.dx);
+        const n = this.rich ? 7 : 4;
+        for (let k = 0; k < n; k++) flare("streak", 40 + Math.random() * 34, 0.14, k % 2 ? 0xffffff : 0xffd84a, base + (k / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.4);
+        flare("ring", 34, 0.16, 0xffe9a0);
+        break;
+      }
+      case "kill":
+        spark(12, 300, [0xffffff, 0xff9a50, 0xffd8a0]);
+        flare("ring", 46, 0.22, 0xffc080);
+        break;
+      case "boss":
+        spark(this.rich ? 40 : 20, 460, [0xffffff, 0xff8a3c, 0xffd84a], 260);
+        flare("ring", 170, 0.55, 0xffb060);
+        flare("dust", 220, 1.2, 0x6a5a50);
+        flare("ring", 90, 0.35, 0xffffff);
+        break;
+      case "hurt":
+        flare("ring", 40, 0.18, 0xff5a60);
+        break;
+      case "levelup": {
+        flare("ring", 140, 0.6, 0xffd84a);
+        flare("ring", 80, 0.4, 0xffffff);
+        // A climbing helix of gold, rising with the pillar.
+        for (let k = 0; k < 36; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const r = 30;
+          this.motes.add(i.x + Math.cos(a) * r, 6 + k * 3, i.y + Math.sin(a) * r, -Math.sin(a) * 50, 150 + k * 4, Math.cos(a) * 50, 1.1, k % 3 === 0 ? 0xffffff : 0xffd84a);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /** Streaks, rings and dust set off by impacts, until each runs out. */
+  private drawFlares(dt: number): void {
+    let kept = 0;
+    for (const f of this.flares) {
+      f.t -= dt;
+      if (f.t <= 0) continue;
+      this.flares[kept++] = f;
+      const k = f.t / f.max;
+      const u = 1 - k;
+      if (f.kind === "streak") {
+        const r0 = f.size * u * 0.5;
+        const r1 = f.size * (0.35 + 0.65 * Math.sqrt(u));
+        const c = Math.cos(f.angle);
+        const s = Math.sin(f.angle);
+        this.segment(this.glowBox, f.color, k, f.x + c * r0, 28, f.y + s * r0, f.x + c * r1, 30 + u * 8, f.y + s * r1, 2.6 * k + 0.6);
+      } else if (f.kind === "ring") {
+        const r = f.size * (0.35 + 0.65 * Math.sqrt(u));
+        const m = this.glowRing.next(f.color, 0.9 * k);
+        m.scale.set(r, 1, r);
+        m.position.set(f.x, 2.5, f.y);
+      } else {
+        // Dust thrown out low along the floor by something heavy coming down.
+        const r = f.size * (0.3 + 0.7 * Math.sqrt(u));
+        const m = this.darkRing.next(f.color, 0.35 * k);
+        m.scale.set(r / 5, 1, r / 5);
+        m.position.set(f.x, 1.8, f.y);
+        if (Math.random() < 0.6) {
+          const a = Math.random() * Math.PI * 2;
+          this.motes.add(f.x + Math.cos(a) * r, 6, f.y + Math.sin(a) * r, Math.cos(a) * 60, 20 + Math.random() * 30, Math.sin(a) * 60, 0.7, 0x8a7a6a);
+        }
+      }
+    }
+    this.flares.length = kept;
+    // Never let a storm of hits build an endless list.
+    if (this.flares.length > 160) this.flares.splice(0, this.flares.length - 160);
+  }
+
+  /** A soft dark spot under every figure, so each stands on the floor rather than floating over it. */
+  private drawContact(w: World): void {
+    if (w.mode !== "gate" && w.mode !== "select" && w.mode !== "cleared") return;
+    const spot = (x: number, y: number, r: number, a: number) => {
+      const m = this.contact.next(0x000000, a);
+      m.scale.set(r, 1, r);
+      m.position.set(x, 0.4, y);
+    };
+    const p = w.player;
+    if (!w.cutscene) spot(p.x, p.y, 20 - (p.dashT > 0 ? 4 : 0), 0.55);
+    for (const e of w.enemies) if (e.state !== "vanish") spot(e.x, e.y, e.radius * 1.45, e.state === "leap" ? 0.3 : 0.55);
+    for (const a of w.allies) spot(a.x, a.y, a.radius * 1.4, 0.45);
+    for (const c of w.corpses) spot(c.x, c.y, c.radius * 1.5, 0.45 * Math.min(1, c.t / CORPSE.sink));
+  }
+
+  /** Shafts of light from above and the dust that hangs in them. */
+  private drawAir(w: World, dt: number, clock: number): void {
+    if (!this.rich || w.mode !== "gate" || w.cutscene) return;
+    for (const s of this.shafts) {
+      const breathe = 0.75 + 0.25 * Math.sin(clock * 0.6 + s.phase);
+      const m = this.shaftPool.next(this.air, 0.16 * breathe);
+      const h = 520;
+      m.scale.set(s.width, h, 1);
+      // Leaning in from the upper left, the way the sun's key light falls.
+      // Hung from its top, which stands up and to the left of where it lands at (x, z).
+      m.position.set(s.x - Math.sin(s.lean) * h, Math.cos(s.lean) * h, s.z);
+      m.rotation.set(0, 0, s.lean);
+      // A pale pool where it meets the floor.
+      const pool = this.glowSpot.next(this.air, 0.07 * breathe);
+      pool.scale.set(s.width * 1.1, 1, s.width * 0.7);
+      pool.position.set(s.x, 0.8, s.z);
+      // Dust turning slowly in the beam.
+      if (Math.random() < dt * 14) {
+        // Kept low: a mote high up sits close to the camera and swells into a blot.
+        const k = Math.random() * 0.3;
+        this.motes.add(s.x - Math.sin(s.lean) * h * k + (Math.random() - 0.5) * s.width * 0.6, 10 + Math.cos(s.lean) * h * k, s.z + (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 8, -3 + Math.random() * 6, (Math.random() - 0.5) * 8, 3 + Math.random() * 2, this.dust);
       }
     }
   }
 
-  /** Each fallen enemy gives off a puff of ash and embers as it goes. */
+  /** Each fallen enemy gives off a puff of ash and embers as it goes, then crumbles into embers as it sinks. */
   private drawCorpses(w: World): void {
     for (const c of w.corpses) {
-      if (this.seenCorpses.has(c)) continue;
-      this.seenCorpses.add(c);
       const ink = c.kind === "redactor";
-      const n = 14 + Math.round(c.radius);
-      for (let i = 0; i < n; i++) {
+      const boss = KINDS[c.kind].boss;
+      if (!this.seenCorpses.has(c)) {
+        this.seenCorpses.add(c);
+        const n = 14 + Math.round(c.radius);
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * c.radius;
+          this.motes.add(c.x + Math.cos(a) * r, 6 + Math.random() * 30, c.y + Math.sin(a) * r, Math.cos(a) * 30, 40 + Math.random() * 60, Math.sin(a) * 30, 1 + Math.random() * 0.8, ink ? 0xd8d8e0 : Math.random() < 0.3 ? 0xff7a2a : 0x6a5a50);
+        }
+      }
+      // Embers lift off the body all the while it burns out; most as it sinks.
+      const sinking = c.t < CORPSE.sink + 0.3;
+      const rate = (boss ? 5 : 1.4) * (sinking ? 1 : 0.35) * (this.rich ? 1 : 0.5);
+      for (let i = 0; i < rate; i++) {
+        if (Math.random() > rate - i) break;
         const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * c.radius;
-        this.motes.add(c.x + Math.cos(a) * r, 6 + Math.random() * 30, c.y + Math.sin(a) * r, Math.cos(a) * 30, 40 + Math.random() * 60, Math.sin(a) * 30, 1 + Math.random() * 0.8, ink ? 0xd8d8e0 : Math.random() < 0.3 ? 0xff7a2a : 0x6a5a50);
+        const r = Math.random() * c.radius * 0.9;
+        this.motes.add(c.x + Math.cos(a) * r, 4 + Math.random() * c.radius * 1.6, c.y + Math.sin(a) * r, (Math.random() - 0.5) * 20, 50 + Math.random() * 70, (Math.random() - 0.5) * 20, 0.6 + Math.random() * 0.6, ink ? 0xe8e8f0 : Math.random() < 0.6 ? 0xff7a2a : 0xffc070);
       }
     }
   }
+
 }

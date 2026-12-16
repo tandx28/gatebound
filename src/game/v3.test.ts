@@ -316,6 +316,24 @@ describe("stagger and the fallen", () => {
     run(w, c, CORPSE.time + 0.1);
     expect(w.corpses.length).toBe(0);
   });
+
+  it("a gate's boss leaves its body to collapse even as the fight is cleared away", () => {
+    const w = createWorld(seeded(5));
+    enterGate(w, "E");
+    w.cutscene = null;
+    const c = new FakeControls();
+    const boss = w.dungeon!.rooms.find((r) => r.kind === "boss")!;
+    enterRoom(w, boss.id, null);
+    w.cutscene = null;
+    w.enemies = [];
+    const b = add(w, "warden", 60, 0, 1);
+    b.boss = true;
+    const minion = add(w, "swarmer", -80, 0);
+    b.hp = 0;
+    run(w, c, 0.1);
+    expect(w.enemies).not.toContain(minion);
+    expect(w.corpses.map((k) => k.kind)).toEqual(["warden"]);
+  });
 });
 
 describe("army orders", () => {
