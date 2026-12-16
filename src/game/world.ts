@@ -128,6 +128,7 @@ import {
   usePotion,
 } from "./profile";
 import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
+import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
 import { hoveredItem, keysButtons, hubButtons, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
@@ -395,6 +396,8 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.encounter = null;
   w.rift = null;
   w.mode = "gate";
+  // The plaza is left behind; it is built afresh on the way back.
+  w.town = null;
   w.menu = "none";
   w.clearT = 0;
   w.texts = [];
@@ -513,6 +516,8 @@ export function endPractice(w: World): void {
   toSelect(w);
   w.player.ultCd = back.cd;
   w.tab = tab === "shop" ? "shop" : "gear";
+  // Back to the board the showcase was opened from.
+  if (w.town) w.town.boardOpen = true;
 }
 
 /** The hunter stands still in the showcase, facing the first target. */
@@ -820,10 +825,10 @@ export function toSelect(w: World): void {
   w.texts = [];
   w.particles = [];
   resetPlayer(w.player);
-  w.player.x = ROOM.w / 2;
-  w.player.y = ROOM.h / 2;
   w.tab = "gates";
   restock(w);
+  // Back out of the gate portal into the plaza.
+  enterTown(w, besidePortal());
   nextDialogue(w);
 }
 
@@ -1968,19 +1973,32 @@ function stepStatus(w: World, input: Controls): void {
 /**
  * Gate board input. Dialogue comes first and blocks everything else.
  * Otherwise: click a button, press 1-3 on the gates tab, or Q/E to change tab.
+ * In the plaza (w.town) the board is up only when opened; until then the
+ * hunter walks it (town.ts).
  */
-function stepSelect(w: World, input: Controls): void {
+function stepSelect(w: World, input: Controls, dt: number): void {
   syncDay(w);
   nextDialogue(w);
+  stepTownLife(w, dt);
   const clicked = input.consume("Mouse0");
   // A missed daily quest is paid for before anything else, then a gate break.
   if (!w.dialogue && w.profile.penaltyPending) return enterPenalty(w);
   if (!w.dialogue && w.profile.breakPending) return enterBreak(w);
   if (w.dialogue) {
     if (input.consume("Escape")) advanceDialogue(w, true);
-    else if (clicked || input.consume("Space", "Enter")) advanceDialogue(w, false);
+    else if (clicked || input.consume("Space", "Enter") || (w.town !== null && input.consume("KeyE"))) advanceDialogue(w, false);
     return;
   }
+  // In the plaza the hunter walks until the board is opened.
+  const town = stepTown(w, input, dt, clicked);
+  if (town === "done") return;
+  if (town) {
+    act(w, town);
+    // R could not go back in (no key left, say): show the gates instead.
+    if (w.mode === "select") openBoard(w, "gates");
+    return;
+  }
+  if (w.tab === "story") markStoryRead(w);
 
   const hovered = hoveredItem(w, input.mouseX, input.mouseY);
   if (hovered) w.hoverItem = hovered;
@@ -2001,7 +2019,11 @@ function stepSelect(w: World, input: Controls): void {
     w.tab = tabs[(Math.max(0, tabs.indexOf(w.tab)) + turn + tabs.length) % tabs.length];
     w.hoverItem = null;
   }
-  if (!action) return;
+  if (action) act(w, action);
+}
+
+/** Carry out a board action; one that opens a gate goes in. */
+function act(w: World, action: string): void {
   // Heat toggles and the Daily Rift (heat.ts, rift.ts).
   if (action.startsWith("heat:")) {
     const id = action.slice(5);
@@ -2010,10 +2032,15 @@ function stepSelect(w: World, input: Controls): void {
     w.dirty = true;
     return;
   }
-  if (action === "gate:rift") return enterRift(w);
+  if (action === "gate:rift") {
+    if (!riftUnlocked(w.profile)) return;
+    rememberGate(w, action);
+    return enterRift(w);
+  }
   // Seeing a mythic's ultimate: off to the practice room.
   if (action.startsWith("ultsee:")) return enterPractice(w, action.slice(7) as PowerId);
   const enter = hubAction(w, action);
+  if (enter) rememberGate(w, action);
   if (enter === "key") enterKeyGate(w);
   else if (enter === "rite") enterRite(w);
   else if (enter === "tower") enterTower(w);
@@ -2030,6 +2057,7 @@ function stepTitle(w: World, input: Controls): void {
   if (!clicked && !input.consume("Enter", "Space")) return;
   w.mode = w.afterTitle === "gate" && w.dungeon ? "gate" : "select";
   w.menu = "none";
+  if (w.mode === "select" && !w.town) enterTown(w);
   sfx(w, "chime");
 }
 
@@ -2152,7 +2180,8 @@ export function step(w: World, input: Controls, dt: number): void {
 
   // The status window and the pause menu stop everything behind them.
   const canMenu = (w.mode === "gate" || w.mode === "select") && w.menu !== "pause" && w.menu !== "keys";
-  if (canMenu && input.consume("KeyC", "Tab")) w.menu = w.menu === "status" ? "none" : "status";
+  // In the plaza Tab is the board's key; C still opens the status window.
+  if (canMenu && (w.town && w.mode === "select" ? input.consume("KeyC") : input.consume("KeyC", "Tab"))) w.menu = w.menu === "status" ? "none" : "status";
   if (w.menu === "status") {
     if (input.consume("Escape")) w.menu = "none";
     else stepStatus(w, input);
@@ -2173,7 +2202,7 @@ export function step(w: World, input: Controls, dt: number): void {
 
   stepEffects(w, dt);
 
-  if (w.mode === "select") return stepSelect(w, input);
+  if (w.mode === "select") return stepSelect(w, input, dt);
   if (w.mode === "dead" || w.mode === "cleared") {
     if (input.consume("Enter", "KeyR")) toSelect(w);
     return;

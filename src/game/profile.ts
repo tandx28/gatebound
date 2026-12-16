@@ -165,6 +165,8 @@ export function newProfile(): Profile {
     heatPick: [],
     heatBest: newHeatBest(),
     rift: { day: 0, dayBest: 0, best: 0, clears: 0 },
+    lastGate: null,
+    storyRead: 0,
   };
 }
 

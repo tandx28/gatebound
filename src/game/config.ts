@@ -696,3 +696,16 @@ export const PACT = { dealt: 1.4, taken: 1.3, heal: 0.06, dash: 0.5 };
 
 /** The Daily Rift: one seeded gate a day, two heat modifiers from the day, a bonus for the first clear. */
 export const RIFT = { unlock: 3, gold: 300, marks: 5, heat: 2 };
+
+/**
+ * The plaza of Veyra between gates (hub.ts holds the layout, town.ts the rules).
+ * `edge`: how close to the plaza's border the hunter may walk.
+ * `talkReach`: how close to Mara or Dov the E prompt is theirs.
+ * `faceReach`: within this they turn to watch the hunter.
+ * `folkSpeed`: townsfolk stroll, well below a hunter's pace.
+ * `folk` / `folkPerRank` / `folkMax`: how many walk the plaza at Rank E, how
+ * many more each rank brings, and the most there will ever be.
+ * `arrive`: how close an auto-walk must get to its point to count as there.
+ * `beside`: how far from the gate portal's ring the hunter steps out after a gate.
+ */
+export const TOWNLIFE = { edge: 40, talkReach: 80, faceReach: 260, folkSpeed: 55, folk: 6, folkPerRank: 1, folkMax: 10, arrive: 8, beside: 40, personRadius: 16 };

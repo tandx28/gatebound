@@ -447,6 +447,10 @@ export interface Profile {
   bounties: Bounty[];
   /** Days in a row a bounty was claimed. */
   streak: Streak;
+  /** The last gate entered from the board (a hubAction id such as "gate:C" or "gate:tower"), for R in town; null if none. */
+  lastGate: string | null;
+  /** How many replayable scenes the Story tab listed when last looked at; more than this badges the notice board. */
+  storyRead: number;
   /** The ultimate the hunter chose for Y, when more than one worn mythic has one. */
   ultPick: PowerId | null;
   /** Heat modifiers picked on the Gates tab: in force in every gate entered from the board. */
