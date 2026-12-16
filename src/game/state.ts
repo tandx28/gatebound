@@ -615,6 +615,8 @@ export interface GateSnapshot {
   mana: number;
   /** Heat in force when it was saved. Absent in older saves: none. */
   heat?: HeatId[];
+  /** Its surprise encounter when saved (raw; encounters.ts resumeEncounter rebuilds it). Absent in older saves: none. */
+  encounter?: unknown;
 }
 
 export interface World {

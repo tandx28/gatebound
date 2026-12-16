@@ -311,3 +311,32 @@ describe("encounters stay inside the room", () => {
     }
   });
 });
+
+describe("an encounter across a reload", () => {
+  it("comes back with the saved gate; a pact stays, a run in a cleared room is over", async () => {
+    const { parseSave, toSave } = await import("./save");
+    const { resumeGate } = await import("./world");
+    const { w } = at("altar", 7);
+    const enc = w.encounter!;
+    enc.pact = PACT_IDS[0];
+    enc.stage = "offer";
+    const data = parseSave(JSON.parse(JSON.stringify(toSave(w))))!;
+    expect(data.gate).toBeTruthy();
+    const back = createWorld(seeded(9));
+    resumeGate(back, data.gate!);
+    expect(back.encounter?.kind).toBe("altar");
+    expect(back.encounter?.pact).toBe(PACT_IDS[0]);
+    expect(back.encounter?.stage).toBe("offer");
+
+    // A vault mid-waves in a room not yet cleared waits to be met again.
+    const v = at("vault", 11).w;
+    v.encounter!.stage = "hold";
+    const room = v.dungeon!.rooms.find((r) => r.id === v.encounter!.roomId)!;
+    room.cleared = false;
+    const vd = parseSave(JSON.parse(JSON.stringify(toSave(v))))!;
+    expect(vd.gate?.encounter && (vd.gate.encounter as { stage: string }).stage).toBe("waiting");
+
+    // Junk never gets in.
+    expect(parseSave({ ...JSON.parse(JSON.stringify(toSave(w))), gate: { ...JSON.parse(JSON.stringify(toSave(w))).gate, encounter: { kind: "__proto__" } } })?.gate?.encounter).toBeNull();
+  });
+});

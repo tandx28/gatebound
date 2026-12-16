@@ -25,6 +25,7 @@ import {
 } from "./items";
 import { newProfile, newRun, refreshDerived, SPECIALS } from "./profile";
 import { cleanHeat, parseHeatFields } from "./heat";
+import { resumeEncounter } from "./encounters";
 import { MAIN, OLD_MAIN, SIDE } from "./quests";
 import type { GateSnapshot, Profile, World } from "./state";
 import { BASE_STAT, LEVEL_CAP, newProgress, STAT_KEYS, type Progress } from "./stats";
@@ -138,6 +139,7 @@ function parseGate(raw: unknown): GateSnapshot | null {
     hp: int(raw.hp, 1, 1e6, 1),
     mana: int(raw.mana, 0, 1e6, 0),
     heat: cleanHeat(raw.heat),
+    encounter: resumeEncounter(raw.encounter, dungeon.rooms),
   };
 }
 

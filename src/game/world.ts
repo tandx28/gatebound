@@ -134,7 +134,7 @@ import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } fro
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
 import { hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
-import { encounterAllowed, encounterHolds, onDeath, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
+import { encounterAllowed, encounterHolds, onDeath, resumeEncounter, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
 import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heatTotal, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
 import { riftPlan, riftUnlocked } from "./rift";
 
@@ -792,6 +792,7 @@ export function snapshotGate(w: World): GateSnapshot | null {
       hp: w.player.hp,
       mana: w.player.mana,
       heat: w.heat,
+      encounter: w.encounter,
     }),
   );
 }
@@ -803,6 +804,8 @@ export function resumeGate(w: World, snap: GateSnapshot): void {
   w.bossDead = snap.bossDead;
   w.heat = cleanHeat(snap.heat);
   setGateHeat(w, heatTotal(w.heat));
+  // The encounter comes back before the room is entered, so one waiting there is met.
+  w.encounter = resumeEncounter(snap.encounter, snap.dungeon.rooms);
   enterRoom(w, snap.roomId, null);
   w.player.hp = Math.max(1, Math.min(w.player.d.maxHp, snap.hp));
   w.player.mana = Math.max(0, Math.min(w.player.d.maxMana, snap.mana));

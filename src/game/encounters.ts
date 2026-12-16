@@ -526,3 +526,37 @@ export function escapePoint(w: World): { x: number; y: number } | null {
   if (!enc || enc.kind !== "thief" || enc.stage !== "active" || enc.roomId !== w.roomId) return null;
   return { x: clamp(enc.x, 0, ROOM.w), y: clamp(enc.y, 0, ROOM.h) };
 }
+
+/**
+ * The encounter as a saved gate should carry it: rebuilt field by field from
+ * untrusted input, or null. A gate resumes at the start of its room with the
+ * room's enemies gone, so anything mid-run starts again: an encounter whose
+ * room was already cleared and that was not simply waiting for E is over; one
+ * in an uncleared room waits to be met again. A pact taken stays in force.
+ */
+export function resumeEncounter(raw: unknown, rooms: { id: number; cleared: boolean }[]): Encounter | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.kind !== "string" || !(ENCOUNTER_KINDS as string[]).includes(r.kind)) return null;
+  const room = rooms.find((x) => x.id === r.roomId);
+  if (!room) return null;
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  const kind = r.kind as EncounterKind;
+  const was = typeof r.stage === "string" ? r.stage : "done";
+  const stage: Encounter["stage"] = was === "done" ? "done" : was === "offer" ? "offer" : room.cleared ? "done" : "waiting";
+  const pact = typeof r.pact === "string" && (PACT_IDS as string[]).includes(r.pact) ? (r.pact as PactId) : null;
+  return {
+    kind,
+    roomId: room.id,
+    stage,
+    t: 0,
+    wave: 0,
+    x: num(r.x, 0, ROOM.w, ROOM.w / 2),
+    y: num(r.y, 0, ROOM.h, ROOM.h / 2),
+    offer: Math.floor(num(r.offer, 0, kind === "altar" ? PACT_IDS.length - 1 : WARES.length - 1, 0)),
+    pact,
+    mimic: r.mimic === true,
+    name: typeof r.name === "string" && RIVALS.includes(r.name) ? r.name : RIVALS[0],
+    tiles: [],
+  };
+}

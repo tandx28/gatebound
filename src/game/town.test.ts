@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Controls } from "../engine/input";
 import { seeded } from "../engine/rng";
 import { STEP, TOWNLIFE } from "./config";
-import { CUTSCENES, MAX_SCENE, sceneLength, seenScenes, SKIP_HOLD } from "./cutscenes";
+import { CUTSCENES, MAX_SCENE, roomStaged, sceneLength, seenScenes, SKIP_HOLD } from "./cutscenes";
 import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_SPAWN } from "./hub";
 import { applySave, parseSave, toSave } from "./save";
 import type { World } from "./state";
@@ -480,5 +480,17 @@ describe("R with nothing to go back into", () => {
     expect(w.mode).toBe("select");
     expect(w.town!.boardOpen).toBe(true);
     expect(w.tab).toBe("gates");
+  });
+});
+
+describe("which stage a scene plays on", () => {
+  it("plays room scenes in the bare room even in town, and town scenes in the plaza", () => {
+    const cs = (id: string) => ({ cutscene: { id, beat: 0, t: 0, hold: 0, flash: 0 } as never });
+    expect(roomStaged({ cutscene: null })).toBe(false);
+    expect(roomStaged(cs("town_intro"))).toBe(false);
+    const roomScene = Object.keys(CUTSCENES).find((id) => CUTSCENES[id].stage !== "town");
+    expect(roomScene).toBeDefined();
+    expect(roomStaged(cs(roomScene as string))).toBe(true);
+    expect(roomStaged(cs("__proto__"))).toBe(true);
   });
 });

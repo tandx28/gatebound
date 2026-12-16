@@ -5,6 +5,7 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, type BuildingId, type PortalId } 
 import { itemDef } from "../game/items";
 import { isCaller, type World } from "../game/state";
 import { PORTAL_RULES } from "../game/town";
+import { roomStaged } from "../game/cutscenes";
 import { cityCopy, cityReady, citySource } from "./cityModels";
 import { flame } from "./fire";
 import { modelRig, modelsReady, townRig } from "./models";
@@ -340,7 +341,7 @@ export class TownView {
    * room's own torches are set, so the town's lighting wins while it shows.
    */
   sync(w: World, dt: number, clock: number, alpha: number, L: TownLights, target: THREE.Vector3): boolean {
-    if (!w.town) {
+    if (!w.town || roomStaged(w)) {
       if (this.active) this.leave(L);
       return false;
     }

@@ -1,5 +1,6 @@
 import type { Controls } from "../engine/input";
 import type { EnemyKind } from "./config";
+import { has } from "./items";
 import { MAIN } from "./quests";
 import { sfx, type FxShow, type Profile, type World } from "./state";
 
@@ -1033,4 +1034,15 @@ export function stepCutscene(w: World, input: Controls, dt: number): void {
   if (cs.beat >= scene.beats.length) return endCutscene(w);
   sfx(w, "tick");
   applyBeat(w, scene.beats[cs.beat]);
+}
+
+/**
+ * True while a cutscene staged in a dungeon room plays (every scene but the
+ * town ones). The view then shows the bare room, not the plaza, even when the
+ * hunter is in town: the scene's points are room points.
+ */
+export function roomStaged(w: { cutscene: CutsceneState | null }): boolean {
+  if (!w.cutscene) return false;
+  const c = has(CUTSCENES, w.cutscene.id) ? CUTSCENES[w.cutscene.id] : null;
+  return !c || c.stage !== "town";
 }
