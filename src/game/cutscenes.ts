@@ -70,6 +70,11 @@ export interface Cutscene {
   title: string;
   /** The chapter it belongs to, 1 to 6. */
   chapter: number;
+  /**
+   * Where it is played: the bare stage (a dungeon room, the default) or the
+   * plaza of Veyra, whose points are town coordinates (hub.ts).
+   */
+  stage?: "room" | "town";
   beats: Beat[];
 }
 
@@ -187,6 +192,57 @@ export const CUTSCENES: Record<string, Cutscene> = {
         focus: [700, 465],
         zoom: 1.8,
         cues: [{ a: "hunter", pose: "idle", face: [700, 900] }],
+      },
+    ],
+  },
+
+  // The first evening in the plaza: Mara walks the hunter out of the
+  // Association and points out the square. Played in the town itself.
+  town_intro: {
+    id: "town_intro",
+    title: "The Square at Dusk",
+    chapter: 1,
+    stage: "town",
+    beats: [
+      {
+        dur: 4,
+        speaker: "",
+        text: "The Association's doors open on the square. Someone is lighting the lanterns, one by one.",
+        focus: [1200, 420],
+        zoom: 1.1,
+        pan: [1200, 520],
+        cues: [
+          { a: "hunter", kind: "player", at: [1170, 330], to: [1170, 540] },
+          { a: "mara", kind: "mara", at: [1235, 320], to: [1240, 530] },
+          { a: "dov", kind: "dov", at: [470, 560], face: [440, 480] },
+        ],
+      },
+      {
+        dur: 4.5,
+        speaker: MARA,
+        text: "This is Veyra. Everything a hunter needs is on this square, and most of what one doesn't.",
+        focus: [1200, 560],
+        zoom: 1,
+        cues: [{ a: "mara", face: [1170, 540] }, { a: "hunter", face: [1240, 530] }],
+      },
+      {
+        dur: 4.5,
+        speaker: MARA,
+        text: "The smithy is west; Dov lives there, near enough. The shrine is east. Don't ask me what it does. I only file it.",
+        focus: [800, 560],
+        zoom: 0.8,
+        pan: [1600, 560],
+        cues: [{ a: "mara", face: [440, 480] }, { a: "dov", face: [1240, 530] }],
+      },
+      {
+        dur: 4.5,
+        speaker: MARA,
+        text: "The portal in the middle is where the work is. Walk in when you want a gate. Walk back out when you want to stop.",
+        focus: [1200, 680],
+        zoom: 1,
+        cues: [{ a: "mara", face: [1200, 700] }, { a: "hunter", face: [1200, 700] }],
+        fx: [{ kind: "ring", at: [1200, 700], radius: 70, color: "#5ee6ff", dur: 2 }],
+        sound: "portal",
       },
     ],
   },
@@ -873,6 +929,7 @@ export function seenScenes(profile: Profile): string[] {
   const done = new Set(MAIN.slice(0, profile.quests.main).map((q) => q.id));
   return Object.keys(CUTSCENES).filter((id) => {
     if (id === "intro") return profile.introSeen;
+    if (id === "town_intro") return profile.scenesSeen.includes(id);
     // An ending once reached leaves its title behind, whatever has been begun again since.
     if (id === "end_keeper") return profile.ending === "keeper" || profile.titles.includes("keeper");
     if (id === "end_unwritten") return profile.ending === "unwritten" || profile.titles.includes("unwritten");

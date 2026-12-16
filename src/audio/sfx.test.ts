@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SKILL_IDS, SKILL_SOUND } from "../game/config";
 import { clampLevel, duckLevel, MAX_VOICES, mergeDuck, variation, VoiceLimiter } from "./mixer";
+import { FakeContext } from "./fakeAudio";
 import { recipeOf, RECIPES, SOUND_IDS, Sfx } from "./sfx";
 
 const GAME = new URL("../game/", import.meta.url);
@@ -170,5 +171,61 @@ describe("voice limiting", () => {
     for (let i = 0; i < 50; i++) if (v.allow("hit", 1, 0.14, { gap: 0.03, max: 5 })) started += 1;
     expect(started).toBe(1);
     expect(MAX_VOICES).toBeGreaterThan(8);
+  });
+});
+
+describe("the town's sounds, rendered into a recording stand-in", () => {
+  const HUB = ["portal", "bounty", "marks", "hint", "heat", "talk", "step_town"];
+
+  /** Plays a recipe into the fake context; returns it and the sum of every voice's peak level. */
+  function render(id: string): { ctx: FakeContext; level: number } {
+    const ctx = new FakeContext();
+    const out = ctx.createGain();
+    RECIPES[id].play({ ctx: ctx as unknown as AudioContext, out: out as unknown as AudioNode, t: 0, noise: { duration: 1.5 } as AudioBuffer, p: 1 });
+    const level = ctx.gains().filter((g) => g !== out).reduce((s, g) => s + g.gain.peak(), 0);
+    return { ctx, level };
+  }
+
+  it("every recipe writes only finite values, and every source it starts also stops", () => {
+    for (const id of SOUND_IDS) {
+      const { ctx } = render(id);
+      for (const v of ctx.allValues()) expect(Number.isFinite(v), id).toBe(true);
+      for (const s of ctx.sources()) {
+        expect(s.started, id).not.toBeNull();
+        expect(s.stopped, id).toBeGreaterThan(s.started!);
+        // The town's sounds ring no longer than the voice limiter counts them for, give or take a tail.
+        if (HUB.includes(id)) expect(s.stopped!, id).toBeLessThanOrEqual(RECIPES[id].dur + 0.1);
+      }
+    }
+  });
+
+  it("sit at the level of the menu sounds, well under the combat sounds", () => {
+    const hit = render("hit").level;
+    for (const id of HUB) {
+      const { level } = render(id);
+      expect(level, id).toBeGreaterThan(0.05);
+      expect(level, id).toBeLessThan(0.6);
+      expect(level, id).toBeLessThan(hit);
+    }
+    // Footsteps repeat a few times a second: quieter than a menu click.
+    expect(render("step_town").level).toBeLessThanOrEqual(render("click").level);
+  });
+
+  it("rewards stay in tune; footsteps and speech vary; none of them ducks the music", () => {
+    for (const id of ["portal", "bounty", "marks", "hint"]) expect(RECIPES[id].cents ?? 0, id).toBe(0);
+    for (const id of ["step_town", "talk"]) {
+      expect(RECIPES[id].cents ?? 0, id).toBeGreaterThan(0);
+      expect(RECIPES[id].max ?? 4, id).toBeLessThanOrEqual(2);
+    }
+    for (const id of HUB) expect(RECIPES[id].duck, id).toBeUndefined();
+  });
+
+  it("a run of footsteps faster than a walk is thinned by the limiter", () => {
+    const r = RECIPES.step_town;
+    const v = new VoiceLimiter();
+    let started = 0;
+    for (let i = 0; i < 20; i++) if (v.allow("step_town", i * 0.05, r.dur, { gap: r.gap!, max: r.max! })) started += 1;
+    expect(started).toBeLessThanOrEqual(7);
+    expect(started).toBeGreaterThanOrEqual(5);
   });
 });
