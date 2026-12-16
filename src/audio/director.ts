@@ -7,7 +7,7 @@ import type { SongKind } from "./compose";
  * which scene, how intense, and which song. Pure, so it can be tested.
  */
 
-export type Scene = "title" | "board" | "gate" | "boss" | "penalty" | "rest";
+export type Scene = "title" | "board" | "gate" | "boss" | "penalty" | "rest" | "town" | "townboard";
 export type Layer = "pad" | "bass" | "drums" | "arp" | "snare" | "lead" | "boss";
 export const LAYERS: Layer[] = ["pad", "bass", "drums", "arp", "snare", "lead", "boss"];
 
@@ -27,8 +27,18 @@ export function dungeonSeed(d: Dungeon): number {
   return (h % 100000) + 10;
 }
 
+/** The town has a few tunes and plays one per calendar day, so the plaza does not wear thin over weeks. */
+export const TOWN_SEEDS = [601, 602, 603];
+
 export function musicState(w: World): MusicState {
   if (w.mode === "title") return { scene: "title", intensity: 0, seed: 1, kind: "calm" };
+  if (w.mode === "select" && w.town) {
+    // The board opened in town keeps the town's song, thinned, rather than
+    // cross-fading to another: the board opens and shuts every few seconds
+    // there (E at a door, Tab), and a song swapping each time would grate.
+    const seed = TOWN_SEEDS[Math.abs(Math.floor(w.today)) % TOWN_SEEDS.length];
+    return { scene: w.town.boardOpen ? "townboard" : "town", intensity: 0, seed, kind: "town" };
+  }
   if (w.mode === "select") return { scene: "board", intensity: 0, seed: 2, kind: "calm" };
 
   const seed = w.dungeon ? dungeonSeed(w.dungeon) : 3;
@@ -70,6 +80,11 @@ export function layerGains(scene: Scene, intensity: number): Record<Layer, numbe
       return { ...off, pad: 0.7, arp: 0.4, bass: 0.3 };
     case "rest":
       return { ...off, pad: 0.5 };
+    case "town":
+      return { ...off, pad: 0.6, bass: 0.6, arp: 0.55, drums: 0.6, lead: 0.9 };
+    case "townboard":
+      // Under the board: the percussion rests and the lute steps back, so reading is calm.
+      return { ...off, pad: 0.6, bass: 0.5, arp: 0.5, lead: 0.3 };
     case "boss":
       return { pad: 0.6, bass: 1, drums: 1, arp: 0.8, snare: 1, lead: ramp(intensity, 0.55, 0.85), boss: 1 };
     case "penalty":

@@ -164,6 +164,8 @@ export function newProfile(): Profile {
     streak: { day: "", count: 0 },
     hintsSeen: [],
     hints: true,
+    lastGate: null,
+    storyRead: 0,
   };
 }
 

@@ -113,10 +113,11 @@ describe("one-time hints", () => {
   it("the town hint shows only with the board closed, and bounties only when one is open", () => {
     const w = createWorld(seeded(3));
     w.profile.hintsSeen = HINTS.map((h) => h.id).filter((id) => id !== "town" && id !== "bounty");
-    w.town = { boardOpen: true, near: null, people: [], age: 0 };
+    w.town = { boardOpen: true, near: null, people: [], age: 0, talk: null, at: null, target: null, goal: null, inPortal: null, talks: { mara: 0, dov: 0 } };
+    const town = w.town;
     stepHints(w, STEP);
     expect(w.hint).toBeNull();
-    w.town.boardOpen = false;
+    town.boardOpen = false;
     stepHints(w, STEP);
     expect(w.hint?.id).toBe("town");
     w.hint = null;

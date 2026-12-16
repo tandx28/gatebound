@@ -27,6 +27,7 @@ import { newProfile, newRun, refreshDerived, SPECIALS } from "./profile";
 import { MAIN, OLD_MAIN, SIDE } from "./quests";
 import type { GateSnapshot, Profile, World } from "./state";
 import { BASE_STAT, LEVEL_CAP, newProgress, STAT_KEYS, type Progress } from "./stats";
+import { repeatable } from "./town";
 import { resumeGate, snapshotGate } from "./world";
 
 /** Save format, validation and migration. Storage itself lives in the shell. */
@@ -273,7 +274,10 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.lines = [...new Set(Array.isArray(rf.lines) ? (rf.lines as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < LINES.count) : [])].sort((a, b) => a - b);
   profile.replayed = [...new Set(strings(rf.replayed))].filter((id) => has(CUTSCENES, id));
   profile.marginFound = rf.marginFound === true;
-  profile.scenesSeen = [...new Set(strings(rf.scenesSeen))].filter((id) => has(SPECIALS, id));
+  // Special gates' scenes, and the plaza's first-visit scene.
+  profile.scenesSeen = [...new Set(strings(rf.scenesSeen))].filter((id) => has(SPECIALS, id) || id === "town_intro");
+  profile.lastGate = typeof rf.lastGate === "string" && repeatable(rf.lastGate) ? rf.lastGate : null;
+  profile.storyRead = int(rf.storyRead, 0, 1000, 0);
   profile.penalties = int(rf.penalties, 0, 1e6, 0);
   // Hints already shown: known ids only. A save from before hints existed has
   // played past the moments the old hints are about, so those count as seen.

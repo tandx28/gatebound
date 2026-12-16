@@ -104,3 +104,83 @@ export const DIALOGUES: Record<string, Line[]> = {
     { speaker: LEDGER, text: "Gate break. Hold the line until it closes." },
   ],
 };
+
+/**
+ * What Mara and Dov say when the hunter walks up to them in the plaza, by
+ * chapter (0 to 5), with a seventh set for after the story is told. E brings
+ * the next line; the set wraps round.
+ */
+export const TOWN_TALK: Record<"mara" | "dov", { speaker: string; lines: string[][] }> = {
+  mara: {
+    speaker: MARA,
+    lines: [
+      [
+        "Your card says Rank E. My advice to Rank E is to stay out of gates. Nobody takes it.",
+        "The gate portal is in the middle of the square. You cannot miss it; people have tried.",
+        "If you are going in alone, sign the log first. It saves me guessing later.",
+      ],
+      [
+        "The concert hall team came back short again. I have started keeping their forms in pencil.",
+        "You are in the log more often than hunters with guilds. I have stopped asking how.",
+      ],
+      [
+        "Something walked out of the gate behind you last night and then simply was not there. I did not write that down.",
+        "The shrine has been lit every evening this week. Nobody here lit it.",
+        "If the Ledger tells you to do something strange, I would rather not know in advance.",
+      ],
+      [
+        "Halden Voss came in this morning, signed for a Rank B gate and asked what rank you were. I told him to read the board.",
+        "Three guilds have asked for your address. I have given them the Association's.",
+      ],
+      [
+        "The director wants a report on you. I have written it. It is one line long.",
+        "Half the city now walks the long way round the Association. The other half comes to stare.",
+      ],
+      [
+        "The vault doors have not been opened in forty years. They were open when I came in this morning.",
+        "If you are going down there, sign the log. Please. I would like to know where to send the flowers.",
+        "I have filed everything else. There is nothing left on my desk but you.",
+      ],
+      [
+        "The board still fills up every morning. Gates do not read endings.",
+        "I keep a copy of your first card in my drawer. Rank E. It makes the new hires laugh.",
+      ],
+    ],
+  },
+  dov: {
+    speaker: DOV,
+    lines: [
+      [
+        "Still breathing? Good. Keep your blade sharp and your back to a wall.",
+        "Don't buy the cheapest sword on the rack. That's how I got this scar.",
+      ],
+      [
+        "You came back from a D gate with all your fingers. I've known A ranks who couldn't say that.",
+        "Smith says your edge keeps coming back notched. Means you're hitting something. Good.",
+        "Bring me a Choir bell if you find one. Just to hear it. Out here, where it can't do anything.",
+      ],
+      [
+        "There's a shape at your heel sometimes, when the lanterns flicker. I'm not asking.",
+        "You've stopped flinching at the portal. I still do, nine years in.",
+      ],
+      [
+        "Voss's lot drink at the far end now. They don't laugh at you any more. They don't laugh at all.",
+        "Five of them followed you down Tanner Row. I counted. The street went quiet as church.",
+      ],
+      [
+        "My nephew wants to be a hunter like you. I told him nobody's a hunter like you. He didn't listen either.",
+        "Smith's been up all night on something with your name on the ticket. Won't let me see it.",
+        "Lanterns are lit early these days. People want to see you coming.",
+      ],
+      [
+        "Whatever's under the Association, come back up. That's all. Just come back up.",
+        "I've put a drink behind the bar with your name on it. Don't make me drink it for you.",
+      ],
+      [
+        "Still Rank E, me. Somebody has to carry the bags.",
+        "City's louder now. More stalls, more kids playing hunter. You did that.",
+        "The gates never stopped. Nice to know they've got you, though.",
+      ],
+    ],
+  },
+};

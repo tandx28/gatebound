@@ -6,7 +6,8 @@
  */
 import { VIEW_H, VIEW_W } from "../game/config";
 import { BUILDINGS, PORTALS, TOWN, type BuildingId, type PortalId } from "../game/hub";
-import { boundKey, keyName, towerOpen } from "../game/profile";
+import { boundKey, keyName } from "../game/profile";
+import { PORTAL_RULES, TALKERS, townBadges } from "../game/town";
 import type { World } from "../game/state";
 import { CYAN, DIM, FONT, GOLD, keycap, MUTED, PAD, panel, px, TEXT, TEXT2, fit, type Ctx, type Project } from "./hud";
 
@@ -32,17 +33,6 @@ const PORTAL_CSS: Record<PortalId, string> = { gate: "#ffd84a", rift: "#5ee6ff",
 /** What a portal leads to, under its name in the prompt. */
 const PORTAL_SUB: Record<PortalId, string> = { gate: "choose a gate", rift: "today's rift", tower: "climb the tower", trials: "the trials" };
 
-/**
- * Buildings with something new to see, from the hub's rules. They hand
- * their function over with `useTownBadges` (main.ts); until then no badge is drawn.
- */
-let badgesOf: ((w: World) => BuildingId[]) | null = null;
-
-/** Give the overlay the rule that says which buildings carry a badge. */
-export function useTownBadges(fn: (w: World) => BuildingId[]): void {
-  badgesOf = fn;
-}
-
 /** Plaza map size on screen: the plaza scaled down, with room for its heading. */
 const MAP_SCALE = 0.09;
 const MAP_W = Math.round(TOWN.w * MAP_SCALE);
@@ -57,11 +47,17 @@ function nearThing(id: BuildingId | PortalId): { name: string; sub: string; x: n
   return null;
 }
 
+/** Mara or Dov, when E would talk to them. */
+function talker(who: "mara" | "dov"): { name: string; sub: string; x: number; y: number; color: string } | null {
+  const t = TALKERS.find((v) => v.who === who);
+  return t ? { name: who === "mara" ? "Mara Quill" : "Dov", sub: "talk", x: t.x, y: t.y, color: "#ffe9a0" } : null;
+}
+
 /** The floating "E · name" prompt over the door or portal in reach. */
 function drawPrompt(ctx: Ctx, w: World, project: Project): void {
-  const near = w.town?.near;
-  if (!near) return;
-  const t = nearThing(near);
+  const town = w.town;
+  if (!town) return;
+  const t = town.talk ? talker(town.talk) : town.near ? nearThing(town.near) : null;
   if (!t) return;
   const s = project(t.x, t.y, 120);
   const key = keyName(boundKey(w, "KeyE"));
@@ -153,7 +149,7 @@ function drawPlazaMap(ctx: Ctx, w: World, badges: BuildingId[]): number {
   const near = w.town?.near ?? null;
   for (const p of PORTALS) {
     const c = at(p.x, p.y);
-    const open = p.id === "gate" || p.id === "rift" || towerOpen(pr);
+    const open = PORTAL_RULES[p.id].open(w);
     ctx.strokeStyle = open ? PORTAL_CSS[p.id] : DIM;
     ctx.lineWidth = near === p.id ? 2.5 : 1.5;
     ctx.beginPath();
@@ -234,7 +230,7 @@ function drawTownHelp(ctx: Ctx, w: World): void {
 
 /** The whole town overlay. Returns where the plaza map ends, for the quest tracker under it. */
 export function drawTownHud(ctx: Ctx, w: World, project: Project): number {
-  const badges = badgesOf ? badgesOf(w) : [];
+  const badges = townBadges(w);
   drawBadges(ctx, w, project, badges);
   drawPrompt(ctx, w, project);
   drawTownHelp(ctx, w);
