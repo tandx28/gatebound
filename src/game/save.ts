@@ -27,6 +27,7 @@ import { MAIN, OLD_MAIN, SIDE } from "./quests";
 import type { GateSnapshot, Profile, World } from "./state";
 import { BASE_STAT, LEVEL_CAP, newProgress, STAT_KEYS, type Progress } from "./stats";
 import { resumeGate, snapshotGate } from "./world";
+import { parseLoop } from "./loop";
 
 /** Save format, validation and migration. Storage itself lives in the shell. */
 
@@ -301,6 +302,8 @@ export function parseSave(raw: unknown): SaveData | null {
     if (n > 0) profile.quests.progress[def.id] = n;
   }
 
+  // The daily loop: Marks, bounties, the streak, cosmetics and records (loop.ts).
+  parseLoop(profile, rf);
   return { v: SAVE_VERSION, prog, profile, gate: parseGate(raw.gate) };
 }
 

@@ -101,6 +101,9 @@ import {
 import { addCrit, BASE_STAT, derive, STAT_KEYS, xpToNext } from "./stats";
 import { DIALOGUES } from "./story";
 import { BEAST_ORDER, BEAST_PAGE, huntBonus, huntTier, tierKills } from "./bestiary";
+import { syncBounties } from "./bounties";
+import { LOOP_VERBS, loopAction, loopClear, loopKill, loopRetreat } from "./loop";
+import { newRecords } from "./records";
 
 /** Everything that outlives a gate: gold, gear, titles, quests, dialogue. */
 
@@ -161,6 +164,14 @@ export function newProfile(): Profile {
     marks: 0,
     bounties: [],
     streak: { day: "", count: 0 },
+    cosmetics: [],
+    glow: null,
+    aura: null,
+    epithet: null,
+    tokens: 0,
+    sigils: 0,
+    merchant: { day: 0, bought: [] },
+    records: newRecords(),
   };
 }
 
@@ -551,6 +562,7 @@ export function syncDay(w: World): boolean {
     w.pendingDialogue.push("break");
     w.dirty = true;
   }
+  syncBounties(w);
   return penalty;
 }
 
@@ -715,6 +727,7 @@ export function onKill(w: World, e: Enemy): void {
   if (e.xp > 0) w.run.gold += Math.round(e.xp * (e.boss ? 0.5 : 0.6) * gilded);
   fireQuest(w, { type: "kill", kind: e.kind });
   recordKill(w, e.kind);
+  loopKill(w, e);
   // An Echo Caller can bind what falls. Summoned minions leave nothing.
   const field = w.gateKind === "normal" || w.gateKind === "key" || w.gateKind === "break";
   if (isCaller(w.profile) && field && (e.xp > 0 || e.boss)) {
@@ -921,6 +934,7 @@ export function settleClear(w: World): void {
   const run = w.run;
   run.settled = true;
   w.dirty = true;
+  loopClear(w);
   // A struck line: any gate cleared with skills alone, whatever its kind.
   // Only a real gate: not a penalty zone or a break, which can be outlasted without a fight.
   if (run.swings === 0 && w.gateKind !== "penalty" && w.gateKind !== "break") earnLine(w, 0);
@@ -997,6 +1011,7 @@ export function settleRetreat(w: World): void {
   if (w.run.settled) return;
   w.run.settled = true;
   w.run.retreated = true;
+  loopRetreat(w);
   w.run.summary = ["The stone pulled you out.", ...bank(w)];
   w.dirty = true;
 }
@@ -1114,6 +1129,11 @@ export type Enter = Rank | "key" | "rite" | "sealed" | "tower" | "clock" | "rush
 export function hubAction(w: World, id: string): Enter {
   const pr = w.profile;
   const [verb, arg, extra] = id.split(":");
+  // The town's panels (bounties, merchant, Lodge) answer their own buttons and sounds.
+  if (LOOP_VERBS.has(verb)) {
+    loopAction(w, verb, arg);
+    return null;
+  }
   const gold = pr.gold;
   const wasDirty = w.dirty;
   w.dirty = false;

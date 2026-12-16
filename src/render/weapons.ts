@@ -29,6 +29,8 @@ export interface WeaponLook {
   base?: string | null;
   /** How strongly it glows: subtle in the hand, full in the preview. */
   bright?: number;
+  /** A glow colour bought from the merchant, worn over the weapon's own; null or absent keeps its own. */
+  tint?: number | null;
 }
 
 const TIER: Record<Rarity, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
@@ -140,7 +142,7 @@ export function lookOf(owned: string, bright = 1): WeaponLook {
 /** A string that changes whenever the weapon should be rebuilt. */
 export function lookKey(type: WeaponType, look: WeaponLook): string {
   // The models arriving changes every weapon, so one built before then is rebuilt.
-  return `${type}:${look.base ?? ""}:${look.rarity}:${look.element}:${look.bright ?? 1}:${weaponsReady() ? "m" : "c"}`;
+  return `${type}:${look.base ?? ""}:${look.rarity}:${look.element}:${look.bright ?? 1}:${look.tint ?? ""}:${weaponsReady() ? "m" : "c"}`;
 }
 
 const box = (w: number, h: number, d: number, mat: THREE.Material, y: number, x = 0, z = 0): THREE.Mesh => {
@@ -820,7 +822,9 @@ function addExtra(g: THREE.Group, k: Kit, extra: Extra, from: number, to: number
 export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
   const g = new THREE.Group();
   const tier = look.rarity ? TIER[look.rarity] : 0;
-  const form = formOf(type, look.base);
+  const own = formOf(type, look.base);
+  // A bought glow replaces the weapon's own colour everywhere it glows.
+  const form = look.tint != null ? { ...own, glow: look.tint } : own;
   const element = look.element && ELEMENT[look.element] !== undefined ? ELEMENT[look.element]! : null;
   const metal = stuffMat(form.stuff ?? "steel", tier);
   // A blade of the finest make carries a little of its glow in the metal itself.
@@ -841,7 +845,7 @@ export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
   };
 
   // The Blender model only for the weapon's own form: an unknown base keeps the plain built one.
-  const model = look.base && formOf(type, look.base) === FORMS[look.base] ? weaponTemplate(look.base) : null;
+  const model = look.base && own === FORMS[look.base] ? weaponTemplate(look.base) : null;
   const { from, to } = model ? fromModel(g, kit, type, model) : type === "spear" ? buildSpear(g, kit) : type === "staff" ? buildStaff(g, kit) : type === "bow" ? buildBow(g, kit) : buildBlade(g, kit, type);
   if (tier >= 5 && form.extra) addExtra(g, kit, form.extra, from, to);
 

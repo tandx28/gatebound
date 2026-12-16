@@ -27,6 +27,7 @@ import { BOW, WEAPONS, type WeaponType } from "../game/items";
 import { PREVIEW_VIEW, previewWeapon } from "../game/ui";
 import { WeaponPreview } from "./preview";
 import { ELEMENT, formOf, HAND_GLOW, lookOf, type WeaponLook } from "./weapons";
+import { glowTint } from "../game/merchant";
 import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/state";
 import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
@@ -704,7 +705,7 @@ export class Scene3D {
     const pr = w.profile;
     const owned = pr.equipped[pr.activeWeapon === 1 ? "weapon2" : "weapon"];
     // In the hand the glow is held back; the board's preview shows it in full.
-    return owned ? lookOf(owned, HAND_GLOW) : { rarity: null, element: null };
+    return owned ? { ...lookOf(owned, HAND_GLOW), tint: glowTint(pr) } : { rarity: null, element: null };
   }
 
   /** The fallen lie where they fell, then sink out of sight. */

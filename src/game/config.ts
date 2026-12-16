@@ -402,6 +402,36 @@ export function dailyGoals(rank: Rank): typeof DAILY {
 /** Leaving a gate early keeps only this share of its gold. */
 export const RETREAT = { goldKeep: 0.5 };
 
+/**
+ * Daily bounties and the weekly contract (bounties.ts). A bounty's pay is its
+ * base times the rank's xpMult (gold and experience) and its difficulty.
+ */
+export const BOUNTY = {
+  /** Bounties on the board each day. */
+  daily: 3,
+  /** Share of daily bounties that carry a twist ("without dashing"). */
+  twistChance: 0.75,
+  gold: 60,
+  xp: 40,
+  marks: 8,
+  /** Weekly goals are this many times a daily's; each step pays this many dailies, the last step `final`. */
+  weeklyGoal: 2,
+  weeklyStep: 2,
+  weeklyFinal: 5,
+};
+
+/** Days in a row with a bounty claimed: Marks are multiplied by 1 + perDay × (days − 1), up to `cap` days. */
+export const STREAK = { cap: 7, perDay: 0.1 };
+
+/** The wandering merchant (merchant.ts): offers a day and their prices in Ledger Marks. */
+export const MERCHANT = {
+  offers: 6,
+  price: { glow: 40, aura: 40, epithet: 25, token: 30, book: 60, rare: 35, epic: 80, sigil: 20 },
+};
+
+/** A heat sigil: the next gate cleared pays this much more gold, and one more item. */
+export const SIGIL = { gold: 0.5 };
+
 /** The rank suited to a level, for instances that scale to the player. */
 export function rankForLevel(level: number): Rank {
   let best: Rank = "E";

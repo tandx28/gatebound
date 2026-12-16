@@ -22,6 +22,7 @@ import { CUTSCENES, seenScenes } from "./cutscenes";
 import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
 import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
+import { loopButtons } from "./uiLoop";
 import { CHAPTERS } from "./story";
 import { isCaller, visibleTabs, type BagKind, type BagSort, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
@@ -725,5 +726,7 @@ export function hubButtons(w: World): Button[] {
     });
     out.push(...settingsButtons(w, 300, 500, 268));
   }
+  // The town's panels and the column that reaches them (uiLoop.ts).
+  out.push(...loopButtons(w));
   return out;
 }
