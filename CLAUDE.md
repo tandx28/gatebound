@@ -146,6 +146,9 @@ src/game/
   quests.ts, story.ts   main and side quests, chapters, dialogue text
   cutscenes.ts          cutscene scripts and their stepping (pure data + state)
   rooms.ts              pillars and floor traps: worked out from the room, never saved
+  hub.ts                the plaza's layout (buildings, portals, props) and TownState: a shared contract
+  town.ts               the plaza's rules: walking, E at doors and people, portals, Tab/Esc/R,
+                        townsfolk, the first-visit scene, badges (w.town; null outside "select")
   dungeon.ts            room-graph generator
   save.ts               save format, validation, migration
   ui.ts                 button rectangles for the board (eleven tabs, skill pages,

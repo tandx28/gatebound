@@ -13,6 +13,7 @@ import { STEP } from "./config";
 import { applySave, parseSave, toSave } from "./save";
 import type { World } from "./state";
 import { hubButtons, pauseButtons } from "./ui";
+import { enterTown, townBadges } from "./town";
 import { createWorld, step } from "./world";
 
 /** What the player is doing this frame, as the engine read it. */
@@ -51,6 +52,19 @@ export interface Snapshot {
   sounds: string[];
   shake: number;
   cutscene: { id: string; beat: number } | null;
+  /**
+   * The plaza of Veyra between gates (layout in hub.ts), or null anywhere
+   * else. `near` is the door or portal in reach, `talk` the person; `badges`
+   * the buildings with something new.
+   */
+  town: {
+    boardOpen: boolean;
+    near: string | null;
+    talk: string | null;
+    age: number;
+    badges: string[];
+    people: { id: number; who: string; x: number; y: number; facing: number; look: number; moving: boolean }[];
+  } | null;
   /**
    * The buttons on screen (the board, or the pause menu), laid out on the
    * 1280 × 720 board exactly as the web version draws them. An engine draws
@@ -131,6 +145,8 @@ export function createSession(seed: number, saveText?: string): Session {
       // A save that cannot be read leaves a new game, as on the web.
     }
   }
+  // No title screen here: between gates the hunter starts in the plaza.
+  if (world.mode === "select") enterTown(world);
   const controls = new FrameControls();
   let carry = 0;
   return {
@@ -206,7 +222,17 @@ export function snapshot(w: World): Snapshot {
     sounds: [...w.sounds],
     shake: w.shake,
     cutscene: w.cutscene ? { id: w.cutscene.id, beat: w.cutscene.beat } : null,
-    buttons: (w.mode === "select" && !w.dialogue ? hubButtons(w) : w.menu === "pause" ? pauseButtons(w) : []).map((b) => ({
+    town: w.town
+      ? {
+          boardOpen: w.town.boardOpen,
+          near: w.town.near,
+          talk: w.town.talk,
+          age: w.town.age,
+          badges: townBadges(w),
+          people: w.town.people.map((f) => ({ id: idOf(f), who: f.who, x: f.x, y: f.y, facing: f.facing, look: f.look, moving: f.moving })),
+        }
+      : null,
+    buttons: (w.mode === "select" && !w.dialogue && (!w.town || w.town.boardOpen) ? hubButtons(w) : w.menu === "pause" ? pauseButtons(w) : []).map((b) => ({
       id: b.id,
       label: b.label,
       text: b.text ?? "",

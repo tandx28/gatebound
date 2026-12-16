@@ -4,7 +4,7 @@ import { createSession } from "../dist-sim/sim.mjs";
 
 const input = (pressed = []) => ({ move: { x: 1, y: 0.3 }, aim: { x: 900, y: 450 }, pointer: { x: 640, y: 360 }, attackHeld: true, pressed, held: [] });
 const game = createSession(42);
-game.frame(input(["Enter"]), 1 / 60, 100);
+game.frame(input(["Enter", "Tab"]), 1 / 60, 100);
 game.frame(input(["Digit1"]), 1 / 60, 100);
 let shot;
 for (let i = 0; i < 300; i++) shot = game.frame(input(i % 30 === 0 ? ["KeyQ"] : []), 1 / 60, 100);
