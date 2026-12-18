@@ -8,7 +8,8 @@ here is ten in the game, as in props.py):
                     (the game turns it to the building's facing); the lodge
                     and trophy hall are modelled as they stand, door corner
                     toward the plaza, and are not turned
-    portal          a portal's dais and standing stones, for a ring of 70
+    portal          the gate portal: an upright oval stone ring on a dais
+                    of 70, its opening toward the plaza (-Y)
     lantern_post    a lantern on an iron post (TOWN_PROPS "lantern")
     stall_0, stall_1  market stalls (TOWN_PROPS "stall", and the rank's extras)
     tree            a tree in a round stone bed (TOWN_PROPS "tree")
@@ -919,20 +920,66 @@ def merchant():
 
 
 def portal():
-    """A portal's dais: kerb rings, an inlaid inner ring, eight rune stones round it. Radius 7 (70 in the game)."""
+    """
+    The gate portal: one tall oval ring of cut stone standing upright on a
+    round dais, its opening facing the plaza (-Y), a doorway the hunter walks
+    into. The dais is radius 7 (70 in the game, the ring the hunter steps
+    into); the opening is 4.2 wide and 7.2 tall in radius (the swirl's: 42
+    by 72), centred 8.8 up, so the ring's foot rests on the dais like a sill.
+    """
     k = Kit()
+    # The dais: a kerb, a worn top, a darker inlaid ring under the arch.
     stones_ring(k, 7.6, 0, 0.35, 28, STONE)
     k.cyl(7.2, 7.2, 0.3, (0, 0, 0), _shade(STONE, 0.9), verts=40, var=0.02)
-    stones_ring(k, 6.6, 0, 0.42, 24, CREAM)
-    k.cyl(6.15, 6.15, 0.36, (0, 0, 0), 0x22304a, verts=40, var=0.0, ao=0)
-    for i in range(8):
-        a = (i + 0.5) / 8 * math.tau
+    stones_ring(k, 5.2, 0.3, 0.18, 22, CREAM)
+    k.cyl(4.7, 4.7, 0.5, (0, 0, 0), 0x22304a, verts=40, var=0.0, ao=0)
+    cz, rx, rz, th, depth = 8.8, 4.2, 7.2, 1.3, 1.6
+
+    def oval(a, out):
+        """A point on the ring's oval at angle `a`, `out` from the opening's edge, and the angle its stone turns by."""
+        x, z = math.cos(a) * (rx + out), cz + math.sin(a) * (rz + out)
+        tangent = math.atan2(math.cos(a) * (rz + out), -math.sin(a) * (rx + out))
+        return x, z, tangent
+
+    # Two buttresses either side of the ring's foot, holding it upright.
+    for sx in (-1, 1):
+        k.box(1.5, 2.6, 3.6, (sx * 4.9, 0, 0.3 + 1.8), STONE_GREY, var=0.05, ao=0.3)
+        k.box(1.8, 2.9, 0.3, (sx * 4.9, 0, 0.3 + 3.75), STONE, ao=0)
+    # The ring: wedge stones (voussoirs) round the opening, every other one a shade apart.
+    n = 24
+    for i in range(n):
+        a0, a1 = i / n * math.tau, (i + 1) / n * math.tau
+        x0, z0, _ = oval(a0, th / 2)
+        x1, z1, _ = oval(a1, th / 2)
+        x, z, t = oval((a0 + a1) / 2, th / 2)
+        ln = math.hypot(x1 - x0, z1 - z0) - 0.06
+        shade = STONE_GREY if i % 2 else _shade(STONE_GREY, 0.88)
+        k.box(ln, depth, th, (x, 0, z), shade, rot=(0, -t, 0), var=0.06, ao=0.25)
+    # The keystone, crowned by a small cap.
+    top = cz + rz + th
+    k.box(1.4, depth + 0.5, 2.0, (0, 0, top - 0.3), STONE, var=0.04, ao=0.2)
+    k.box(1.8, depth + 0.7, 0.3, (0, 0, top + 0.85), STONE_GREY, ao=0)
+    # The Ledger's blue: a thin inlaid band round the inside of the ring, front and back,
+    # and a rune slot in the keystone. Thin, so the swirl and not the stone is what glows.
+    m = 44
+    for i in range(m):
+        a0, a1 = i / m * math.tau, (i + 1) / m * math.tau
+        x0, z0, _ = oval(a0, 0.2)
+        x1, z1, _ = oval(a1, 0.2)
+        x, z, t = oval((a0 + a1) / 2, 0.2)
+        ln = math.hypot(x1 - x0, z1 - z0)
+        for fy in (-1, 1):
+            k.box(ln, 0.1, 0.16, (x, fy * (depth / 2 + 0.02), z), 0x9fe8ff, mat="accent", rot=(0, -t, 0), var=0, ao=0)
+    for fy in (-1, 1):
+        k.box(0.3, 0.1, 1.1, (0, fy * ((depth + 0.5) / 2 + 0.02), top - 0.3), 0x9fe8ff, mat="accent", var=0, ao=0)
+    # Four low rune stones round the dais, so the ring reads as a place from every side.
+    for i in range(4):
+        a = (i + 0.5) / 4 * math.tau
         x, y = math.cos(a) * 7.9, math.sin(a) * 7.9
-        h = 2.6 if i % 2 else 1.9
-        k.box(1.0, 0.8, h, (x, y, h / 2), STONE_GREY, rot=(0, 0, a + PI / 2), var=0.06, ao=0.3)
-        k.box(1.1, 0.9, 0.25, (x, y, h + 0.1), STONE, rot=(0, 0, a + PI / 2), ao=0)
-        k.box(0.32, 0.84, h * 0.55, (x, y, h * 0.5), 0x9fe8ff, mat="accent", rot=(0, 0, a + PI / 2), var=0, ao=0)
-    k.mark("surface", (0, 0, 0.38))
+        k.box(1.0, 0.8, 1.8, (x, y, 0.9), STONE_GREY, rot=(0, 0, a + PI / 2), var=0.06, ao=0.3)
+        k.box(1.1, 0.9, 0.22, (x, y, 1.9), STONE, rot=(0, 0, a + PI / 2), ao=0)
+        k.box(0.3, 0.84, 0.9, (x, y, 0.95), 0x9fe8ff, mat="accent", rot=(0, 0, a + PI / 2), var=0, ao=0)
+    k.mark("surface", (0, 0, cz))
     return k.done("portal")
 
 
