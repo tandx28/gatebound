@@ -138,6 +138,8 @@ import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, resumeEncounter, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
 import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heatTotal, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
 import { riftPlan, riftUnlocked } from "./rift";
+import { padContext, padControls } from "./pad";
+import { stepFocus } from "./focus";
 
 export type { Enemy, Player, World } from "./state";
 
@@ -156,6 +158,8 @@ export function createWorld(rng: () => number = Math.random): World {
     rift: null,
     hint: null,
     pauseFocus: 0,
+    padFocus: { id: null, x: 0, y: 0, tab: "", screen: "" },
+    padStyle: null,
     town: null,
     tally: newTally(),
     pendingDialogue: [],
@@ -1992,7 +1996,7 @@ function stepStatus(w: World, input: Controls): void {
 
 /**
  * Gate board input. Dialogue comes first and blocks everything else.
- * Otherwise: click a button, press 1-3 on the gates tab, or Q/E to change tab.
+ * Otherwise: click a button, press 1-3 on the gates page, Q/E to change section or Z/X to change page.
  * In the plaza (w.town) the board is up only when opened; until then the
  * hunter walks it (town.ts).
  */
@@ -2191,7 +2195,10 @@ function rememberPositions(w: World): void {
 }
 
 /** Advance the simulation by one fixed step. */
-export function step(w: World, input: Controls, dt: number): void {
+export function step(w: World, raw: Controls, dt: number): void {
+  // A game controller's buttons become the keys this screen listens for (pad.ts).
+  const input = padControls(w, raw);
+  if (raw.pad && padContext(w) === "menu") stepFocus(w, raw.pad);
   rememberPositions(w);
   // Only the notices on screen age; the rest wait their turn behind them.
   // Over the open board one shows at a time (hud.ts), so only that one ages.

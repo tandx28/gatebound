@@ -4,6 +4,7 @@ import { GateAmbience, gateAmbienceTargets } from "./audio/gateAmbience";
 import { CombatVoices } from "./audio/voices";
 import { Music } from "./audio/music";
 import { Sfx } from "./audio/sfx";
+import { Gamepads } from "./engine/gamepad";
 import { Input } from "./engine/input";
 import { BINDABLE, STEP, VIEW_H, VIEW_W } from "./game/config";
 import { beginStory, bindKey, refreshDerived } from "./game/profile";
@@ -11,6 +12,8 @@ import { applySave, parseSave, SAVE_KEY, toSave } from "./game/save";
 import { createWorld, step, toSelect } from "./game/world";
 import { fileButtonAt } from "./game/ui";
 import { TEXT_SIZES } from "./game/state";
+import { padAim } from "./game/pad";
+import { focusPoint } from "./game/focus";
 import { drawHud } from "./render/hud";
 import { loadModels } from "./render/models";
 import { loadWeapons } from "./render/weaponModels";
@@ -22,6 +25,8 @@ const hud = document.getElementById("hud") as HTMLCanvasElement;
 const ctx = hud.getContext("2d")!;
 // The HUD canvas sits on top, so it receives the mouse.
 const input = new Input(hud);
+/** Game controllers, read once a frame into `input.pad`. */
+const pads = new Gamepads();
 /** The loading message in the page, until the first frame is drawn. */
 const boot = document.getElementById("boot");
 let scene: Scene3D;
@@ -326,6 +331,27 @@ function watchContext(): void {
 }
 watchContext();
 
+/**
+ * Read the controllers, say when one comes or goes, and aim from the right
+ * stick while one leads in a gate.
+ */
+function readPads(elapsed: number): void {
+  const was = input.pad.connected;
+  const wasActive = input.pad.active;
+  pads.poll(input.pad, elapsed);
+  if (input.pad.connected !== was) {
+    world.notices.push(input.pad.connected ? { title: "CONTROLLER CONNECTED", body: "Press any button to play with it. System > Change keys shows the layout.", life: 4 } : { title: "CONTROLLER DISCONNECTED", body: "Keyboard and mouse still work.", life: 4 });
+  }
+  // A button press may count as the gesture that lets sound start.
+  if (input.pad.active && !wasActive) audio.unlock();
+}
+
+/** Where the HUD should light hover: the pad's focused button, or the mouse. */
+function pointer(): { x: number; y: number } {
+  if (!input.pad.active) return { x: input.mouseX, y: input.mouseY };
+  return focusPoint(world) ?? { x: -1000, y: -1000 };
+}
+
 /** Frames and seconds counted toward the next frame-rate check. */
 const pace = { frames: 0, seconds: 0, settle: 4, best: 0 };
 
@@ -372,8 +398,10 @@ function frame(now: number): void {
   last = now;
 
   try {
-    // Aim at the ground point under the cursor, using last frame's camera.
-    const aim = scene.groundPoint(input.mouseX, input.mouseY);
+    readPads(elapsed);
+    // Aim at the ground point under the cursor, using last frame's camera;
+    // with a controller leading, where its sticks point.
+    const aim = input.pad.active && world.mode === "gate" ? padAim(world, input.pad.aim, input.pad.move) : scene.groundPoint(input.mouseX, input.mouseY);
     if (Number.isFinite(aim.x) && Number.isFinite(aim.y)) {
       input.aimX = aim.x;
       input.aimY = aim.y;
@@ -404,7 +432,8 @@ function frame(now: number): void {
     reportError("3D view", err);
   }
   try {
-    drawHud(ctx, world, input.mouseX, input.mouseY, (x, y, h) => scene.project(x, y, h));
+    const at = pointer();
+    drawHud(ctx, world, at.x, at.y, (x, y, h) => scene.project(x, y, h));
   } catch (err) {
     reportError("overlay", err);
   }
@@ -428,9 +457,18 @@ if (import.meta.env.DEV) {
     __ambience: ambience,
     __gateAmbience: gateAmbience,
     __advance: (seconds: number) => {
+      readPads(Math.min(0.1, seconds));
+      if (input.pad.active && world.mode === "gate") {
+        const aim = padAim(world, input.pad.aim, input.pad.move);
+        input.aimX = aim.x;
+        input.aimY = aim.y;
+      }
       for (let i = 0; i < Math.round(seconds / STEP); i++) step(world, input, STEP);
+      // As a real frame does: pad presses nothing took are dropped (stick leans in the plaza make menu steps).
+      input.pad.endFrame();
       scene.render(world, Math.min(0.1, seconds));
-      drawHud(ctx, world, input.mouseX, input.mouseY, (x, y, h) => scene.project(x, y, h));
+      const at = pointer();
+      drawHud(ctx, world, at.x, at.y, (x, y, h) => scene.project(x, y, h));
     },
   });
 }

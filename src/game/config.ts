@@ -741,3 +741,15 @@ export const RIFT = { unlock: 3, gold: 300, marks: 5, heat: 2 };
  * with its board open before the board puts itself away.
  */
 export const TOWNLIFE = { edge: 40, talkReach: 80, faceReach: 260, folkSpeed: 55, folk: 6, folkPerRank: 1, folkMax: 10, arrive: 8, beside: 40, personRadius: 16, leave: 40 };
+
+/**
+ * Game controllers. `deadzone`: how far a stick must lean before it counts
+ * (drift on worn sticks stays below it). `wake`: how far a stick must lean to
+ * count as the player picking the controller up. `trigger`: how far a trigger
+ * is pulled to count as pressed. `navDelay`/`navRepeat`: seconds before a
+ * held direction repeats in a menu, then between repeats. `aimReach`: how far
+ * ahead of the hunter the right stick aims. `assistRange`/`assistCone`: with
+ * the right stick idle, the nearest foe within this distance and this many
+ * radians either side of the way the hunter faces or walks is aimed at.
+ */
+export const PAD = { deadzone: 0.22, wake: 0.5, trigger: 0.45, navDelay: 0.38, navRepeat: 0.12, aimReach: 220, assistRange: 420, assistCone: 0.7 };

@@ -6,7 +6,7 @@
  */
 import { VIEW_H, VIEW_W } from "../game/config";
 import { BUILDINGS, PORTALS, TOWN, type BuildingId, type PortalId } from "../game/hub";
-import { boundKey, keyName } from "../game/profile";
+import { promptKey } from "../game/pad";
 import { BUILDING_TAB, PORTAL_RULES, TALKERS, townBadges } from "../game/town";
 import { sectionOf, SECTIONS, TAB_NAMES, type World } from "../game/state";
 import { CYAN, DIM, FONT, GOLD, keycap, MUTED, PAD, panel, px, TEXT, TEXT2, fit, type Ctx, type Project } from "./hud";
@@ -66,7 +66,7 @@ function drawPrompt(ctx: Ctx, w: World, project: Project): void {
   const t = town.talk ? talker(town.talk) : town.near ? nearThing(town.near) : null;
   if (!t) return;
   const s = project(t.x, t.y, 120);
-  const key = keyName(boundKey(w, "KeyE"));
+  const key = promptKey(w, "KeyE");
   ctx.font = `bold ${px(14)}px ${FONT}`;
   const nw = ctx.measureText(t.name).width;
   ctx.font = `${px(11)}px ${FONT}`;
@@ -211,12 +211,12 @@ function drawPlazaMap(ctx: Ctx, w: World, badges: BuildingId[]): number {
 
 /** The keys that matter in town, bottom centre. */
 function drawTownHelp(ctx: Ctx, w: World): void {
-  const k = (action: string) => keyName(boundKey(w, action));
+  const k = (action: string) => promptKey(w, action);
   const parts: [string, string][] = [
-    [["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join(""), "walk"],
+    [w.padStyle ? (w.padStyle === "ps" ? "L-STICK" : "LS") : ["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join(""), "walk"],
     [k("KeyE"), "enter"],
-    ["TAB", "board"],
-    ["R", "last gate"],
+    [w.padStyle ? k("Tab") : "TAB", "board"],
+    [w.padStyle ? k("KeyR") : "R", "last gate"],
   ];
   ctx.font = `bold 12px ${FONT}`;
   const widths = parts.map(([key, label]) => {

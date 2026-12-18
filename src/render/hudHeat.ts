@@ -2,7 +2,7 @@ import { HEAT_TUNE, RANK_IDS, VIEW_H, VIEW_W } from "../game/config";
 import { AFFIXES, eliteName } from "../game/affixes";
 import { encounterPrompt, escapePoint } from "../game/encounters";
 import { clock, HEATS, heatReward, heatTotal, PACTS } from "../game/heat";
-import { boundKey, keyName } from "../game/profile";
+import { promptKey } from "../game/pad";
 import type { World } from "../game/state";
 import { HEAT_PANEL } from "../game/ui";
 
@@ -111,7 +111,7 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
   if (prompt) {
     const s = project(prompt.x, prompt.y, 70);
     ctx.font = `bold ${prompt.near ? 13 : 11}px ${FONT}`;
-    const text = prompt.near ? `[${keyName(boundKey(w, "KeyE"))}] ${prompt.text}` : prompt.text;
+    const text = prompt.near ? `[${promptKey(w, "KeyE")}] ${prompt.text}` : prompt.text;
     outlined(ctx, fit(ctx, text, 620), s.x, s.y, prompt.near ? GOLD : TEXT2);
   }
 
