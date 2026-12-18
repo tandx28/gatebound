@@ -576,13 +576,65 @@ export type Quality = "high" | "medium" | "low";
 export const QUALITIES: Quality[] = ["high", "medium", "low"];
 
 export type HubTab = "gates" | "trials" | "shop" | "supplies" | "gear" | "skills" | "hunter" | "bestiary" | "quests" | "story" | "echoes" | "system"
-  /** The town's panels (loop.ts): reached from buildings and the town column, not the tab bar. */
+  /** The town's panels (loop.ts): pages of the Market and the Journal, and what some buildings open. */
   | "bounties" | "merchant" | "lodge" | "trophies";
-export const HUB_TABS: HubTab[] = ["gates", "trials", "shop", "supplies", "gear", "skills", "hunter", "bestiary", "quests", "story", "echoes", "system"];
 
-/** Tabs on show: the Echoes tab appears once the class is earned. */
+/**
+ * The board's sections: the top row of the board. Each holds one or more
+ * pages (the quieter row under it), and every page belongs to one section.
+ * A page keeps its old id, so every action, building and test that names a
+ * page still reaches it.
+ */
+export type Section = "adventure" | "hunter" | "echoes" | "market" | "journal" | "system";
+export const SECTIONS: { id: Section; name: string; tabs: HubTab[] }[] = [
+  { id: "adventure", name: "ADVENTURE", tabs: ["gates", "trials"] },
+  { id: "hunter", name: "HUNTER", tabs: ["gear", "skills", "hunter"] },
+  { id: "echoes", name: "ECHOES", tabs: ["echoes"] },
+  { id: "market", name: "MARKET", tabs: ["shop", "supplies", "merchant"] },
+  { id: "journal", name: "JOURNAL", tabs: ["quests", "bounties", "story", "bestiary", "lodge", "trophies"] },
+  { id: "system", name: "SYSTEM", tabs: ["system"] },
+];
+/** What each page is called on the board's second row. */
+export const TAB_NAMES: Record<HubTab, string> = {
+  gates: "GATES",
+  trials: "TRIALS",
+  gear: "EQUIPMENT",
+  skills: "SKILLS",
+  hunter: "CLASS & TITLES",
+  echoes: "ECHOES",
+  shop: "SMITHY",
+  supplies: "SUPPLIES",
+  merchant: "MERCHANT",
+  quests: "QUESTS",
+  bounties: "BOUNTIES",
+  story: "STORY",
+  bestiary: "BESTIARY",
+  lodge: "RECORDS",
+  trophies: "TROPHIES",
+  system: "SETTINGS",
+};
+/** Every page of the board, section by section. */
+export const HUB_TABS: HubTab[] = SECTIONS.flatMap((s) => s.tabs);
+
+/** The section a page belongs to. */
+export function sectionOf(tab: HubTab): Section {
+  return SECTIONS.find((s) => s.tabs.includes(tab))?.id ?? "adventure";
+}
+
+/** Sections on show: Echoes appears once the hunter is an Echo Caller. */
+export function visibleSections(w: World): Section[] {
+  return SECTIONS.filter((s) => s.id !== "echoes" || isCaller(w.profile)).map((s) => s.id);
+}
+
+/** Pages on show: every page of every section on show. */
 export function visibleTabs(w: World): HubTab[] {
-  return HUB_TABS.filter((t) => t !== "echoes" || isCaller(w.profile));
+  const open = visibleSections(w);
+  return SECTIONS.filter((s) => open.includes(s.id)).flatMap((s) => s.tabs);
+}
+
+/** The pages of one section. */
+export function sectionTabs(section: Section): HubTab[] {
+  return SECTIONS.find((s) => s.id === section)?.tabs ?? [];
 }
 
 /** The rite is done and the class in use is Echo Caller: echoes can be bound and fight. */
@@ -768,6 +820,10 @@ export interface World {
   slotPick: number;
   /** Which page of the bestiary is showing. */
   beastPage: number;
+  /** The slot picked on the Equipment page's figure: the bag beside it lists what fits there. */
+  dollSlot: EquipSlot;
+  /** The heat picker is open over the gate cards (the HEAT button opens and closes it). */
+  heatOpen: boolean;
   /** Which belt item the B key uses. */
   belt: number;
   /** The Untouched Mantle's ward: ready to swallow one hit in this room. */

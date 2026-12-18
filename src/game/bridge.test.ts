@@ -57,6 +57,10 @@ describe("the bridge another engine drives the game through", () => {
     const game = createSession(4);
     let shot = game.frame(idle(["Enter", "Tab"]), 1 / 60, 100);
     shot = game.frame(idle(), 1 / 60, 100);
+    // The shop is a page of the Market: open the section first, then its page.
+    const market = shot.buttons.find((b) => b.id === "section:market")!;
+    shot = game.frame({ ...idle(["Mouse0"]), pointer: { x: market.x + 5, y: market.y + 5 } }, 1 / 60, 100);
+    shot = game.frame(idle(), 1 / 60, 100);
     const shop = shot.buttons.find((b) => b.id === "tab:shop");
     expect(shop).toBeDefined();
     shot = game.frame({ ...idle(["Mouse0"]), pointer: { x: shop!.x + 5, y: shop!.y + 5 } }, 1 / 60, 100);

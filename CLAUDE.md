@@ -68,13 +68,20 @@ Conventions that everything relies on:
 - Buttons: `src/game/ui.ts` returns rectangles with string ids such as
   `buy:3` or `echo:toggle:2`. `hud.ts` draws them; `hubAction` in
   `profile.ts` acts on the id. Layout lives in `ui.ts` so tests can check it.
+- The board: `w.tab` is a page (a `HubTab`); pages are grouped into six
+  sections (`SECTIONS` in state.ts: Adventure, Hunter, Echoes, Market,
+  Journal, System). Q/E change section, Z/X page; buildings open their page
+  (`BUILDING_TAB` in town.ts). Anything drawn only for the open board checks
+  `boardShowing(w)` (ui.ts) so nothing survives closing it. In a gate, what
+  is in force (heat, sealed, Nightmare) is a stack of small chips at the
+  bottom right; the heat's full list is on hover and in the pause menu.
 - An owned item is a string: base id plus perks, e.g. `iron_fang+poison`.
   Use `baseOf`, `perksOf`, `itemDef`, `makeItem` from `items.ts`.
 - Rendering is interpolated: every moving thing carries `px, py` (where it
   was one step ago) and the view draws between the two with `alpha`.
 - Classes: `profile.classUnlocked` means the rite is done; `profile.cls` is
   the class in use. Anything about echoes (binding, remnants, the army, the
-  Echoes tab) checks `isCaller(profile)`, not `classUnlocked`. H runs
+  Echoes section) checks `isCaller(profile)`, not `classUnlocked`. H runs
   `classPower` in `world.ts`; `armyCd` is the cooldown for every class.
   Skill slots 5 to 7 open with New Game+ cycles: check `slotOpen`.
 - Effects: the simulation pushes `w.fx` entries (kinds in `FxShow`) and
@@ -159,8 +166,9 @@ src/game/
                         townsfolk, the first-visit scene, badges (w.town; null outside "select")
   dungeon.ts            room-graph generator
   save.ts               save format, validation, migration
-  ui.ts                 button rectangles for the board (eleven tabs, skill pages,
-                        Hunter and Trials tabs), pause and status menus
+  ui.ts                 button rectangles for the board (six sections, each with a
+                        quieter row of pages: SECTIONS in state.ts; the paper doll on
+                        Hunter > Equipment, the heat window), pause and status menus
   classes.test.ts       classes, extra skill slots, new skills, time trial, boss rush,
                         and a check that every tab's buttons fit at 1280 × 720
   bestiary.ts           kills per kind, lore, damage bonus tiers
@@ -176,7 +184,7 @@ src/game/
   focus.ts              menu focus for controllers over whatever buttons a screen shows
                         (menuButtons): nearest by direction, wrap in the row, defaults
   hints.ts              one-time hint cards (HINTS table), shown once per save
-  heat.ts               heat modifiers picked on the Gates tab (HEATS), their hooks,
+  heat.ts               heat modifiers picked behind the HEAT button on Gates (HEATS), their hooks,
                         altar pacts (PACTS), settling heat and the rift on a clear
   rift.ts               the Daily Rift: day string, seed from the date, riftPlan
   encounters.ts         in-gate encounters (thief, altar, vault, rival, collapse,
@@ -212,7 +220,7 @@ src/render/
                         borrows the scene's lights and gives them back (city.test.ts)
   cityModels.ts         loads city.glb (tools/blender/city.py); city.ts builds plain
                         blocks until it arrives
-  preview.ts            the turning weapon on the shop/gear tabs: own small scene,
+  preview.ts            the turning weapon in the smithy and on Equipment: own small scene,
                         drawn by the main renderer into PREVIEW_VIEW (ui.ts)
   props.ts              loads props.glb (Blender pillars, walls, doorway arches,
                         floor trims, wall props; "flame" empties mark fires);
@@ -318,8 +326,8 @@ redraws; use it because background tabs throttle frames), `__input`,
 - **Lighting is restrained:** tone-mapped, little bloom; glow is reserved
   for things the player must notice (telegraphs, eyes, the Ledger's blue).
 - **HUD:** monospace, the blue/cyan/gold palette in `hud.ts`. Text must fit
-  its box at 1280 × 720; long item names and nine tabs are the usual
-  offenders. Draw windows with `panel()` (gradient, bracket corners), cut
+  its box at 1280 × 720; long item names and the section bar are
+  the usual offenders. Draw windows with `panel()` (gradient, bracket corners), cut
   text with `fit()` (ellipsis) rather than clipping it, and keep text at
   10 px or more. Gauge easing and the damage flash live in `shown` in
   hud.ts: drawing state only, never read by the game. Reading text
@@ -328,7 +336,7 @@ redraws; use it because background tabs throttle frames), `__input`,
   pulses checks `settings.reduceFlash`. hud.ts exports its drawing kit for
   hudTown.ts: use those names only inside functions (the two load in a cycle).
 - **Cutscenes** are in-engine, under 40 seconds each, skippable by holding
-  Esc for 2 seconds, and replayable from the Story tab.
+  Esc for 2 seconds, and replayable from Journal > Story.
 - **Build first, test once.** When several features are agreed, write them
   all (typecheck as you go), then do one pass of tests, balance, browser
   check and publish. The owner's usage is limited and testing is the cost.

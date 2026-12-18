@@ -35,9 +35,15 @@ import { CUT, CUTSCENES, SKIP_HOLD } from "../game/cutscenes";
 import { activeQuests, MAIN, questProgress } from "../game/quests";
 import { CHAPTERS } from "../game/story";
 import { STAT_KEYS, STAT_NAMES, xpToNext, type StatKey } from "../game/stats";
-import { drawDarkness, drawGateVariety, drawHeatPanel } from "./hudHeat";
+import { drawDarkness, drawGateTip, drawGateVariety, drawHeatPanel, heatLine } from "./hudHeat";
 import {
   bagPage,
+  bagView,
+  boardShowing,
+  DOLL,
+  DOLL_FIGURE,
+  DOLL_SLOTS,
+  SLOT_NAMES,
   hubButtons,
   hubHeadings,
   BEAST,
@@ -137,7 +143,10 @@ export function panel(ctx: Ctx, x: number, y: number, w: number, h: number, edge
   // A faint lit line just inside the top edge, as on a bevelled plate.
   ctx.fillStyle = "rgba(160,210,255,0.08)";
   ctx.fillRect(x + 1, y + 1, w - 2, 1);
+  // The corners are a quiet accent, not a light: drawn at a little over half strength.
+  ctx.globalAlpha = a * 0.6;
   corners(ctx, x, y, w, h, edge === BLUE ? CYAN : edge);
+  ctx.globalAlpha = a;
 }
 
 /** Bracket corners: short bright strokes at each corner of a box. */
@@ -697,13 +706,24 @@ function drawNotices(ctx: Ctx, w: World): void {
   const nw = 520;
   const x = VIEW_W / 2 - nw / 2;
   let y = w.mode === "select" ? 118 : Math.max(118, alertsBottom + 6);
-  for (const n of w.notices.slice(0, NOTICES_SHOWN)) {
+  // Over the open board they stand at the bottom, above the keys line, so the
+  // sections and the purse at the top are never covered.
+  const overBoard = boardShowing(w);
+  const heightOf = (body: string): number => {
+    ctx.font = `${px(13)}px ${FONT}`;
+    return px(44) + wrap(ctx, body, nw - PAD * 4).slice(0, 3).length * px(18);
+  };
+  // One at a time over the board, so they never pile up over its rows.
+  const list = w.notices.slice(0, overBoard ? 1 : NOTICES_SHOWN);
+  if (overBoard) y = VIEW_H - 26 - list.reduce((n, x) => n + (heightOf(x.body) + 8) * Math.min(1, x.life * 2), 0);
+  for (const n of list) {
     if (!noticeSeen.has(n)) noticeSeen.set(n, now);
     const age = (now - noticeSeen.get(n)!) / 1000;
     const enter = clamp01(age / 0.22);
     ctx.font = `${px(13)}px ${FONT}`;
     const body = wrap(ctx, n.body, nw - PAD * 4).slice(0, 3);
-    const h = px(44) + body.length * px(18);
+    const h = heightOf(n.body);
+    ctx.font = `${px(13)}px ${FONT}`;
     ctx.save();
     ctx.globalAlpha = Math.min(1, n.life * 2) * enter;
     ctx.translate(0, (1 - enter) * -14);
@@ -832,47 +852,44 @@ export function wrap(ctx: Ctx, text: string, max: number): string[] {
   return lines;
 }
 
+/**
+ * A gate card: a muted window with only the rank's letter in its colour.
+ * Hovering lifts the edge to the rank's colour; nothing glows at rest.
+ */
 function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
   const r = b.rect;
   const rank = b.rank!;
   const def = RANKS[rank];
   const over = w.player.prog.level < def.minLevel;
-  ctx.shadowColor = RANK_CSS[rank];
-  ctx.shadowBlur = hover ? 26 : 8;
-  ctx.fillStyle = hover ? "rgba(14,26,52,0.95)" : "rgba(8,16,34,0.9)";
+  ctx.fillStyle = hover ? "rgba(16,26,48,0.94)" : "rgba(8,14,28,0.88)";
   ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = RANK_CSS[rank];
-  ctx.lineWidth = hover ? 2 : 1;
+  ctx.strokeStyle = hover ? RANK_CSS[rank] : "rgba(90,120,170,0.35)";
+  ctx.lineWidth = 1;
   ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-  corners(ctx, r.x, r.y, r.w, r.h, RANK_CSS[rank]);
+  if (hover) corners(ctx, r.x, r.y, r.w, r.h, RANK_CSS[rank]);
 
   // The rank letter on the left, the details beside it.
   ctx.textAlign = "center";
-  ctx.font = `bold 72px ${FONT}`;
+  ctx.font = `bold 60px ${FONT}`;
   ctx.fillStyle = RANK_CSS[rank];
-  ctx.fillText(rank, r.x + 52, r.y + 96);
-  const x = r.x + 104;
+  ctx.globalAlpha = over ? 0.45 : 0.9;
+  ctx.fillText(rank, r.x + 50, r.y + 84);
+  ctx.globalAlpha = 1;
+  const x = r.x + 100;
   ctx.textAlign = "left";
   ctx.font = `bold 13px ${FONT}`;
   ctx.fillStyle = TEXT;
   ctx.fillText(`RANK ${rank} GATE`, x, r.y + 30);
   ctx.font = `12px ${FONT}`;
   ctx.fillStyle = TEXT2;
-  ctx.fillText(`Level ${def.minLevel}+   ·   ${def.rooms} rooms`, x, r.y + 52);
+  ctx.fillText(`Level ${def.minLevel}+  ·  ${def.rooms} rooms`, x, r.y + 50);
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  // Two names to a line, so long ones stay inside the card.
+  // The kinds met there, on one line, cut to the card.
   const names = [...new Set(def.kinds.map((k) => KINDS[k].name))];
-  for (let i = 0; i < names.length; i += 2) ctx.fillText(names.slice(i, i + 2).join(" · "), x, r.y + 72 + (i / 2) * 14);
-  if (over) {
-    ctx.font = `bold 11px ${FONT}`;
-    ctx.fillStyle = "#ff5a60";
-    ctx.fillText("ABOVE YOUR LEVEL", x, r.y + 118);
-  }
-  ctx.font = `11px ${FONT}`;
-  ctx.fillStyle = MUTED;
-  ctx.fillText(padSays(w, `press ${RANK_KEY[rank]} or click`, "press {A}"), x, r.y + r.h - 12);
+  ctx.fillText(fit(ctx, names.join(", "), r.w - 112), x, r.y + 70);
+  ctx.fillStyle = over ? "#d77a80" : DIM;
+  ctx.fillText(over ? "above your level" : padSays(w, `key ${RANK_KEY[rank]}`, "press {A}"), x, r.y + r.h - 16);
 }
 
 function drawButton(ctx: Ctx, w: World, b: Button): void {
@@ -907,7 +924,7 @@ function drawButton(ctx: Ctx, w: World, b: Button): void {
       ctx.fillRect(left - 8, r.y - 6, 2, tall);
     }
     ctx.textAlign = "left";
-    const lines: [string, string, string][] = [[b.text, `14px ${FONT}`, b.on ? GOLD : b.rarity ? RARITY_CSS[b.rarity] : TEXT]];
+    const lines: [string, string, string][] = [[b.text, `14px ${FONT}`, b.on ? GOLD : b.rarity ? RARITY_CSS[b.rarity] : b.enabled ? TEXT : MUTED]];
     if (b.sub) lines.push([b.sub, `11px ${FONT}`, MUTED]);
     if (b.sub2) lines.push([b.sub2, `11px ${FONT}`, DIM]);
     // Long names and descriptions end in an ellipsis before the button; the
@@ -924,10 +941,12 @@ function drawButton(ctx: Ctx, w: World, b: Button): void {
   }
 
   if (b.kind === "tab") return drawTab(ctx, b, hover);
-  const edge = b.danger ? RED : b.on ? GOLD : !b.enabled ? "#2a3a5c" : hover ? GOLD : BLUE;
+  if (b.kind === "page") return drawPage(ctx, b, hover);
+  if (b.kind === "slot") return drawSlotBox(ctx, b, hover);
+  const edge = b.danger ? "#c04a5c" : b.on ? GOLD : !b.enabled ? "#24324e" : hover ? GOLD : "rgba(58,140,220,0.55)";
   const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
   const tint = b.danger ? `255,51,85` : b.on || hover ? "255,216,74" : "58,160,255";
-  const k = b.danger ? (hover ? 0.3 : 0.16) : b.on ? 0.16 : hover ? 0.22 : b.enabled ? 0.1 : 0.03;
+  const k = b.danger ? (hover ? 0.22 : 0.1) : b.on ? 0.12 : hover ? 0.16 : b.enabled ? 0.06 : 0.02;
   g.addColorStop(0, `rgba(${tint},${k})`);
   g.addColorStop(1, `rgba(${tint},${k * 0.4})`);
   ctx.fillStyle = "rgba(6,12,26,0.9)";
@@ -937,7 +956,7 @@ function drawButton(ctx: Ctx, w: World, b: Button): void {
   ctx.strokeStyle = edge;
   ctx.lineWidth = 1;
   ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-  if (hover || b.on) corners(ctx, r.x, r.y, r.w, r.h, edge);
+  if (hover) corners(ctx, r.x, r.y, r.w, r.h, edge);
   ctx.textAlign = "center";
   // A long label steps down a size or two before it is cut short.
   let size = b.kind === "row" ? 11 : 13;
@@ -947,30 +966,119 @@ function drawButton(ctx: Ctx, w: World, b: Button): void {
   ctx.fillText(fit(ctx, b.label, r.w - 10), r.x + r.w / 2, r.y + r.h / 2 + 4.5);
 }
 
-/** A board tab: the current one lit and joined to the line under the bar. */
+/** A section on the board's top row: plain words, the current one in gold over a gold line. */
 function drawTab(ctx: Ctx, b: Button, hover: boolean): void {
   const r = b.rect;
   if (b.on) {
-    const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    g.addColorStop(0, "rgba(255,216,74,0.05)");
-    g.addColorStop(1, "rgba(255,216,74,0.2)");
-    ctx.fillStyle = "rgba(6,12,26,0.92)";
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = g;
+    ctx.fillStyle = "rgba(255,216,74,0.06)";
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = GOLD;
-    ctx.fillRect(r.x, r.y + r.h - 2, r.w, 2);
-  } else {
-    ctx.fillStyle = hover ? "rgba(20,36,70,0.9)" : "rgba(6,12,26,0.75)";
+    ctx.fillRect(r.x + 10, r.y + r.h - 2, r.w - 20, 2);
+  } else if (hover) {
+    ctx.fillStyle = "rgba(58,160,255,0.08)";
     ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = hover ? "rgba(255,216,74,0.6)" : "rgba(58,160,255,0.35)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   }
   ctx.textAlign = "center";
-  ctx.font = `bold 12px ${FONT}`;
+  ctx.font = `bold 13px ${FONT}`;
   ctx.fillStyle = b.on ? GOLD : hover ? TEXT : MUTED;
-  ctx.fillText(fit(ctx, b.label, r.w - 8), r.x + r.w / 2, r.y + r.h / 2 + 4);
+  ctx.fillText(fit(ctx, b.label, r.w - 8), r.x + r.w / 2, r.y + r.h / 2 + 5);
+}
+
+/** A page of the section on show: smaller and quieter than the sections, the current one underlined. */
+function drawPage(ctx: Ctx, b: Button, hover: boolean): void {
+  const r = b.rect;
+  ctx.textAlign = "center";
+  ctx.font = `${b.on ? "bold " : ""}11px ${FONT}`;
+  ctx.fillStyle = b.on ? TEXT : hover ? TEXT2 : MUTED;
+  const label = fit(ctx, b.label, r.w - 8);
+  ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 4);
+  if (b.on || hover) {
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = b.on ? "rgba(255,216,74,0.7)" : "rgba(159,200,255,0.35)";
+    ctx.fillRect(r.x + r.w / 2 - tw / 2, r.y + r.h - 3, tw, 1);
+  }
+}
+
+/** A slot on the Equipment page's figure: what it is, then what is in it, named in its rarity's colour. */
+function drawSlotBox(ctx: Ctx, b: Button, hover: boolean): void {
+  const r = b.rect;
+  ctx.fillStyle = b.on ? "rgba(26,34,52,0.95)" : hover ? "rgba(16,26,48,0.92)" : "rgba(8,14,28,0.86)";
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.strokeStyle = b.on ? GOLD : hover ? TEXT2 : "rgba(90,120,170,0.4)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  if (b.on) corners(ctx, r.x, r.y, r.w, r.h, GOLD);
+  ctx.textAlign = "left";
+  ctx.font = `bold 10px ${FONT}`;
+  ctx.fillStyle = b.on ? GOLD : MUTED;
+  ctx.fillText(fit(ctx, b.text ?? "", r.w - 20), r.x + 10, r.y + 18);
+  ctx.font = `12px ${FONT}`;
+  ctx.fillStyle = b.item && b.rarity ? RARITY_CSS[b.rarity] : DIM;
+  // A long name takes a second line rather than losing its end.
+  const lines = wrap(ctx, b.label, r.w - 20);
+  if (lines.length === 1) ctx.fillText(lines[0], r.x + 10, r.y + 38);
+  else {
+    ctx.fillText(lines[0], r.x + 10, r.y + 33);
+    ctx.fillText(fit(ctx, lines.slice(1).join(" "), r.w - 20), r.x + 10, r.y + 46);
+  }
+}
+
+/**
+ * The figure on the Equipment page: a plain outline of a hunter, with a thin
+ * line from each slot to where it is worn. The slots are buttons, drawn after.
+ */
+function drawDoll(ctx: Ctx, w: World): void {
+  const d = DOLL;
+  panel(ctx, d.x, d.y, d.w, d.h);
+  ctx.textAlign = "left";
+  ctx.font = `bold 11px ${FONT}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText("EQUIPPED  ·  pick a slot", d.x + 12, d.y + 22);
+  const cx = DOLL_FIGURE.x;
+  const top = DOLL_FIGURE.top;
+  // Head, body, arms and legs, as strokes: a silhouette, not a portrait.
+  ctx.strokeStyle = "rgba(159,200,255,0.32)";
+  ctx.fillStyle = "rgba(30,44,72,0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, top + 18, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  const body = new Path2D();
+  body.moveTo(cx - 26, top + 40);
+  body.lineTo(cx + 26, top + 40);
+  body.lineTo(cx + 20, top + 112);
+  body.lineTo(cx - 20, top + 112);
+  body.closePath();
+  ctx.fill(body);
+  ctx.stroke(body);
+  ctx.beginPath();
+  // Arms out a little, toward the hands' slots and the charm's.
+  ctx.moveTo(cx - 26, top + 44);
+  ctx.lineTo(cx - 44, top + 104);
+  ctx.moveTo(cx + 26, top + 44);
+  ctx.lineTo(cx + 44, top + 104);
+  // Legs.
+  ctx.moveTo(cx - 12, top + 112);
+  ctx.lineTo(cx - 16, top + 184);
+  ctx.moveTo(cx + 12, top + 112);
+  ctx.lineTo(cx + 16, top + 184);
+  ctx.stroke();
+  // Where each slot is worn, and a thin line out to its box.
+  const at: Record<string, [number, number]> = { weapon: [cx - 44, top + 104], weapon2: [cx - 44, top + 104], armour: [cx + 14, top + 70], accessory: [cx + 6, top + 40] };
+  for (const [slot, r] of Object.entries(DOLL_SLOTS)) {
+    const [px2, py2] = at[slot];
+    const left = r.x < cx;
+    const on = w.dollSlot === slot;
+    ctx.strokeStyle = on ? "rgba(255,216,74,0.6)" : "rgba(159,200,255,0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(left ? r.x + r.w : r.x, r.y + r.h / 2);
+    ctx.lineTo(px2, py2);
+    ctx.stroke();
+    ctx.fillStyle = on ? GOLD : "rgba(159,200,255,0.4)";
+    ctx.fillRect(px2 - 2, py2 - 2, 4, 4);
+  }
 }
 
 /** Lines of the row under the cursor whose text was cut short, to show whole. */
@@ -1220,27 +1328,25 @@ function drawDialogue(ctx: Ctx, w: World): void {
 
 function drawHub(ctx: Ctx, w: World): void {
   const pr = w.profile;
-  ctx.fillStyle = "rgba(4,6,11,0.6)";
+  // Dark enough that the plaza behind is a backdrop, not a second picture to read.
+  ctx.fillStyle = "rgba(4,6,11,0.74)";
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = "center";
-  ctx.font = `bold 30px ${FONT}`;
+  ctx.font = `bold 26px ${FONT}`;
   ctx.fillStyle = TEXT;
-  ctx.shadowColor = BLUE;
-  ctx.shadowBlur = 22;
-  ctx.fillText(GAME_NAME, VIEW_W / 2 + 140, 72);
-  ctx.shadowBlur = 0;
+  ctx.fillText(GAME_NAME, VIEW_W / 2 + 140, 70);
   drawPurseStrip(ctx, w);
 
   tooltip = null;
-  // The line the tabs stand on, across the board.
+  // A faint line under the sections, across the board.
   const tabs = hubButtons(w).filter((b) => b.kind === "tab");
   if (tabs.length > 0) {
     const ty = tabs[0].rect.y + tabs[0].rect.h + 0.5;
-    ctx.strokeStyle = "rgba(58,160,255,0.35)";
+    ctx.strokeStyle = "rgba(58,160,255,0.2)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(20, ty);
-    ctx.lineTo(VIEW_W - 20, ty);
+    ctx.moveTo(40, ty);
+    ctx.lineTo(VIEW_W - 40, ty);
     ctx.stroke();
   }
 
@@ -1249,10 +1355,11 @@ function drawHub(ctx: Ctx, w: World): void {
   for (const h of hubHeadings(w)) heading(ctx, h.text, h.x, h.y);
   // The preview's panel first, so its own button is drawn on top of it.
   if (w.tab === "shop" || w.tab === "gear") drawPreview(ctx, w);
-  // The town's panels (hudLoop.ts), under their own buttons.
+  if (w.tab === "gear") drawDoll(ctx, w);
+  // The town's panels (hudLoop.ts) and the heat picker's window, under their own buttons.
   drawLoop(ctx, w, { panel, fit, bar, heading });
+  drawHeatPanel(ctx, w, panel);
   for (const b of hubButtons(w)) drawButton(ctx, w, b);
-  if (w.tab === "gates") drawHeatPanel(ctx, w, mouse.x, mouse.y);
 
   ctx.textAlign = "center";
   if (w.tab === "quests") drawQuests(ctx, w);
@@ -1329,12 +1436,13 @@ function drawHub(ctx: Ctx, w: World): void {
     ctx.textAlign = "left";
     ctx.font = `13px ${FONT}`;
     ctx.fillStyle = DIM;
-    ctx.fillText(pr.inventory.length === 0 ? "Nothing in your bag." : "Nothing in your bag matches. Change the filters below.", 680, 268);
+    const none = w.tab === "gear" ? (bagView({ ...w, bagRarity: 0 }).length === 0 ? `Nothing in your bag fits the ${SLOT_NAMES[w.dollSlot].toLowerCase()}.` : "Nothing that fits matches. Change the filters below.") : pr.inventory.length === 0 ? "Nothing in your bag." : "Nothing in your bag matches. Change the filters below.";
+    ctx.fillText(none, 680, 268);
   }
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
-  ctx.fillText(padSays(w, "Q / E  switch tab   ·   C  status and stat points", "{LB} / {RB}  switch tab   ·   {Y}  status   ·   {B}  close"), VIEW_W / 2, VIEW_H - 10);
+  ctx.fillText(padSays(w, w.town ? "Q / E  section   ·   Z / X  page   ·   C  status   ·   ESC  close" : "Q / E  section   ·   Z / X  page   ·   C  status", "{LB} / {RB}  section   ·   {LT} / {RT}  page   ·   {Y}  status   ·   {B}  close"), VIEW_W / 2, VIEW_H - 10);
   // An item row pointed at shows its card, which names it in full; other cut rows their tooltip.
   if (!drawCompare(ctx, w)) drawTooltip(ctx);
 }
@@ -1587,12 +1695,6 @@ function drawAlerts(ctx: Ctx, w: World): void {
   if (w.breakT > 0) banner(`GATE BREAK   ·   hold the line   ${clock(w.breakT)}`, w.breakT / BREAK.time, "#ff8a3c");
   if (w.penaltyT > 0) banner(`PENALTY ZONE   ·   survive   ${clock(w.penaltyT)}`, w.penaltyT / PENALTY.time, "#ff5a60");
   if (w.emergency) banner(`EMERGENCY QUEST   ·   kill them all   ${clock(w.emergency.t)}`, w.emergency.t / w.emergency.total, GOLD);
-  if (w.profile.nightmare) {
-    ctx.textAlign = "right";
-    ctx.font = `bold 12px ${FONT}`;
-    ctx.fillStyle = "#c070ff";
-    ctx.fillText("NIGHTMARE", VIEW_W - 20, VIEW_H - 58);
-  }
   if (w.sealed) {
     // The whole screen is edged in red for as long as the gate holds you.
     const pulse = calm ? 0.2 : 0.2 + 0.06 * Math.sin(performance.now() / 400);
@@ -1601,10 +1703,7 @@ function drawAlerts(ctx: Ctx, w: World): void {
     edge.addColorStop(1, `rgba(255,51,85,${pulse})`);
     ctx.fillStyle = edge;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.textAlign = "right";
-    ctx.font = `bold 12px ${FONT}`;
-    ctx.fillStyle = RED;
-    ctx.fillText("SEALED GATE  ·  NO RETREAT  ·  COLD", VIEW_W - 20, VIEW_H - 40);
+    // Its words are a chip at the bottom right, with the heat's (hudHeat.ts).
   }
 }
 
@@ -1700,7 +1799,15 @@ function drawPause(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText("A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 34);
+  ctx.fillText("A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 30);
+  // The heat in force, in full (two lines at most): the gate's own chip shows only the total.
+  const heat = w.mode === "gate" ? heatLine(w) : null;
+  if (heat) {
+    ctx.fillStyle = "#ff8a3c";
+    const lines = wrap(ctx, heat, p.w - 80);
+    const shown = lines.length > 2 ? [lines[0], fit(ctx, lines.slice(1).join(" "), p.w - 80)] : lines;
+    shown.forEach((l, i) => ctx.fillText(l, VIEW_W / 2, p.y + p.h - 44 - (shown.length - 1 - i) * 14));
+  }
   ctx.fillText(padSays(w, "UP / DOWN  choose   ·   ENTER  select   ·   ESC  resume", "D-PAD  choose   ·   {A}  select   ·   {B}  resume"), VIEW_W / 2, p.y + p.h - 16);
 }
 
@@ -1877,16 +1984,17 @@ function drawHint(ctx: Ctx, w: World, overBoard: boolean): void {
     const bw = 1240;
     const x = VIEW_W / 2 - bw / 2;
     ctx.font = `${px(11)}px ${FONT}`;
-    const lines = wrap(ctx, hint.text, bw - 90).slice(0, 2);
-    const h = 10 + lines.length * px(15);
+    // One line, cut short if it must, so it never reaches the sections under it.
+    const lines = [fit(ctx, hint.text, bw - 90)];
+    const h = 22;
     panel(ctx, x, 142, bw, h, CYAN);
     ctx.textAlign = "left";
     ctx.font = `bold ${px(11)}px ${FONT}`;
     ctx.fillStyle = CYAN;
-    ctx.fillText("HINT", x + PAD, 142 + px(15));
+    ctx.fillText("HINT", x + PAD, 157);
     ctx.font = `${px(11)}px ${FONT}`;
     ctx.fillStyle = TEXT;
-    lines.forEach((t, i) => ctx.fillText(t, x + 70, 142 + px(15) + i * px(15)));
+    lines.forEach((t) => ctx.fillText(t, x + 70, 157));
     ctx.restore();
     return;
   }
@@ -1920,10 +2028,11 @@ const WORSE = "#ff6a7a";
  * and the perks it would bring and take away.
  */
 function drawCompare(ctx: Ctx, w: World): boolean {
-  if (w.mode !== "select" || w.menu !== "none" || w.dialogue) return false;
+  if (!boardShowing(w) || w.dialogue) return false;
   const owned = hoveredItem(w, mouse.x, mouse.y);
   if (!owned) return false;
-  const c = compareItem(w.profile, owned);
+  // On the Equipment page, against what is in the slot picked on the figure.
+  const c = compareItem(w.profile, owned, w.tab === "gear" ? w.dollSlot : undefined);
   const def = itemDef(owned);
   if (!c || !def) return false;
   const cw = 330;
@@ -2020,6 +2129,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
   }
   drawNotices(ctx, w);
   drawHint(ctx, w, w.mode === "select" && !plaza);
+  drawGateTip(ctx, w, mouseX, mouseY);
   if (w.sting && !w.cutscene) drawSting(ctx, w);
   if (w.menu === "status") drawStatus(ctx, w);
   if (w.menu === "pause") drawPause(ctx, w);

@@ -41,7 +41,7 @@ const css = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
 /** Draw the town column's extras and the current town panel, before the board's buttons. */
 export function drawLoop(ctx: Ctx, w: World, kit: HudKit): void {
-  if (w.tab !== "quests" && !isTownTab(w.tab)) return;
+  if (!isTownTab(w.tab)) return;
   ctx.save();
   drawPurse(ctx, w);
   if (w.tab === "bounties") drawBounties(ctx, w, kit);
@@ -55,7 +55,7 @@ export function drawLoop(ctx: Ctx, w: World, kit: HudKit): void {
 function drawPurse(ctx: Ctx, w: World): void {
   const pr = w.profile;
   const x = TOWN_SIDE.x;
-  let y = TOWN_SIDE.y + 4 * (TOWN_SIDE.h + TOWN_SIDE.gap) + 22;
+  let y = TOWN_SIDE.y + 14;
   ctx.textAlign = "left";
   ctx.font = `bold 11px ${FONT}`;
   ctx.fillStyle = MUTED;

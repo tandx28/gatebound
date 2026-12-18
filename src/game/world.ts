@@ -88,7 +88,6 @@ import {
   noAilments,
   noPerks,
   sfx,
-  visibleTabs,
   isCaller,
   type Enemy,
   type GateKind,
@@ -118,6 +117,8 @@ import {
   canActivate,
   fireQuest,
   hubAction,
+  turnPage,
+  turnSection,
   newProfile,
   newRun,
   nextDialogue,
@@ -132,7 +133,7 @@ import {
 } from "./profile";
 import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
-import { hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
+import { boardShowing, hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, resumeEncounter, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
 import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heatTotal, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
@@ -194,6 +195,8 @@ export function createWorld(rng: () => number = Math.random): World {
     skillPage: 0,
     slotPick: 0,
     beastPage: 0,
+    dollSlot: "weapon",
+    heatOpen: false,
     bossLull: 0,
     lastSkill: null,
     glyphs: [],
@@ -710,6 +713,8 @@ function stepGlyphs(w: World): void {
     if (w.glyphNext >= GLYPH_ORDER.length) {
       w.profile.marginFound = true;
       w.dirty = true;
+      // R in the plaza goes back to the margin from now on, as the board's buttons do.
+      rememberGate(w, "gate:margin");
       // The climb so far is banked, as a Return Stone would: the margin starts a new run.
       settleRetreat(w);
       enterMargin(w);
@@ -2031,12 +2036,17 @@ function stepSelect(w: World, input: Controls, dt: number): void {
       if (input.consume(`Digit${i + 1}`)) action = `gate:${rank}`;
     });
   }
+  // Q and E step through the sections, Z and X through the pages of one
+  // (not A and D: in the plaza those walk away from the board, which closes it).
   const turn = (input.consume("KeyE") ? 1 : 0) - (input.consume("KeyQ") ? 1 : 0);
   if (turn !== 0) {
     sfx(w, "click");
-    const tabs = visibleTabs(w);
-    w.tab = tabs[(Math.max(0, tabs.indexOf(w.tab)) + turn + tabs.length) % tabs.length];
-    w.hoverItem = null;
+    turnSection(w, turn);
+  }
+  const page = (input.consume("KeyX") ? 1 : 0) - (input.consume("KeyZ") ? 1 : 0);
+  if (page !== 0) {
+    sfx(w, "click");
+    turnPage(w, page);
   }
   if (action) act(w, action);
 }
@@ -2191,7 +2201,8 @@ export function step(w: World, raw: Controls, dt: number): void {
   if (raw.pad && padContext(w) === "menu") stepFocus(w, raw.pad);
   rememberPositions(w);
   // Only the notices on screen age; the rest wait their turn behind them.
-  for (const n of w.notices.slice(0, NOTICES_SHOWN)) n.life -= dt;
+  // Over the open board one shows at a time (hud.ts), so only that one ages.
+  for (const n of w.notices.slice(0, boardShowing(w) ? 1 : NOTICES_SHOWN)) n.life -= dt;
   w.notices = w.notices.filter((n) => n.life > 0);
   stepHints(w, dt);
 

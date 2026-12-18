@@ -947,7 +947,8 @@ describe("the board", () => {
     expect(bagPage(w).pages).toBe(3);
     hubAction(w, "page:+");
     const row = hubButtons(w).find((b) => b.text === "Nightglass Dagger")!;
-    expect(row.id).toBe(`equip:${BAG_PAGE + 1}`);
+    // The Equipment page wears it in the slot picked on the figure (the main hand by default).
+    expect(row.id).toBe(`equipto:weapon:${BAG_PAGE + 1}`);
     hubAction(w, row.id);
     expect(w.profile.equipped.weapon).toBe("nightglass");
     for (let i = 0; i < 9; i++) hubAction(w, "page:+");

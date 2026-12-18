@@ -7,8 +7,8 @@
 import { VIEW_H, VIEW_W } from "../game/config";
 import { BUILDINGS, PORTALS, TOWN, type BuildingId, type PortalId } from "../game/hub";
 import { promptKey } from "../game/pad";
-import { PORTAL_RULES, TALKERS, townBadges } from "../game/town";
-import type { World } from "../game/state";
+import { BUILDING_TAB, PORTAL_RULES, TALKERS, townBadges } from "../game/town";
+import { sectionOf, SECTIONS, TAB_NAMES, type World } from "../game/state";
 import { CYAN, DIM, FONT, GOLD, keycap, MUTED, PAD, panel, px, TEXT, TEXT2, fit, type Ctx, type Project } from "./hud";
 
 /** One letter per building on the plaza map, so it reads without colour or labels. */
@@ -41,7 +41,13 @@ const MAP_H = Math.round(TOWN.h * MAP_SCALE);
 /** What is in reach: its name, a line under it, and the point the prompt floats over. */
 function nearThing(id: BuildingId | PortalId): { name: string; sub: string; x: number; y: number; color: string } | null {
   const b = BUILDINGS.find((v) => v.id === id);
-  if (b) return { name: b.name, sub: b.tabs.map((t) => t[0].toUpperCase() + t.slice(1)).join(" · "), x: b.door.x, y: b.door.y, color: GOLD };
+  if (b) {
+    // The board section and page the door opens, as the board names them.
+    const tab = BUILDING_TAB[b.id];
+    const section = SECTIONS.find((s) => s.id === sectionOf(tab))!.name;
+    const sub = section === TAB_NAMES[tab] ? section : `${section} · ${TAB_NAMES[tab]}`;
+    return { name: b.name, sub: sub.toLowerCase(), x: b.door.x, y: b.door.y, color: GOLD };
+  }
   const p = PORTALS.find((v) => v.id === id);
   if (p) return { name: p.name, sub: PORTAL_SUB[p.id], x: p.x, y: p.y, color: PORTAL_CSS[p.id] };
   return null;

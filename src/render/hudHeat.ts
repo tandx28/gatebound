@@ -1,10 +1,10 @@
 import { HEAT_TUNE, RANK_IDS, VIEW_H, VIEW_W } from "../game/config";
 import { AFFIXES, eliteName } from "../game/affixes";
 import { encounterPrompt, escapePoint } from "../game/encounters";
-import { clock, HEATS, heatReward, heatTotal, PACTS, type HeatId } from "../game/heat";
+import { clock, HEATS, heatReward, heatTotal, PACTS } from "../game/heat";
 import { promptKey } from "../game/pad";
 import type { World } from "../game/state";
-import { heatButtons, HEAT_ROW, pointIn } from "../game/ui";
+import { HEAT_PANEL } from "../game/ui";
 
 /**
  * The HUD's part of gate variety: the heat picker's summary on the Gates
@@ -38,24 +38,36 @@ function outlined(ctx: Ctx, text: string, x: number, y: number, color: string): 
   ctx.fillText(text, x, y);
 }
 
-/** Over the heat toggles: the total and its reward, or what the toggle under the cursor does. */
-export function drawHeatPanel(ctx: Ctx, w: World, mx: number, my: number): void {
+/**
+ * The heat picker's window, drawn under its own buttons: a heading with the
+ * total and its reward, and the best heat cleared at each rank. `panel` is
+ * hud.ts's window, handed in so the picker matches every other window.
+ */
+export function drawHeatPanel(ctx: Ctx, w: World, panel: (ctx: Ctx, x: number, y: number, w: number, h: number) => void): void {
+  if (!w.heatOpen || w.tab !== "gates") return;
   const pr = w.profile;
-  const y = HEAT_ROW.y - 8;
-  ctx.textAlign = "left";
-  ctx.font = `bold 12px ${FONT}`;
-  const hover = heatButtons(w).find((b) => pointIn(b.rect, mx, my) && b.id !== "heat:clear");
-  if (hover) {
-    const def = HEATS[hover.id.slice(5) as HeatId];
-    ctx.fillStyle = GOLD;
-    ctx.fillText(fit(ctx, `${def.name.toUpperCase()}   ·   heat ${def.heat}, rewards +${Math.round(def.reward * 100)}%   ·   ${def.about}`, VIEW_W - 120), 60, y);
-    return;
-  }
+  const p = HEAT_PANEL;
+  ctx.fillStyle = "rgba(4,6,11,0.55)";
+  ctx.fillRect(0, p.y - 6, VIEW_W, p.h + 12);
+  panel(ctx, p.x, p.y, p.w, p.h);
   const heat = heatTotal(pr.heatPick);
-  const best = RANK_IDS.filter((r) => (pr.records.heat[r] ?? 0) > 0).map((r) => `${r} ${pr.records.heat[r]}`).join(", ");
+  ctx.textAlign = "left";
+  ctx.font = `bold 14px ${FONT}`;
   ctx.fillStyle = heat > 0 ? HEAT_RED : MUTED;
-  const head = heat > 0 ? `HEAT ${heat}   ·   experience and gold +${Math.round(heatReward(pr.heatPick) * 100)}%` : "HEAT 0   ·   pick modifiers for a harder gate and a richer one";
-  ctx.fillText(fit(ctx, `${head}   ·   best cleared: ${best || "none yet"}`, VIEW_W - 120), 60, y);
+  ctx.fillText(`HEAT ${heat}`, p.x + 24, p.y + 30);
+  ctx.font = `12px ${FONT}`;
+  ctx.fillStyle = TEXT2;
+  const best = RANK_IDS.filter((r) => (pr.records.heat[r] ?? 0) > 0).map((r) => `${r} ${pr.records.heat[r]}`).join(", ");
+  const head = heat > 0 ? `experience and gold +${Math.round(heatReward(pr.heatPick) * 100)}%` : "harder gates that pay more: add any you like";
+  ctx.fillText(fit(ctx, `${head}   ·   best cleared: ${best || "none yet"}`, p.w - 140), p.x + 110, p.y + 30);
+  ctx.fillStyle = "rgba(58,160,255,0.18)";
+  ctx.fillRect(p.x + 24, p.y + 44, p.w - 48, 1);
+}
+
+/** The heat in force, as one line: "HEAT 18: claws, quickened". For the chip's tooltip and the pause menu. */
+export function heatLine(w: World): string | null {
+  if (w.heat.length === 0) return null;
+  return `HEAT ${heatTotal(w.heat)}: ${w.heat.map((h) => HEATS[h].name.toLowerCase()).join(", ")}`;
 }
 
 /** Lightless: only a circle round the hunter is lit. Drawn under the labels, so numbers still read. */
@@ -116,11 +128,78 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
   ctx.font = `bold 14px ${FONT}`;
   lines.forEach(([text, color], i) => outlined(ctx, text, VIEW_W / 2, top + 18 + i * 20, color));
 
-  // What is in force here, bottom right, above the other gate tags.
-  const tags: string[] = [];
-  if (w.heat.length > 0) tags.push(`HEAT ${heatTotal(w.heat)}: ${w.heat.map((h) => HEATS[h].short.toLowerCase()).join(", ")}`);
-  if (enc?.pact) tags.push(PACTS[enc.pact].name.toUpperCase());
-  ctx.textAlign = "right";
+  drawGateChips(ctx, w);
+}
+
+/** Where the gate's chips stand: a column at the bottom right, clear of the skill bar (which ends at x 950 with every slot open). */
+export const CHIPS = { right: VIEW_W - 20, bottom: VIEW_H - 22, h: 18, gap: 4, maxW: 280 };
+
+/** The chips for this gate, in order from the bottom up. */
+function gateChips(w: World): { text: string; color: string; tip?: string }[] {
+  const chips: { text: string; color: string; tip?: string }[] = [];
+  if (w.profile.nightmare) chips.push({ text: "NIGHTMARE", color: "#b58ae0" });
+  if (w.sealed) chips.push({ text: "SEALED  ·  NO RETREAT", color: "#ff5a6a" });
+  const line = heatLine(w);
+  if (line) chips.push({ text: `HEAT ${heatTotal(w.heat)}`, color: HEAT_RED, tip: line });
+  const pact = w.encounter?.pact;
+  if (pact) chips.push({ text: PACTS[pact].name.toUpperCase(), color: HEAT_RED });
+  return chips;
+}
+
+/** Each chip's box, measured in its font. */
+function chipBoxes(ctx: Ctx, w: World): { text: string; color: string; tip?: string; x: number; y: number; w: number }[] {
   ctx.font = `bold 11px ${FONT}`;
-  tags.forEach((t, i) => outlined(ctx, fit(ctx, t, 520), VIEW_W - 20, VIEW_H - 76 - i * 15, HEAT_RED));
+  return gateChips(w).map((c, i) => {
+    const text = fit(ctx, c.text, CHIPS.maxW - 16);
+    const cw = ctx.measureText(text).width + 16;
+    return { ...c, text, x: CHIPS.right - cw, y: CHIPS.bottom - (i + 1) * CHIPS.h - i * CHIPS.gap, w: cw };
+  });
+}
+
+/**
+ * What is in force in this gate, as small chips stacked up from the bottom
+ * right: Nightmare, a sealed gate, the heat total and an altar's pact. The
+ * heat's list shows when the cursor is over its chip (drawGateTip, drawn last
+ * so it sits over everything as a tooltip) and in the pause menu.
+ */
+function drawGateChips(ctx: Ctx, w: World): void {
+  for (const c of chipBoxes(ctx, w)) {
+    ctx.fillStyle = "rgba(4,8,18,0.72)";
+    ctx.fillRect(c.x, c.y, c.w, CHIPS.h);
+    ctx.strokeStyle = c.color;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, CHIPS.h - 1);
+    ctx.globalAlpha = 1;
+    ctx.font = `bold 11px ${FONT}`;
+    ctx.textAlign = "left";
+    ctx.fillStyle = c.color;
+    ctx.fillText(c.text, c.x + 8, c.y + 13);
+  }
+}
+
+/** The heat's whole list, over everything, while the cursor is on its chip. */
+export function drawGateTip(ctx: Ctx, w: World, mx: number, my: number): void {
+  if (w.mode !== "gate" || w.practice || w.menu !== "none") return;
+  const boxes = chipBoxes(ctx, w);
+  const hit = boxes.find((c) => c.tip && mx >= c.x && mx <= c.x + c.w && my >= c.y && my <= c.y + CHIPS.h);
+  if (!hit?.tip) return;
+  const top = CHIPS.bottom - boxes.length * (CHIPS.h + CHIPS.gap);
+  ctx.font = `12px ${FONT}`;
+  const lines: string[] = [];
+  let cur = "";
+  for (const word of hit.tip.split(" ")) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && ctx.measureText(next).width > CHIPS.maxW - 20) {
+      lines.push(cur);
+      cur = word;
+    } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  const bh = 10 + lines.length * 16;
+  ctx.fillStyle = "rgba(4,8,18,0.95)";
+  ctx.fillRect(CHIPS.right - CHIPS.maxW, top - bh - 4, CHIPS.maxW, bh);
+  ctx.textAlign = "left";
+  ctx.fillStyle = TEXT2;
+  lines.forEach((l, i) => ctx.fillText(l, CHIPS.right - CHIPS.maxW + 10, top - bh - 4 + 18 + i * 16));
 }

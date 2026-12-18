@@ -737,8 +737,10 @@ export const RIFT = { unlock: 3, gold: 300, marks: 5, heat: 2 };
  * many more each rank brings, and the most there will ever be.
  * `arrive`: how close an auto-walk must get to its point to count as there.
  * `beside`: how far from the gate portal's ring the hunter steps out after a gate.
+ * `leave`: how far past a door's reach (or a portal's ring) the hunter may walk
+ * with its board open before the board puts itself away.
  */
-export const TOWNLIFE = { edge: 40, talkReach: 80, faceReach: 260, folkSpeed: 55, folk: 6, folkPerRank: 1, folkMax: 10, arrive: 8, beside: 40, personRadius: 16 };
+export const TOWNLIFE = { edge: 40, talkReach: 80, faceReach: 260, folkSpeed: 55, folk: 6, folkPerRank: 1, folkMax: 10, arrive: 8, beside: 40, personRadius: 16, leave: 40 };
 
 /**
  * Game controllers. `deadzone`: how far a stick must lean before it counts

@@ -61,7 +61,7 @@ export const PAD_MAP: Record<PadContext, Partial<Record<PadButton, string[]>>> =
     Start: ["Escape"],
   },
   town: { A: ["KeyE"], X: ["Space"], Y: ["KeyC"], RB: ["KeyR"], Back: ["Tab"], Start: ["Escape"] },
-  menu: { A: ["Mouse0"], B: ["Escape"], Start: ["Escape"], Back: ["Tab"], Y: ["KeyC"], LB: ["KeyQ"], RB: ["KeyE"] },
+  menu: { A: ["Mouse0"], B: ["Escape"], Start: ["Escape"], Back: ["Tab"], Y: ["KeyC"], LB: ["KeyQ"], RB: ["KeyE"], LT: ["KeyZ"], RT: ["KeyX"] },
   dialogue: { A: ["Enter"], B: ["Escape"], Start: ["Escape"] },
   cutscene: { A: ["Space"], B: ["Escape"], Start: ["Escape"] },
   over: { A: ["Enter"] },
@@ -222,7 +222,7 @@ export const PAD_LAYOUT: [PadButton | "LS" | "RS", string][] = [
 ];
 
 /** The same for menus and the plaza, one line each. */
-export const PAD_MENU_HELP = ["MENUS: d-pad or stick moves, A picks, B backs out, LB/RB change tab", "PLAZA: A talk or enter, X dash, Y status, RB last gate again"];
+export const PAD_MENU_HELP = ["MENUS: d-pad or stick moves, A picks, B backs out, LB/RB change section, LT/RT change page", "PLAZA: A talk or enter, X dash, Y status, RB last gate again"];
 
 /** The stick's own name in a style (the move and aim sticks are not buttons). */
 export function stickName(style: PadStyle, which: "LS" | "RS"): string {

@@ -6,6 +6,7 @@ import {
   describeItem,
   EQUIP_SLOTS,
   FLASK,
+  type EquipSlot,
   itemDef,
   itemName,
   perksOf,
@@ -22,14 +23,14 @@ import {
 } from "./items";
 import { CUTSCENES, seenScenes } from "./cutscenes";
 import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
-import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
+import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, fitsSlot, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
 import { loopButtons } from "./uiLoop";
 import { progressText, stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
-import { isCaller, visibleTabs, type BagKind, type BagSort, type Profile, type World } from "./state";
+import { isCaller, sectionOf, SECTIONS, sectionTabs, TAB_NAMES, visibleSections, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
-import { clock, HEAT_IDS, HEATS } from "./heat";
+import { clock, HEAT_IDS, HEATS, heatTotal } from "./heat";
 import { riftBonusOpen, riftPlan, riftUnlocked } from "./rift";
 import { ENCOUNTERS } from "./encounters";
 
@@ -61,10 +62,35 @@ export function pointIn(r: Rect, x: number, y: number): boolean {
 /** Gate card `i` on the gate board: six ranks, three to a row. */
 export function gateCard(i: number): Rect {
   const w = 280;
-  const h = 146;
+  const h = 128;
   const gap = 24;
   const x0 = VIEW_W / 2 - (w * 3 + gap * 2) / 2;
-  return { x: x0 + (i % 3) * (w + gap), y: 226 + Math.floor(i / 3) * (h + 16), w, h };
+  return { x: x0 + (i % 3) * (w + gap), y: 240 + Math.floor(i / 3) * (h + 14), w, h };
+}
+
+/** The board's two navigation rows: the sections, and under them the pages of the one on show. */
+export const SECTION_BAR = { y: 166, h: 28, maxW: 168, gap: 6 };
+export const PAGE_ROW = { y: 200, h: 22, w: 132, gap: 6 };
+
+/** The section buttons, then the page buttons of the section on show (none when it has only one page). */
+function navButtons(w: World): Button[] {
+  const out: Button[] = [];
+  const open = visibleSections(w);
+  const here = sectionOf(w.tab);
+  const sw = Math.min(SECTION_BAR.maxW, Math.floor((VIEW_W - 60 - SECTION_BAR.gap * (open.length - 1)) / open.length));
+  const sx = VIEW_W / 2 - (sw * open.length + SECTION_BAR.gap * (open.length - 1)) / 2;
+  open.forEach((id, i) => {
+    const name = SECTIONS.find((s) => s.id === id)!.name;
+    out.push({ rect: { x: sx + i * (sw + SECTION_BAR.gap), y: SECTION_BAR.y, w: sw, h: SECTION_BAR.h }, id: `section:${id}`, label: name, enabled: true, kind: "tab", on: id === here });
+  });
+  const pages = sectionTabs(here);
+  if (pages.length < 2) return out;
+  const pw = Math.min(PAGE_ROW.w, Math.floor((VIEW_W - 60 - PAGE_ROW.gap * (pages.length - 1)) / pages.length));
+  const px = VIEW_W / 2 - (pw * pages.length + PAGE_ROW.gap * (pages.length - 1)) / 2;
+  pages.forEach((tab, i) => {
+    out.push({ rect: { x: px + i * (pw + PAGE_ROW.gap), y: PAGE_ROW.y, w: pw, h: PAGE_ROW.h }, id: `tab:${tab}`, label: TAB_NAMES[tab], enabled: true, kind: "page", on: tab === w.tab });
+  });
+  return out;
 }
 
 /**
@@ -76,7 +102,7 @@ export interface Button {
   id: string;
   label: string;
   enabled: boolean;
-  kind: "tab" | "card" | "row" | "plain" | "setting";
+  kind: "tab" | "page" | "card" | "row" | "plain" | "setting" | "slot";
   text?: string;
   sub?: string;
   /** A third line under `sub`, for rows that need it (classes, trials). */
@@ -120,9 +146,18 @@ export const PREVIEW: Rect = { x: LEFT, y: 524, w: 460, h: 160 };
 /** The part of the preview the weapon turns in; the name and make sit to its left. */
 export const PREVIEW_VIEW: Rect = { x: LEFT + 190, y: 530, w: 264, h: 148 };
 
+/**
+ * The board is on screen: the select mode, no menu over it, and in the
+ * plaza only while it is open. Anything drawn for the board alone (the
+ * turning weapon, the item card) checks this, so nothing outlives closing it.
+ */
+export function boardShowing(w: World): boolean {
+  return w.mode === "select" && w.menu === "none" && !w.cutscene && (!w.town || w.town.boardOpen);
+}
+
 /** The item row under the cursor, anywhere along the row and not only on its button. */
 export function hoveredItem(w: World, x: number, y: number): string | null {
-  if (w.tab !== "shop" && w.tab !== "gear") return null;
+  if ((w.tab !== "shop" && w.tab !== "gear") || !boardShowing(w)) return null;
   for (const b of hubButtons(w)) {
     if (!b.item) continue;
     const left = b.textX ?? b.rect.x;
@@ -136,10 +171,9 @@ export function hoveredItem(w: World, x: number, y: number): string | null {
  * carries an ultimate, else the weapon in hand.
  */
 export function previewItem(w: World): string | null {
-  if (w.mode !== "select" || (w.tab !== "shop" && w.tab !== "gear") || w.dialogue || w.cutscene) return null;
-  // In the plaza the board is only on screen while it is open; the tab it was
-  // left on must not keep the 3D preview drawn over the town.
-  if (w.town && !w.town.boardOpen) return null;
+  // Only while the board is on screen (boardShowing): in the plaza that means
+  // open, so the page it was left on never keeps the 3D preview over the town.
+  if (!boardShowing(w) || (w.tab !== "shop" && w.tab !== "gear") || w.dialogue) return null;
   const pr = w.profile;
   // Only something still on this board: a sold or replaced item stops showing.
   const there = (o: string) => pr.inventory.includes(o) || EQUIP_SLOTS.some((s) => pr.equipped[s] === o) || (w.tab === "shop" && pr.shop.stock.includes(o));
@@ -179,6 +213,8 @@ export function bagView(w: World): { owned: string; index: number }[] {
     .map((owned, index) => ({ owned, index }))
     .filter(({ owned }) => {
       const def = itemDef(owned);
+      // The Equipment page lists only what fits the slot picked on the figure.
+      if (w.tab === "gear") return !!def && fitsSlot(def.slot, w.dollSlot) && tier(owned) >= w.bagRarity;
       if (!def) return w.bagKind === "all" && w.bagRarity === 0;
       return (w.bagKind === "all" || def.slot === w.bagKind) && tier(owned) >= w.bagRarity;
     });
@@ -215,16 +251,87 @@ function bagRows(w: World, verb: string, label: (owned: string) => string, enabl
   const { items, page, pages } = bagPage(w);
   const out = items.map(({ owned, index }, i) => itemRow(RIGHT, i, `${verb}:${index}`, owned, label(owned), enabled(owned)));
   if (w.profile.inventory.length === 0) return out;
+  out.push(...bagStrip(w, page, pages, true));
+  return out;
+}
+
+/** Under the bag: page back, the filter and sort switches (no kind filter on the Equipment page: the slot is the filter), page on. */
+function bagStrip(w: World, page: number, pages: number, kinds: boolean): Button[] {
+  const out: Button[] = [];
   const y = TOP + BAG_PAGE * ROW_H + 6;
   out.push({ rect: { x: RIGHT, y, w: 44, h: 26 }, id: "page:-", label: "<", enabled: page > 0, kind: "plain" });
   const rarity = w.bagRarity === 0 ? "ANY RARITY" : `${ALL_RARITIES[w.bagRarity].toUpperCase()}+`;
   const switches: [string, string, boolean][] = [
-    ["bag:kind", KIND_LABEL[w.bagKind], w.bagKind !== "all"],
+    ...(kinds ? [["bag:kind", KIND_LABEL[w.bagKind], w.bagKind !== "all"] as [string, string, boolean]] : []),
     ["bag:rarity", rarity, w.bagRarity !== 0],
     ["bag:sort", `SORT ${w.bagSort.toUpperCase()}`, w.bagSort !== "newest"],
   ];
-  switches.forEach(([id, text, on], i) => out.push({ rect: { x: RIGHT + 50 + i * 118, y, w: 112, h: 26 }, id, label: text, enabled: true, kind: "plain", on }));
+  const sw = kinds ? 112 : 172;
+  switches.forEach(([id, text, on], i) => out.push({ rect: { x: RIGHT + 50 + i * (sw + 6), y, w: sw, h: 26 }, id, label: text, enabled: true, kind: "plain", on }));
   out.push({ rect: { x: RIGHT + 416, y, w: 44, h: 26 }, id: "page:+", label: ">", enabled: page < pages - 1, kind: "plain" });
+  return out;
+}
+
+/** The Equipment page's figure: where it stands, and each slot's box round it. */
+export const DOLL: Rect = { x: LEFT, y: 240, w: 460, h: 274 };
+/** The figure's middle, between the two columns of slots. */
+export const DOLL_FIGURE = { x: DOLL.x + DOLL.w / 2, top: DOLL.y + 30, bottom: DOLL.y + 226 };
+const SLOT_BOX = { w: 150, h: 52 };
+/** Each slot's box: hands on the left, body and charm on the right. */
+export const DOLL_SLOTS: Record<EquipSlot, Rect> = {
+  weapon: { x: DOLL.x + 12, y: DOLL.y + 44, ...SLOT_BOX },
+  weapon2: { x: DOLL.x + 12, y: DOLL.y + 128, ...SLOT_BOX },
+  armour: { x: DOLL.x + DOLL.w - 12 - SLOT_BOX.w, y: DOLL.y + 44, ...SLOT_BOX },
+  accessory: { x: DOLL.x + DOLL.w - 12 - SLOT_BOX.w, y: DOLL.y + 128, ...SLOT_BOX },
+};
+/** What each slot is called on the figure. */
+export const SLOT_NAMES: Record<EquipSlot, string> = { weapon: "MAIN HAND", weapon2: "OFF HAND", armour: "BODY", accessory: "CHARM" };
+
+/** The Equipment page: a slot per box on the figure, the swap and the ultimate under it, and the bag of what fits the slot picked. */
+function gearButtons(w: World): Button[] {
+  const pr = w.profile;
+  const out: Button[] = [];
+  const hand = pr.activeWeapon === 1 ? "weapon2" : "weapon";
+  EQUIP_SLOTS.forEach((slot) => {
+    const owned = pr.equipped[slot];
+    const def = owned ? itemDef(owned) : undefined;
+    out.push({
+      rect: DOLL_SLOTS[slot],
+      id: `doll:${slot}`,
+      label: owned ? itemName(owned) : "empty",
+      text: `${SLOT_NAMES[slot]}${slot === hand && owned ? "  ·  in hand" : ""}`,
+      enabled: true,
+      kind: "slot",
+      on: w.dollSlot === slot,
+      rarity: def?.rarity,
+      item: owned,
+    });
+  });
+  // Under the figure: the swap, and which worn mythic's ultimate Y uses.
+  const y = DOLL.y + DOLL.h - 40;
+  const other = pr.equipped[pr.activeWeapon === 1 ? "weapon" : "weapon2"];
+  out.push({ rect: { x: DOLL.x + 12, y, w: 150, h: 28 }, id: "weapon:swap", label: "SWAP HANDS", enabled: !!other, kind: "plain" });
+  const ult = ultimateOf(pr);
+  if (ult) {
+    const worn = wornUltimates(pr);
+    out.push({ rect: { x: DOLL.x + 174, y, w: DOLL.w - 186, h: 28 }, id: "ultpick:next", label: `Y  ${ULTIMATES[ult].name.toUpperCase()}${worn.length > 1 ? "  ·  CHANGE" : ""}`, enabled: worn.length > 1, kind: "plain" });
+  }
+  // Take off what is in the picked slot: at the heading of the bag beside it.
+  const worn = pr.equipped[w.dollSlot];
+  out.push({ rect: { x: RIGHT + 460 - 100, y: TOP - 30, w: 100, h: 22 }, id: `unequip:${w.dollSlot}`, label: "TAKE OFF", enabled: !!worn, kind: "plain" });
+  // The bag, only what fits: wear it here, or sell it.
+  const { items, page, pages } = bagPage(w);
+  items.forEach(({ owned, index }, i) => {
+    const b = row(RIGHT, i, `equipto:${w.dollSlot}:${index}`, "EQUIP", true, itemName(owned), describeItem(owned));
+    b.rect = { x: RIGHT + 268, y: TOP + i * ROW_H, w: 90, h: 28 };
+    b.rarity = itemDef(owned)?.rarity;
+    b.item = owned;
+    out.push(b);
+    const value = sellValue(owned);
+    out.push({ rect: { x: RIGHT + 366, y: TOP + i * ROW_H, w: 94, h: 28 }, id: `sell:${index}`, label: value > 0 ? `SELL +${value}` : "KEEP", enabled: value > 0, kind: "plain" });
+  });
+  if (bagView(w).length > 0 || w.bagRarity !== 0) out.push(...bagStrip(w, page, pages, false));
+  out.push(...ultButton(w));
   return out;
 }
 
@@ -388,10 +495,8 @@ export function hubHeadings(w: World): { x: number; y: number; text: string }[] 
     ];
   }
   if (w.tab === "gear") {
-    return [
-      { x: LEFT, y, text: "EQUIPPED   ·   X swaps the weapon in hand" },
-      { x: RIGHT, y, text: bag },
-    ];
+    const fit = bagView(w).length;
+    return [{ x: RIGHT, y, text: `${SLOT_NAMES[w.dollSlot]}   ·   ${fit === 0 ? "nothing" : fit} in your bag fit${view.pages > 1 ? `   ·   page ${view.page + 1} of ${view.pages}` : ""}` }];
   }
   if (w.tab === "hunter") {
     return [
@@ -549,7 +654,9 @@ function hunterButtons(w: World): Button[] {
   TITLES.forEach((t, i) => {
     const have = pr.titles.includes(t.id);
     const on = pr.title === t.id;
-    const b = row(HUNTER.titleX, i, `title:${t.id}`, on ? "ACTIVE" : have ? "USE" : "LOCKED", have, have ? t.name : "???", have ? describeBonus(t.bonus) : t.how, on);
+    // One line a title: its name and what it gives once earned, how to earn it until then.
+    const b = row(HUNTER.titleX, i, `title:${t.id}`, on ? "ACTIVE" : have ? "USE" : "LOCKED", have, have ? `${t.name}  ·  ${describeBonus(t.bonus)}` : `?  ${t.how}`, "", on);
+    if (!have) b.rarity = undefined;
     b.rect = { x: HUNTER.titleX + 440, y: TOP + i * HUNTER.titleH, w: 90, h: 24 };
     out.push(b);
   });
@@ -608,25 +715,37 @@ function riftRow(w: World): [string, string, boolean, string, string, string, st
   return ["gate:rift", "DAILY RIFT", riftUnlocked(pr) && plan !== null, `${RIFT.unlock} GATES`, today, `The same gate for every hunter today, timed. ${bonus}`, best];
 }
 
+/** The row under the gate cards: key dungeon, rite, margin, heat. */
+export const GATE_ROW = { y: 540 };
+
 /**
- * The heat picker under the gate cards: one toggle per modifier, laid out
- * from the count so the row always fits, and a clear button at its end.
+ * The heat picker: a window over the gate cards, opened by the HEAT button.
+ * One row per modifier in two columns, then NONE and DONE.
  */
-export const HEAT_ROW = { y: 660, h: 26, gap: 6, clearW: 64 };
+export const HEAT_PANEL: Rect = { x: 190, y: 240, w: 900, h: 360 };
+export const HEAT_ROWS = { top: HEAT_PANEL.y + 62, h: 46, colW: 430, button: 96 };
 export function heatButtons(w: World): Button[] {
-  const n = HEAT_IDS.length;
-  const left = 60;
-  const room = VIEW_W - left * 2 - HEAT_ROW.clearW - HEAT_ROW.gap;
-  const bw = Math.floor((room - HEAT_ROW.gap * (n - 1)) / n);
-  const out: Button[] = HEAT_IDS.map((id, i) => ({
-    rect: { x: left + i * (bw + HEAT_ROW.gap), y: HEAT_ROW.y, w: bw, h: HEAT_ROW.h },
-    id: `heat:${id}`,
-    label: `${HEATS[id].short} ${HEATS[id].heat}`,
-    enabled: true,
-    kind: "plain" as const,
-    on: w.profile.heatPick.includes(id),
-  }));
-  out.push({ rect: { x: VIEW_W - left - HEAT_ROW.clearW, y: HEAT_ROW.y, w: HEAT_ROW.clearW, h: HEAT_ROW.h }, id: "heat:clear", label: "NONE", enabled: w.profile.heatPick.length > 0, kind: "plain" });
+  const p = HEAT_PANEL;
+  const half = Math.ceil(HEAT_IDS.length / 2);
+  const out: Button[] = HEAT_IDS.map((id, i) => {
+    const col = Math.floor(i / half);
+    const x = p.x + 24 + col * HEAT_ROWS.colW;
+    const on = w.profile.heatPick.includes(id);
+    return {
+      rect: { x: x + HEAT_ROWS.colW - 40 - HEAT_ROWS.button, y: HEAT_ROWS.top + (i % half) * HEAT_ROWS.h, w: HEAT_ROWS.button, h: 28 },
+      id: `heat:${id}`,
+      label: on ? `ON  +${HEATS[id].heat}` : `ADD +${HEATS[id].heat}`,
+      enabled: true,
+      kind: "row" as const,
+      text: HEATS[id].name,
+      sub: HEATS[id].about,
+      textX: x,
+      on,
+    };
+  });
+  const by = p.y + p.h - 46;
+  out.push({ rect: { x: p.x + 24, y: by, w: 120, h: 30 }, id: "heat:clear", label: "NONE", enabled: w.profile.heatPick.length > 0, kind: "plain" });
+  out.push({ rect: { x: p.x + p.w - 24 - 120, y: by, w: 120, h: 30 }, id: "heatpanel", label: "DONE", enabled: true, kind: "plain" });
   return out;
 }
 
@@ -635,47 +754,34 @@ export function hubButtons(w: World): Button[] {
   const pr = w.profile;
   const out: Button[] = [];
 
-  const tabs = visibleTabs(w);
-  // As many tabs as there are, each as wide as the row allows, never wider than 140.
-  const gap = 8;
-  const tw = Math.min(140, Math.floor((VIEW_W - 60 - gap * (tabs.length - 1)) / tabs.length));
-  const x0 = VIEW_W / 2 - (tw * tabs.length + gap * (tabs.length - 1)) / 2;
-  tabs.forEach((tab, i) => {
-    out.push({
-      rect: { x: x0 + i * (tw + gap), y: 180, w: tw, h: 32 },
-      id: `tab:${tab}`,
-      label: tab.toUpperCase(),
-      enabled: true,
-      kind: "tab",
-      on: w.tab === tab,
-    });
-  });
+  out.push(...navButtons(w));
 
-  if (w.tab === "gates") {
+  if (w.tab === "gates" && w.heatOpen) {
+    out.push(...heatButtons(w));
+  } else if (w.tab === "gates") {
     RANK_IDS.forEach((rank, i) => {
       out.push({ rect: gateCard(i), id: `gate:${rank}`, label: rank, enabled: true, kind: "card", rank });
     });
-    out.push({
-      rect: { x: VIEW_W / 2 - 310, y: 556, w: 300, h: 36 },
-      id: "gate:key",
-      label: `KEY DUNGEON   (keys: ${pr.keys})`,
-      enabled: pr.keys > 0,
-      kind: "plain",
-    });
+    // Under the cards, one row: the key dungeon, the rite or the margin when they are open, and the heat button.
+    const row: [string, string, boolean, boolean?][] = [["gate:key", `KEY DUNGEON  ·  ${pr.keys} KEY${pr.keys === 1 ? "" : "S"}`, pr.keys > 0]];
+    if (riteOpen(pr)) row.push(["gate:rite", "RITE OF ECHOES", true, true]);
+    if (pr.marginFound) row.push(["gate:margin", "THE MARGIN", true]);
+    const heat = heatTotal(pr.heatPick);
+    row.push(["heatpanel", heat > 0 ? `HEAT ${heat}` : "HEAT 0", true, heat > 0]);
+    const bw = 200;
+    const gap = 12;
+    const x0 = VIEW_W / 2 - (bw * row.length + gap * (row.length - 1)) / 2;
+    row.forEach(([id, label, enabled, on], i) => out.push({ rect: { x: x0 + i * (bw + gap), y: GATE_ROW.y, w: bw, h: 34 }, id, label, enabled, kind: "plain", on }));
     if (redGateOpen(w)) {
       out.push({
-        rect: { x: VIEW_W / 2 - 310, y: 600, w: 620, h: 36 },
+        rect: { x: VIEW_W / 2 - 310, y: GATE_ROW.y + 46, w: 620, h: 34 },
         id: "gate:sealed",
-        label: `SEALED GATE   ·   RANK ${pr.redGate.rank}   ·   no way out, double reward, a prize   ·   today only`,
+        label: `SEALED GATE  ·  RANK ${pr.redGate.rank}  ·  no way out, double reward  ·  today only`,
         enabled: true,
         kind: "plain",
         danger: true,
       });
     }
-    if (riteOpen(pr)) {
-      out.push({ rect: { x: VIEW_W / 2 + 10, y: 556, w: 300, h: 36 }, id: "gate:rite", label: "RITE OF ECHOES", enabled: true, kind: "plain", on: true });
-    }
-    out.push(...heatButtons(w));
   } else if (w.tab === "shop") {
     pr.shop.stock.forEach((owned, i) => {
       const def = itemDef(owned)!;
@@ -713,28 +819,7 @@ export function hubButtons(w: World): Button[] {
     out.push({ rect: { x: cx, y: TOP + 88, w: 34, h: 28 }, id: "drink:-", label: "-", enabled: pr.autoDrink.at > 0.1, kind: "setting", text: "WHEN HEALTH BELOW", sub: `${Math.round(pr.autoDrink.at * 100)}%`, textX: ax });
     out.push({ rect: { x: cx + 110, y: TOP + 88, w: 34, h: 28 }, id: "drink:+", label: "+", enabled: pr.autoDrink.at < 0.6, kind: "plain" });
   } else if (w.tab === "gear") {
-    EQUIP_SLOTS.forEach((slot, i) => {
-      const owned = pr.equipped[slot];
-      const inHand = slot === (pr.activeWeapon === 1 ? "weapon2" : "weapon");
-      const name = slot === "weapon2" ? "WEAPON 2" : slot.toUpperCase();
-      const def = owned ? itemDef(owned) : undefined;
-      const b = row(LEFT, i, `unequip:${slot}`, "REMOVE", !!owned, `${name}${slot.startsWith("weapon") && inHand ? " (in hand)" : ""}: ${owned ? itemName(owned) : "none"}`, owned ? describeItem(owned) : "", slot.startsWith("weapon") && inHand && !!owned);
-      b.rarity = def?.rarity;
-      if (owned) b.item = owned;
-      out.push(b);
-    });
-    const other = pr.equipped[pr.activeWeapon === 1 ? "weapon" : "weapon2"];
-    // Narrow, so it stays clear of the bag column beside it.
-    out.push({ rect: { x: LEFT + 466, y: TOP, w: 56, h: 28 }, id: "weapon:swap", label: "SWAP", enabled: !!other, kind: "plain" });
-    // Which worn mythic's ultimate Y uses, when there is a choice.
-    const worn = wornUltimates(pr);
-    const ult = ultimateOf(pr);
-    if (ult) {
-      const from = EQUIP_SLOTS.map((s) => pr.equipped[s]).find((o) => o && itemDef(o)?.power === ult);
-      out.push(row(LEFT, EQUIP_SLOTS.length, "ultpick:next", worn.length > 1 ? "CHANGE" : "ONLY ONE", worn.length > 1, `ULTIMATE (Y): ${ULTIMATES[ult].name}`, `from ${from ? itemName(from) : "?"}${worn.length > 1 ? `  ·  ${worn.length} worn to choose from` : ""}`));
-    }
-    out.push(...ultButton(w));
-    out.push(...bagRows(w, "equip", (o) => (itemDef(o)?.weapon ? WEAPONS[itemDef(o)!.weapon!].name.toUpperCase() : "EQUIP"), () => true));
+    out.push(...gearButtons(w));
   } else if (w.tab === "skills") {
     out.push(...skillButtons(w));
   } else if (w.tab === "hunter") {
@@ -808,12 +893,13 @@ export function wornFor(pr: Profile, owned: string): string | null {
   return hand ?? pr.equipped[pr.activeWeapon === 1 ? "weapon" : "weapon2"] ?? null;
 }
 
-/** An item's numbers beside the worn one's: damage, speed, crit, health and the rest, and its perks. */
-export function compareItem(pr: Profile, owned: string): Comparison | null {
+/** An item's numbers beside the worn one's (or the one in `against`): damage, speed, crit, health and the rest, and its perks. */
+export function compareItem(pr: Profile, owned: string, against?: EquipSlot): Comparison | null {
   const def = itemDef(owned);
   if (!def) return null;
   const isWorn = EQUIP_SLOTS.some((s) => pr.equipped[s] === owned);
-  const wornItem = isWorn ? null : wornFor(pr, owned);
+  // `against`: the slot picked on the Equipment page's figure, which is where it would go.
+  const wornItem = isWorn ? null : against && fitsSlot(def.slot, against) ? (pr.equipped[against] ?? null) : wornFor(pr, owned);
   const other = wornItem ? itemDef(wornItem) : undefined;
   const a = def.bonus;
   const b = other?.bonus ?? {};
