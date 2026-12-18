@@ -4,7 +4,7 @@ import type { Controls } from "../engine/input";
 import { seeded } from "../engine/rng";
 import { KINDS, PLAYER, ROOM, STEP, SWARMER } from "./config";
 import { makeEnemy } from "./enemies";
-import { ITEMS, POTION } from "./items";
+import { ITEMS, POTION, PRICE, SELL } from "./items";
 import { beginStory, DEATH, hubAction, settleClear, settleDeath } from "./profile";
 import { MAIN } from "./quests";
 import { applySave, parseSave, SAVE_VERSION, toSave } from "./save";
@@ -55,7 +55,8 @@ describe("shop", () => {
     const w = hub();
     w.profile.gold = 100;
     hubAction(w, "buy:iron_fang");
-    expect(w.profile.gold).toBe(40);
+    // A common at Rank E costs its base price.
+    expect(w.profile.gold).toBe(100 - PRICE.common);
     expect(w.profile.inventory).toEqual(["iron_fang"]);
     w.profile.gold = 100;
     hubAction(w, "buy:iron_fang");
@@ -86,11 +87,11 @@ describe("shop", () => {
     expect(w.profile.gold).toBe(1000 - POTION.price * (POTION.max - 1));
   });
 
-  it("selling returns half the price", () => {
+  it("selling pays the rarity's sell base at Rank E", () => {
     const w = hub();
     w.profile.inventory = ["scale_vest"];
     hubAction(w, "sell:scale_vest");
-    expect(w.profile.gold).toBe(90);
+    expect(w.profile.gold).toBe(SELL[ITEMS.scale_vest.rarity]);
     expect(w.profile.inventory).toEqual([]);
   });
 

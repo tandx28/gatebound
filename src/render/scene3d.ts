@@ -42,7 +42,7 @@ import { GRADE, tickFire } from "./fire";
 import { modelRig } from "./models";
 import { TownView } from "./city";
 import { TOWN } from "../game/hub";
-import { buildRig, ghostify, poseFor, type Pose, type Rig } from "./rigs";
+import { buildRig, ghostify, groundSpeed, poseFor, type Pose, type Rig } from "./rigs";
 import { char, Feel, GRADES, numbers, reduceFlash, THEME_STONE, type Grade } from "./feel";
 
 /** Which built figure stands in for a person until the models arrive. */
@@ -763,7 +763,7 @@ export class Scene3D {
       const pose = poseFor(e.kind, e.state);
       const winding = pose === "windup" || pose === "cast";
       const glow = e.immortal ? 1 : winding ? 0.5 + 0.5 * Math.sin(this.clock * 30) : e.state === "recover" ? 0 : e.phase >= 2 ? 0.55 : 0.25;
-      rig.animate({ time: this.animClock + e.maxHp, moving: walking(e), pose, swing: 0.7, flash: e.flash > 0, glow, phase: e.phase });
+      rig.animate({ time: this.animClock + e.maxHp, moving: walking(e), speed: groundSpeed(e), pose, swing: 0.7, flash: e.flash > 0, glow, phase: e.phase });
 
       // A vanished shade is not there at all; anything else untouchable flickers.
       rig.root.visible = e.state !== "vanish" && (e.inv <= 0 || e.immortal || Math.floor(this.clock * 30) % 2 === 0);
@@ -872,7 +872,7 @@ export class Scene3D {
       rig.root.position.set(at.x, -(rig.height + 12) * (1 - up) * (1 - up), at.y);
       rig.root.rotation.y = -a.facing + (1 - up) * 2.5;
       const striking = a.flash > 0;
-      rig.animate({ time: this.clock + a.radius, moving: walking(a), pose: striking ? "attack" : "idle", swing: 0.7, flash: false, glow: striking ? 1 : 0.4, phase: 1 });
+      rig.animate({ time: this.clock + a.radius, moving: walking(a), speed: groundSpeed(a), pose: striking ? "attack" : "idle", swing: 0.7, flash: false, glow: striking ? 1 : 0.4, phase: 1 });
       // Under Dominion they burn red: a warning to keep clear.
       const lit = w.turnedT > 0 ? 0xff2030 : ECHO_TINT;
       rig.root.traverse((o) => {
@@ -1244,6 +1244,8 @@ export class Scene3D {
     this.hunter.animate({
       time: this.animClock,
       moving: p.moving && (w.mode === "gate" || !!w.town),
+      // The legs keep pace with how far the hunter really went in the last step (slows, a drawn bow, walls).
+      speed: groundSpeed(p),
       pose,
       // While the string is drawn, the shot is held at its drawn-back moment.
       swing: drawing ? 0 : Math.min(1, Math.max(0, since / 0.2)),

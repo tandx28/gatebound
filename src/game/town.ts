@@ -1,10 +1,10 @@
 import type { Controls } from "../engine/input";
-import { PLAYER, RANK_IDS, RIFT, TOWNLIFE } from "./config";
-import { riftUnlocked } from "./rift";
+import { itemPrice } from "./economy";
+import { PLAYER, RANK_IDS, TOWNLIFE } from "./config";
 import { seenScenes, startCutscene } from "./cutscenes";
 import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_REACH, TOWN_SPAWN, type Building, type BuildingId, type Portal, type PortalId, type Townsfolk } from "./hub";
 import { itemDef } from "./items";
-import { owns, rushOpen, towerOpen } from "./profile";
+import { owns } from "./profile";
 import { MAIN } from "./quests";
 import { syncBounties } from "./bounties";
 import { isTownTab } from "./loop";
@@ -43,12 +43,9 @@ const LOCKED_DOOR: Partial<Record<BuildingId, string>> = {
 };
 
 /** What each portal opens, whether it is open to this hunter, and what it says when it is not. */
+// The one portal is always open: what is locked (the tower, the rift, boss rush) says so on its own row of the board.
 export const PORTAL_RULES: Record<PortalId, { tab: HubTab; open: (w: World) => boolean; locked: string }> = {
   gate: { tab: "gates", open: () => true, locked: "" },
-  // The Daily Rift: its row on the Trials tab says what today's holds (rift.ts).
-  rift: { tab: "trials", open: (w) => riftUnlocked(w.profile), locked: `The rift stirs for hunters who have cleared ${RIFT.unlock} gates.` },
-  tower: { tab: "trials", open: (w) => towerOpen(w.profile), locked: "The tower lets in Rank C hunters and above." },
-  trials: { tab: "trials", open: (w) => towerOpen(w.profile) || rushOpen(w.profile) || w.profile.marginFound, locked: "The trials open to Rank C hunters." },
 };
 
 /** Where Mara and Dov stand: beside the Association's door and the smithy's. */
@@ -547,7 +544,7 @@ const BADGES: [BuildingId, (w: World) => boolean][] = [
     (w) =>
       w.profile.shop.stock.some((id) => {
         const def = itemDef(id);
-        return def !== undefined && !owns(w.profile, def.id) && w.profile.gold >= def.price;
+        return def !== undefined && !owns(w.profile, def.id) && w.profile.gold >= itemPrice(w, id);
       }),
   ],
   ["archive", (w) => seenScenes(w.profile).length > w.profile.storyRead],

@@ -1,4 +1,4 @@
-import { PLAYER } from "./config";
+import { PLAYER, SPEED_LIMIT } from "./config";
 import type { Bonus } from "./items";
 
 /** Pure stat and levelling maths. */
@@ -62,6 +62,20 @@ export interface Derived {
   critMult: number;
   /** Multiplier applied to skill damage. */
   skillPower: number;
+  /** Agility is past the point where it adds speed (it still quickens attacks). */
+  agiSpeedFull: boolean;
+  /** Move speed is at the most stats and gear may give (SPEED_LIMIT.lasting). */
+  speedMax: boolean;
+}
+
+/** The fastest stats and gear may make the hunter, before running effects. */
+export const LASTING_SPEED = PLAYER.speed * SPEED_LIMIT.lasting;
+/** The fastest the hunter ever moves, Surge and all. */
+export const SPEED_CEILING = PLAYER.speed * SPEED_LIMIT.ceiling;
+
+/** A pace with running effects applied, held under the hard ceiling. */
+export function capSpeed(speed: number): number {
+  return Math.min(SPEED_CEILING, speed);
 }
 
 /**
@@ -70,16 +84,21 @@ export interface Derived {
  */
 export function derive(s: Stats, bonus: Bonus = {}): Derived {
   const over = (k: StatKey) => s[k] - BASE_STAT;
+  // Agility adds speed only up to its own limit; gear on top, then the lasting cap.
+  const agiSpeed = Math.min(Math.max(0, over("agi")), SPEED_LIMIT.agiPoints);
+  const speed = PLAYER.speed * (1 + SPEED_LIMIT.perAgi * agiSpeed) * (1 + (bonus.speedPct ?? 0));
   const d: Derived = {
     maxHp: PLAYER.maxHp + 8 * over("vit") + (bonus.hp ?? 0),
     maxMana: PLAYER.maxMana + 6 * over("int") + (bonus.mana ?? 0),
     damage: (PLAYER.attackDamage + 1.5 * over("str") + (bonus.damage ?? 0)) * (1 + (bonus.damagePct ?? 0)),
-    moveSpeed: PLAYER.speed * (1 + 0.012 * over("agi")) * (1 + (bonus.speedPct ?? 0)),
+    moveSpeed: Math.min(LASTING_SPEED, speed),
     attackCooldown: PLAYER.attackCooldown / (1 + 0.02 * over("agi")),
     critChance: 0,
     critRaw: 0,
     critMult: PLAYER.critMult,
     skillPower: 1 + 0.05 * over("int"),
+    agiSpeedFull: over("agi") >= SPEED_LIMIT.agiPoints,
+    speedMax: speed >= LASTING_SPEED,
   };
   return addCrit(d, PLAYER.critChance + 0.01 * over("sen") + (bonus.crit ?? 0));
 }

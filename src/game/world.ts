@@ -71,6 +71,7 @@ import {
   type Rank,
   type SkillId,
   PRACTICE,
+  TRAIN,
   ENCOUNTER,
 } from "./config";
 import { addTrialRoom, generateDungeon, keyDungeon, OPPOSITE, type Dungeon, type RoomNode, type Side } from "./dungeon";
@@ -131,7 +132,7 @@ import {
   trialReward,
   usePotion,
 } from "./profile";
-import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
+import { addXp, allocate, capSpeed, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
 import { boardShowing, hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
@@ -140,6 +141,7 @@ import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heat
 import { riftPlan, riftUnlocked } from "./rift";
 import { padContext, padControls } from "./pad";
 import { stepFocus } from "./focus";
+import { commas, DEMOS, demoStrike, DUMMY_IDS, DUMMY_LABELS, dummySpot, newPractice, newTraining, nextRank, resetTraining, stepDummies } from "./training";
 
 export type { Enemy, Player, World } from "./state";
 
@@ -206,6 +208,7 @@ export function createWorld(rng: () => number = Math.random): World {
     hoverItem: null,
     releaseAsk: -1,
     practice: null,
+    training: null,
     erasure: null,
     sweeps: [],
     bars: [],
@@ -410,6 +413,7 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.heat = [];
   w.encounter = null;
   w.rift = null;
+  w.training = null;
   w.mode = "gate";
   // The plaza is left behind; it is built afresh on the way back.
   w.town = null;
@@ -501,30 +505,46 @@ function beginArena(w: World, rank: Rank, kind: GateKind, doorsOpen: boolean): v
 }
 
 /**
- * The ultimate showcase: a sealed arena with inert targets in a ring, where
- * the hunter uses a mythic's ultimate on their own while the camera watches.
- * Nothing here is earned or lost, the hunter cannot be hurt, and the real
- * cooldown is given back.
+ * The ultimate showcase: a sealed arena staged for one ultimate (DEMOS in
+ * training.ts), where the hunter uses it on their own while the camera
+ * watches and the numbers are counted. Nothing here is earned or lost, the
+ * hunter cannot be hurt except where the scene shows the ultimate itself
+ * stopping blows, and the real cooldown and flask are given back.
  */
 export function enterPractice(w: World, power: PowerId): void {
   if (!has(ULTIMATES, power)) return;
   const cd = w.player.ultCd;
+  const flask = w.profile.flask.charges;
+  const plan = DEMOS[power];
   beginArena(w, w.profile.hunterRank, "practice", false);
   // The showcase is the hunter's alone: echoes would fight the targets.
   w.allies = [];
-  w.practice = { power, cd, t: PRACTICE.lead, fired: false, age: 0 };
-  w.player.ultCd = 0;
-  PRACTICE.dummies.forEach((kind, i) => {
-    const a = (i / PRACTICE.dummies.length) * Math.PI * 2;
-    const e = spawnEnemy(w, kind, ROOM.w / 2 + Math.cos(a) * PRACTICE.ring, ROOM.h / 2 + Math.sin(a) * PRACTICE.ring * 0.75);
+  w.practice = newPractice(power, cd, flask);
+  const p = w.player;
+  p.ultCd = 0;
+  p.x = plan.hunter.x;
+  p.y = plan.hunter.y;
+  p.px = p.x;
+  p.py = p.y;
+  p.facing = p.bodyFacing = Math.atan2(plan.hunter.aimY - p.y, plan.hunter.aimX - p.x);
+  if (plan.hurt) {
+    p.hp = Math.max(1, Math.round(p.d.maxHp * plan.hurt.hp));
+    p.mana = 0;
+    w.profile.flask.charges = 0;
+  }
+  for (const f of plan.foes) {
+    const e = spawnEnemy(w, f.kind, f.x, f.y);
     e.hp = e.maxHp = PRACTICE.hp;
+    if (!plan.guards) e.guard = 0;
     e.state = "recover";
     e.t = 1e6;
+    e.facing = Math.atan2(p.y - e.y, p.x - e.x);
     w.enemies.push(e);
-  });
+  }
+  w.practice.stats.foes = w.enemies.length;
 }
 
-/** Leave the showcase for the tab it was opened from, with the real cooldown back. */
+/** Leave the showcase for the tab it was opened from, with the real cooldown and flask back. */
 export function endPractice(w: World): void {
   const back = w.practice;
   if (!back) return;
@@ -532,43 +552,244 @@ export function endPractice(w: World): void {
   const tab = w.tab;
   toSelect(w);
   w.player.ultCd = back.cd;
+  w.profile.flask.charges = back.flask;
   w.tab = tab === "shop" ? "shop" : "gear";
   // Back to the board the showcase was opened from.
   if (w.town) w.town.boardOpen = true;
 }
 
-/** The hunter stands still in the showcase, facing the first target. */
-const SHOWCASE_HANDS: Controls = {
-  mouseX: 0,
-  mouseY: 0,
-  aimX: ROOM.w / 2 + PRACTICE.ring,
-  aimY: ROOM.h / 2,
-  attackHeld: false,
-  axis: () => ({ x: 0, y: 0 }),
-  consume: () => false,
-};
+/** The hunter stands still in the showcase, facing where the scene aims. */
+function showcaseHands(w: World): Controls {
+  const plan = w.practice ? DEMOS[w.practice.power] : null;
+  return {
+    mouseX: 0,
+    mouseY: 0,
+    aimX: plan ? plan.hunter.aimX : ROOM.w,
+    aimY: plan ? plan.hunter.aimY : ROOM.h / 2,
+    attackHeld: false,
+    axis: () => ({ x: 0, y: 0 }),
+    consume: () => false,
+  };
+}
 
-/** One step of the showcase: the hunter untouchable, the ultimate on cue, then home. */
+/** Use the showcase's ultimate once, and measure what it did that a hit count cannot see. */
+function demoFire(w: World, hp?: number): void {
+  const pr = w.practice!;
+  const plan = DEMOS[pr.power];
+  const p = w.player;
+  const s = pr.stats;
+  if (hp !== undefined) p.hp = Math.max(1, Math.round(p.d.maxHp * hp));
+  // Where the scene shows the ultimate stopping blows, its own shield goes first.
+  if (plan.bare) {
+    p.mantleT = 0;
+    p.iframes = 0;
+  }
+  const foes = w.enemies.filter((e) => e.hp > 0);
+  const before = { hp: p.hp, mana: p.mana, flask: w.profile.flask.charges, guard: foes.reduce((n, e) => n + e.guard, 0) };
+  const extra = foes.map((e) => e.extraCd);
+  for (const e of foes) {
+    // A stun is seen as a timer set; a throw as a push given.
+    if (e.state === "recover") e.t = 0;
+    e.kx = 0;
+    e.ky = 0;
+  }
+  p.ultCd = 0;
+  useUltimate(w);
+  pr.fired = true;
+  pr.fires += 1;
+  if (pr.fires > 1) return;
+  s.healed = p.hp - before.hp;
+  s.mana = Math.round(p.mana - before.mana);
+  s.flaskFrom = before.flask;
+  s.flaskTo = w.profile.flask.charges;
+  s.guards = before.guard - foes.reduce((n, e) => n + e.guard, 0);
+  s.stunned = foes.filter((e) => !e.boss && e.state === "recover" && e.t > 0).length;
+  s.thrown = foes.filter((e) => Math.hypot(e.kx, e.ky) > 0).length;
+  s.marked = foes.filter((e) => e.markT > 0).length;
+  s.bossHeld = Math.round(Math.max(0, ...foes.map((e, i) => (e.boss ? e.extraCd - extra[i] : 0))));
+  s.echoes = w.allies.length;
+  if (s.healed > 0) floatText(w, p.x, p.y - 20, `+${commas(s.healed)}`, "#7dffa8", true);
+  for (const e of foes) {
+    if (e.boss && e.extraCd > extra[foes.indexOf(e)]) floatText(w, e.x, e.y - 30, `HELD ${s.bossHeld} s`, "#ffd84a", true);
+    if (Math.hypot(e.kx, e.ky) > 0) floatText(w, e.x, e.y - 30, "THROWN", "#cfe4ff");
+  }
+  if (s.guards > 0) floatText(w, CX_ROOM, ROOM.h / 2 - 120, `GUARDS SHATTERED  -${commas(s.guards)}`, "#ffd84a", true);
+}
+
+const CX_ROOM = ROOM.w / 2;
+
+/**
+ * One step of the showcase: the scene's foes stay targets except for the
+ * blows it stages, the ultimate goes off on cue, then the card, then home.
+ */
 function stepPractice(w: World, dt: number): void {
   const pr = w.practice;
   if (!pr) return;
+  const plan = DEMOS[pr.power];
+  const p = w.player;
   pr.age += dt;
-  w.player.mantleT = Math.max(w.player.mantleT, 0.5);
-  // The targets stay targets: a hit's flinch must not wake them into a fight.
-  for (const e of w.enemies) {
-    e.state = "recover";
-    e.t = 1e6;
-  }
-  pr.t -= dt;
-  if (pr.t > 0) return;
-  if (!pr.fired) {
-    pr.fired = true;
-    pr.t = PRACTICE.after;
-    w.player.ultCd = 0;
-    useUltimate(w);
+  if (pr.card) {
+    pr.cardT -= dt;
+    if (pr.cardT <= 0) endPractice(w);
     return;
   }
-  endPractice(w);
+  // The scene's own shield, except while the ultimate alone is being shown.
+  const bare = plan.bare && pr.fires > 0 && pr.age < plan.end;
+  if (!bare) p.mantleT = Math.max(p.mantleT, 0.5);
+  // Swings end; everything else stays a target, unless a stun is running out.
+  pr.swings = pr.swings.filter((sw) => {
+    if (pr.age < sw.until) return true;
+    sw.e.state = "recover";
+    sw.e.t = 1e6;
+    return false;
+  });
+  for (const e of w.enemies) {
+    if (e.state === "windup" || pr.swings.some((sw) => sw.e === e)) continue;
+    // A stunned foe keeps its timer (it shows as stunned) but is held there.
+    if (e.state === "recover" && e.t > 0 && e.t < 1e5) e.t = Math.max(e.t, 0.5);
+    else {
+      e.state = "recover";
+      e.t = 1e6;
+    }
+  }
+  // Blows: warned on the ground, then landed.
+  while (pr.warned < plan.strikes.length && pr.age >= plan.strikes[pr.warned].at - PRACTICE.tell) {
+    const st = plan.strikes[pr.warned++];
+    const e = w.enemies[st.foe];
+    if (!e) continue;
+    e.state = "windup";
+    e.t = 1e6;
+    e.facing = Math.atan2(p.y - e.y, p.x - e.x);
+    // It closes to arm's length while its blow is warned, so the blow is seen to come from it.
+    const gap = Math.hypot(p.x - e.x, p.y - e.y);
+    const reach = p.radius + e.radius + 14;
+    if (gap > reach) pr.closing.push({ e, x: p.x + ((e.x - p.x) / gap) * reach, y: p.y + ((e.y - p.y) / gap) * reach, by: st.at });
+    w.fx.push({ kind: "ring", x: p.x, y: p.y, radius: 60, t: PRACTICE.tell, total: PRACTICE.tell, color: "#ff5a60" });
+  }
+  pr.closing = pr.closing.filter((c) => {
+    const left = c.by - pr.age;
+    // A stun stops it where it stands.
+    if (left <= 0 || c.e.state !== "windup") return false;
+    const k = Math.min(1, dt / left);
+    c.e.x += (c.x - c.e.x) * k;
+    c.e.y += (c.y - c.e.y) * k;
+    c.e.kx = 0;
+    c.e.ky = 0;
+    return true;
+  });
+  while (pr.struck < plan.strikes.length && pr.age >= plan.strikes[pr.struck].at) {
+    const st = plan.strikes[pr.struck++];
+    const e = w.enemies[st.foe];
+    if (e) demoStrike(w, e, st.stun === true);
+  }
+  const probes = plan.probes ?? [];
+  while (pr.probed < probes.length && pr.age >= probes[pr.probed]) {
+    pr.probed++;
+    const e = w.enemies[0];
+    if (!e) continue;
+    const hp = e.hp;
+    damageEnemy(w, e, Math.round(p.d.damage), false, p.x, p.y, 0);
+    pr.stats.probes.push(hp - e.hp);
+  }
+  if (pr.fires < plan.fires.length && pr.age >= plan.fires[pr.fires].at) demoFire(w, plan.fires[pr.fires].hp);
+  if (pr.age >= plan.end) {
+    pr.card = plan.card(pr.stats);
+    pr.cardT = PRACTICE.card;
+  }
+}
+
+/**
+ * The training ground: a sealed room with three dummies that never fall and
+ * a damage meter. Cooldowns are short, potions are put back, nobody dies,
+ * and nothing is earned. T leaves; K resets; L changes the dummies' rank.
+ */
+export function enterTraining(w: World, rank: Rank = w.profile.hunterRank): void {
+  const cd = w.player.ultCd;
+  beginArena(w, rank, "training", false);
+  // Echoes would steal the meter's hits: the ground is the hunter's alone.
+  w.allies = [];
+  w.pillars = [];
+  w.traps = [];
+  w.training = newTraining(rank, cd, w.profile.potions, w.player.hp);
+  w.player.ultCd = 0;
+  w.player.x = ROOM.w * 0.5;
+  w.player.y = ROOM.h * 0.5;
+  spawnDummies(w);
+  w.notices.push({ title: "TRAINING GROUND", body: "Dummies never fall. Nothing is earned or lost here.", life: 3 });
+}
+
+/** The three dummies at the training ground's rank. */
+function spawnDummies(w: World): void {
+  const t = w.training;
+  if (!t) return;
+  w.enemies = [];
+  w.zones = [];
+  t.blow = null;
+  t.attackT = TRAIN.every;
+  for (const id of DUMMY_IDS) {
+    const at = id === "moving" ? { x: dummySpot("moving").x + TRAIN.loop.rx, y: dummySpot("moving").y } : dummySpot(id);
+    const e = spawnEnemy(w, TRAIN.kinds[id], at.x, at.y);
+    if (id === "still") t.foeHp = e.maxHp;
+    e.hp = e.maxHp = TRAIN.hp;
+    e.guard = 0;
+    e.label = DUMMY_LABELS[id];
+    e.state = "recover";
+    e.t = 1e6;
+    w.enemies.push(e);
+  }
+}
+
+/** Leave the training ground for the Trials page, with the real cooldown and potions back. */
+export function endTraining(w: World): void {
+  const t = w.training;
+  if (!t) return;
+  w.training = null;
+  // The welcome is for the ground, not the board it leaves to.
+  w.notices = w.notices.filter((n) => n.title !== "TRAINING GROUND");
+  toSelect(w);
+  w.player.ultCd = t.cd;
+  w.profile.potions = t.potions;
+  w.tab = "trials";
+  if (w.town) w.town.boardOpen = true;
+}
+
+/** K: the meter to zero, the dummies whole, every cooldown ready, health and mana full. */
+function resetTrainingGround(w: World): void {
+  const t = w.training;
+  if (!t) return;
+  const p = w.player;
+  resetTraining(w);
+  p.skillCd = noCooldowns();
+  p.ultCd = 0;
+  p.hp = p.d.maxHp;
+  p.mana = p.d.maxMana;
+  w.zones = [];
+  t.blow = null;
+  t.attackT = TRAIN.every;
+  t.lastHp = p.hp;
+  floatText(w, p.x, p.y, "RESET", "#cfe4ff", true);
+  sfx(w, "click");
+}
+
+/** The training ground's own keys and upkeep, before the hunter moves. */
+function stepTraining(w: World, input: Controls, dt: number): void {
+  const t = w.training;
+  if (!t) return;
+  if (input.consume("KeyT")) return endTraining(w);
+  const p = w.player;
+  if (input.consume("KeyK")) resetTrainingGround(w);
+  if (input.consume("KeyL")) {
+    t.rank = nextRank(t.rank);
+    w.rank = t.rank;
+    spawnDummies(w);
+    resetTraining(w);
+    floatText(w, p.x, p.y, `DUMMIES RANK ${t.rank}`, "#ffd84a", true);
+    sfx(w, "click");
+  }
+  // Potions and the flask are put back as soon as they are drunk.
+  w.profile.potions = Math.max(w.profile.potions, t.potions);
+  w.profile.flask.charges = w.profile.flask.size;
+  stepDummies(w, dt);
 }
 
 /** A single sealed, empty room with no doors. Used by tests. */
@@ -839,6 +1060,7 @@ export function toSelect(w: World): void {
   w.heat = [];
   w.encounter = null;
   w.rift = null;
+  w.training = null;
   w.allies = [];
   clearField(w);
   w.pillars = [];
@@ -966,7 +1188,8 @@ export function effective(p: Player): { damage: number; moveSpeed: number; attac
   const desperate = p.powers.includes("breakwater") && p.hp / p.d.maxHp < 0.3 ? 2 : 1;
   return {
     damage: p.d.damage * (on ? SURGE.damage : 1) * (p.furyT > 0 ? FURY.damage : 1) * desperate * (p.bulwarkT > 0 ? VANGUARD.damage : 1),
-    moveSpeed: p.d.moveSpeed * (on ? SURGE.speed : 1),
+    // Surge still quickens, but never past the hard ceiling.
+    moveSpeed: capSpeed(p.d.moveSpeed * (on ? SURGE.speed : 1)),
     attackCooldown: p.d.attackCooldown / (on ? SURGE.speed : 1),
   };
 }
@@ -1511,7 +1734,7 @@ function useUltimate(w: World): void {
     slashLine(w, p.x, p.y, clamp(p.x + dx * 1700, 0, ROOM.w), clamp(p.y + dy * 1700, 0, ROOM.h), ULT.trial.width, ULT.trial.mult * sp * 12, ULT.trial.delay, "#cfe4ff");
   } else if (power === "hollow_crown") {
     // In the practice room a hunter with no echoes is lent a few, to see it work.
-    const echoes = w.profile.echoes.length > 0 ? w.profile.echoes : w.practice ? PRACTICE.echoes.map((kind) => ({ kind, rank: w.rank, active: false })) : [];
+    const echoes = w.profile.echoes.length > 0 ? w.profile.echoes : w.practice || w.training ? PRACTICE.echoes.map((kind) => ({ kind, rank: w.rank, active: false })) : [];
     if (echoes.length === 0) {
       sfx(w, "deny");
       floatText(w, p.x, p.y, "NO ECHOES", "#b9a4ff");
@@ -1561,7 +1784,8 @@ function useUltimate(w: World): void {
     for (const e of alive) w.blasts.push({ x: e.x, y: e.y, radius: e.radius + 4, t: ULT.quill.delay, mult: ULT.quill.mult * sp, color: "#e8e8f0", quiet: true });
     w.fx.push({ kind: "ink", x: cx, y: cy, radius: 900, t: ULT.quill.delay + 0.4, total: ULT.quill.delay + 0.4, color: "#101018" });
   }
-  p.ultCd = ULT.charge;
+  // The training ground hands it straight back, to practise with.
+  p.ultCd = w.training ? TRAIN.ultCd : ULT.charge;
   w.shake = Math.max(w.shake, 10);
   floatText(w, p.x, p.y, "ULTIMATE", "#ff8fa3", true);
   sfx(w, "phase");
@@ -2067,6 +2291,7 @@ function act(w: World, action: string): void {
   }
   // Seeing a mythic's ultimate: off to the practice room.
   if (action.startsWith("ultsee:")) return enterPractice(w, action.slice(7) as PowerId);
+  if (action === "train:enter") return enterTraining(w);
   const enter = hubAction(w, action);
   if (enter) rememberGate(w, action);
   if (enter === "key") enterKeyGate(w);
@@ -2123,7 +2348,13 @@ function stepPause(w: World, input: Controls): void {
   if (hit.id.startsWith("set:")) return applySetting(w, hit.id.slice(4));
   sfx(w, "click");
   if (hit.id === "pause:resume") w.menu = "none";
-  else if (hit.id === "pause:save") {
+  else if (w.training && hit.id === "pause:save") {
+    w.menu = "none";
+    resetTrainingGround(w);
+  } else if (w.training && hit.id === "pause:exit") {
+    w.menu = "none";
+    endTraining(w);
+  } else if (hit.id === "pause:save") {
     w.dirty = true;
     w.notices.push({ title: "GAME SAVED", body: "You will resume from the start of this room.", life: 3 });
   } else if (hit.id === "pause:exit") {
@@ -2242,6 +2473,8 @@ export function step(w: World, raw: Controls, dt: number): void {
   stepEffects(w, dt);
 
   if (w.mode === "select") return stepSelect(w, input, dt);
+  // A training hit never kills; should anything else end it, it ends here and nothing is settled.
+  if (w.training && w.mode !== "gate") return endTraining(w);
   if (w.mode === "dead" || w.mode === "cleared") {
     if (input.consume("Enter", "KeyR")) toSelect(w);
     return;
@@ -2253,10 +2486,11 @@ export function step(w: World, raw: Controls, dt: number): void {
   }
 
   stepPractice(w, dt);
+  stepTraining(w, input, dt);
   if (w.mode !== "gate") return;
   const roomBefore = w.roomId;
   stepVariety(w, input, dt);
-  stepPlayer(w, w.practice ? SHOWCASE_HANDS : input, dt);
+  stepPlayer(w, w.practice ? showcaseHands(w) : input, dt);
   // Walking through a door ends this step: the new room starts fresh.
   // So does leaving by stone. (`mode` changes deep inside, so widen it.)
   if (w.roomId !== roomBefore || (w.mode as string) !== "gate") return;
@@ -2566,6 +2800,11 @@ export function step(w: World, raw: Controls, dt: number): void {
   }
 
   // `mode` is set from deep inside the hit handling, so widen it back out.
+  if ((w.mode as string) === "dead" && w.training) {
+    // The training ground costs nothing: the hunter is simply back on their feet.
+    w.mode = "gate";
+    w.player.hp = Math.max(1, w.player.hp);
+  }
   if ((w.mode as string) === "dead") settleDeath(w);
 
   if (w.clearT > 0 && w.mode === "gate") {

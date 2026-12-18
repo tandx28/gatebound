@@ -302,7 +302,8 @@ describe("seeing a mythic's ultimate", () => {
       run(w, c, 2);
       expect(w.practice?.fired, power).toBe(true);
       expect(w.player.hp).toBe(w.player.d.maxHp);
-      run(w, c, 5);
+      // The scene and its closing card take under 12 s together.
+      run(w, c, 10);
       expect(w.mode, power).toBe("select");
       expect(w.tab).toBe("gear");
       expect(w.player.ultCd).toBe(42);

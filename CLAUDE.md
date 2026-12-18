@@ -103,9 +103,16 @@ Conventions that everything relies on:
   is hidden while `w.cutscene` runs.
 - `GateKind` "practice" (`enterPractice`, `w.practice`) is the ultimate
   showcase: a scene in which the hunter uses the ultimate on its own (input
-  is replaced by `SHOWCASE_HANDS`), on inert targets, untouchable, never
-  settled, never saved as a resumable gate. `profile.ultPick` is which worn
+  is replaced by `showcaseHands`), staged per ultimate by `DEMOS` in
+  training.ts (foes, when it fires, blows at the hunter, the closing card),
+  never settled, never saved as a resumable gate. The scene's own shield is
+  off only while a `bare` plan shows the ultimate stopping blows, and those
+  blows go through the real `hurtPlayer`. `profile.ultPick` is which worn
   mythic's ultimate Y uses (`ultimateOf`).
+- `GateKind` "training" (`enterTraining`, `w.training`) is the training
+  ground: dummies labelled by `DUMMY_LABELS` that are refilled instead of
+  killed, a meter fed by `noteHit` (called from damageEnemy), hp floored at 1,
+  potions put back, the real ultimate cooldown given back by `endTraining`.
 - Pillars carry a `style` (view only, 0 to 3 per theme, or `WALL_STYLE`);
   `pillarFor` in decor.ts builds each shape. Ultimate names and text live in
   `ULTIMATES` (items.ts).
@@ -164,8 +171,8 @@ src/game/
   quests.ts, story.ts   main and side quests, chapters, dialogue text
   cutscenes.ts          cutscene scripts and their stepping (pure data + state)
   rooms.ts              pillars and floor traps: worked out from the room, never saved
-  hub.ts                the plaza's layout (buildings, portals, props) and TownState: a shared contract
-  town.ts               the plaza's rules: walking, E at doors and people, portals, Tab/Esc/R,
+  hub.ts                the plaza's layout (buildings, the one gate portal, props) and TownState: a shared contract
+  town.ts               the plaza's rules: walking, E at doors and people, the portal (opens Adventure), Tab/Esc/R,
                         townsfolk, the first-visit scene, badges (w.town; null outside "select")
   dungeon.ts            room-graph generator
   save.ts               save format, validation, migration
@@ -179,6 +186,9 @@ src/game/
                         seeded from the date), the streak, the gate Tally for twists
   merchant.ts           the wandering merchant's daily stock, Ledger Marks spending,
                         cosmetics (glowTint/auraTint, read by the render)
+  economy.ts            gold prices for this hunter: base × rank scale × New Game+
+                        (ECONOMY in config.ts), sell prices, paid stock resets;
+                        docs/ECONOMY.md has the measured income behind them
   records.ts            personal records for the Lodge, trophies for the Trophy Hall
   loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
                         openPanel, parseLoop; uiLoop.ts lays out the town panels
@@ -194,10 +204,13 @@ src/game/
                         cart, chest/mimic), elites on room entry, stepVariety
   affixes.ts            elite affixes (AFFIXES): makeElite, stepAffixes, affixDeath
   redactor.ts           the hidden boss: its moves and its hazards on the floor
+  training.ts           the training ground (dummies, damage meter) and the ultimate
+                        showcase's staged scenes and numbers (DEMOS, noteHit)
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
   balance/              bot.ts (scripted player), balance.test.ts (locked
-                        difficulty targets), report.test.ts, stuck.test.ts
+                        difficulty targets), report.test.ts, stuck.test.ts,
+                        economy.test.ts (gold and Marks earned per rank)
   *.test.ts             unit tests beside the code they cover
 src/render/
   scene3d.ts            the 3D view; reads World, owns all GPU objects
@@ -222,7 +235,7 @@ src/render/
                         tongues, arcs, motes and mist by element (Form.aura, auraOf),
                         strength by rarity; hidden in cutscenes, calm with reduceFlash
   city.ts               Veyra's plaza at dusk, drawn instead of the room while w.town is
-                        set: buildings, portals, houses round it, sky, smoke, townsfolk;
+                        set: buildings, the upright gate portal, houses round it, sky, smoke, townsfolk;
                         borrows the scene's lights and gives them back (city.test.ts)
   cityModels.ts         loads city.glb (tools/blender/city.py); city.ts builds plain
                         blocks until it arrives
@@ -272,6 +285,9 @@ npm run balance      # bot-played difficulty report (slow; read the table)
 
 - One test file: `npx vitest run src/game/world.test.ts`.
 - Stuck-bot hunt: `STUCK=1 npx vitest run src/game/balance/stuck.test.ts`.
+- Income report: `ECONOMY=1 npx vitest run src/game/balance/economy.test.ts --reporter=verbose`.
+  Prices are set against it (docs/ECONOMY.md); gold prices go through
+  `economy.ts`, never a bare `.price`.
 - Deploy: push to `main`; watch with `gh run watch <id> --exit-status`. If no
   run starts, `gh workflow run deploy.yml --ref main`.
 

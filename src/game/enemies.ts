@@ -1,3 +1,4 @@
+import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
 import { huntBonus } from "./bestiary";
@@ -173,6 +174,8 @@ export function damageEnemy(
     }
   }
   e.hp = applyDamage(e.hp, dmg);
+  // The training meter and the showcase's tally (training.ts).
+  noteHit(w, e, dmg, crit);
   e.flash = 0.1;
   sfx(w, crit ? "crit" : "hit");
   floatText(w, e.x, e.y, String(dmg), shielded ? "#7fd0ff" : crit ? "#ffd84a" : "#ffffff", crit);

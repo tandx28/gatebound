@@ -25,10 +25,8 @@ import {
   KINDS,
   NGPLUS,
   NIGHTMARE,
-  rankForLevel,
   RANK_IDS,
   RANKS,
-  RESET,
   SKILL_IDS,
   SKILL_GROUPS,
   SKILL_RANK,
@@ -63,7 +61,6 @@ import {
   rollDrop,
   rollPerks,
   rollStock,
-  sellValue,
   SHOP_POOL,
   STONE,
   SUPPLY_IDS,
@@ -78,6 +75,7 @@ import {
 } from "./items";
 // Used only inside hubAction, at run time: the ui <-> profile import cycle is harmless there.
 import { bagPage } from "./ui";
+import { flaskPrice, floorStep, itemPrice, resetPrice, restockPrice, sellPrice, shelfRank, supplyPrice } from "./economy";
 import { promptKey } from "./pad";
 import { MAIN, newQuests, questEvent, type QuestEvent, type Reward } from "./quests";
 import {
@@ -255,8 +253,7 @@ function stockFor(w: World): string[] {
   const owned = [...pr.inventory, ...EQUIP_SLOTS.map((s) => pr.equipped[s]).filter((id): id is string => !!id)].map(baseOf);
   const rng = seeded(w.today * 7919 + pr.shop.rerolls * 104729 + 17);
   // The shelf follows the hunter's level as well as their rank: whichever is the higher.
-  const byLevel = rankForLevel(w.player.prog.level);
-  const shelf = RANK_IDS.indexOf(byLevel) > RANK_IDS.indexOf(pr.hunterRank) ? byLevel : pr.hunterRank;
+  const shelf = shelfRank(pr, w.player.prog.level);
   const bases = rollStock(rng, owned, RANK_WEIGHT[shelf]);
   // Now and then a Rank A hunter or better finds a legendary on the shelf.
   // In New Game+ there is one every day.
@@ -324,7 +321,7 @@ export function towerFloorCleared(w: World): void {
     const item = rollDrop(w.rank, w.rng);
     pr.gold += gold;
     if (pr.inventory.length < DROPS.bagSize) pr.inventory.push(item);
-    else pr.gold += sellValue(item);
+    else pr.gold += sellPrice(w, item);
     w.notices.push({ title: `FLOOR ${floor} CLEARED`, body: `+${gold} gold  ·  ${itemName(item)}`, life: 4 });
     sfx(w, "quest");
   }
@@ -865,17 +862,20 @@ export function cycleBelt(w: World): void {
   }
 }
 
-function supplyInfo(profile: Profile, id: SupplyId): { have: number; max: number; price: number; allowed: boolean } {
-  if (id === "potion") return { have: profile.potions, max: POTION.max, price: POTION.price, allowed: true };
-  if (id === "stone") return { have: profile.stones, max: STONE.max, price: STONE.price, allowed: true };
+function supplyInfo(w: World, id: SupplyId): { have: number; max: number; price: number; allowed: boolean } {
+  const profile = w.profile;
+  const price = supplyPrice(w, id);
+  if (id === "potion") return { have: profile.potions, max: POTION.max, price, allowed: true };
+  if (id === "stone") return { have: profile.stones, max: STONE.max, price, allowed: true };
   const def = BAG[id];
   const allowed = !def.rank || RANK_IDS.indexOf(profile.hunterRank) >= RANK_IDS.indexOf(def.rank);
-  return { have: profile.bag[id], max: def.max, price: def.price, allowed };
+  return { have: profile.bag[id], max: def.max, price, allowed };
 }
 
 /** Buy one of a supply, if there is room, gold above `floor`, and the rank for it. */
-function buySupply(profile: Profile, id: SupplyId, floor = 0): boolean {
-  const info = supplyInfo(profile, id);
+function buySupply(w: World, id: SupplyId, floor = 0): boolean {
+  const profile = w.profile;
+  const info = supplyInfo(w, id);
   if (!info.allowed || info.have >= info.max || profile.gold - info.price < floor) return false;
   profile.gold -= info.price;
   if (id === "potion") profile.potions += 1;
@@ -892,8 +892,8 @@ export function restock(w: World): void {
   const pr = w.profile;
   pr.flask.charges = pr.flask.size;
   const before = pr.gold;
-  const wanted = SUPPLY_IDS.filter((id) => pr.autoBuy[id]).sort((a, b) => supplyInfo(pr, a).price - supplyInfo(pr, b).price);
-  for (const id of wanted) while (buySupply(pr, id, pr.goldFloor)) {}
+  const wanted = SUPPLY_IDS.filter((id) => pr.autoBuy[id]).sort((a, b) => supplyInfo(w, a).price - supplyInfo(w, b).price);
+  for (const id of wanted) while (buySupply(w, id, pr.goldFloor)) {}
   if (pr.gold < before) {
     w.notices.push({ title: "AUTO-BUY", body: `Restocked for ${before - pr.gold} gold`, life: 3 });
     w.dirty = true;
@@ -924,8 +924,9 @@ function bank(w: World): string[] {
     if (def?.power && !pr.mythics.includes(def.power)) pr.mythics.push(def.power);
     // A full bag turns the overflow straight into gold. Mythics always fit.
     if (pr.inventory.length >= DROPS.bagSize && def?.rarity !== "mythic") {
-      pr.gold += sellValue(owned);
-      sold.push(`Bag full: sold ${itemName(owned)} for ${sellValue(owned)} gold`);
+      const value = sellPrice(w, owned);
+      pr.gold += value;
+      sold.push(`Bag full: sold ${itemName(owned)} for ${value} gold`);
     } else pr.inventory.push(owned);
   }
   pr.keys += run.keys;
@@ -1275,36 +1276,32 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       if (arg === "margin") return pr.marginFound ? "margin" : null;
       return RANK_IDS.includes(arg as Rank) ? (arg as Rank) : null;
     case "buy":
-      if (arg === "potion") {
-        if (pr.gold < POTION.price || pr.potions >= POTION.max) return null;
-        pr.gold -= POTION.price;
-        pr.potions += 1;
+      if (arg === "potion" || arg === "stone") {
+        if (!buySupply(w, arg)) return null;
       } else if (arg === "reset") {
         // A Blank Page: every spent stat point comes back.
         const prog = w.player.prog;
         const spent = STAT_KEYS.reduce((n, k) => n + prog.stats[k] - BASE_STAT, 0);
-        if (spent <= 0 || pr.gold < RESET.price) return null;
-        pr.gold -= RESET.price;
+        const price = resetPrice(w);
+        if (spent <= 0 || pr.gold < price) return null;
+        pr.gold -= price;
         for (const k of STAT_KEYS) prog.stats[k] = BASE_STAT;
         prog.points += spent;
         refreshDerived(w);
-      } else if (arg === "stone") {
-        if (pr.gold < STONE.price || pr.stones >= STONE.max) return null;
-        pr.gold -= STONE.price;
-        pr.stones += 1;
       } else if (BAG_IDS.includes(arg as BagId)) {
-        if (!buySupply(pr, arg as BagId)) return null;
+        if (!buySupply(w, arg as BagId)) return null;
       } else {
         const i = pick(pr.shop.stock, arg);
         const def = i < 0 ? undefined : itemDef(pr.shop.stock[i]);
-        if (!def || owns(pr, def.id) || pr.gold < def.price || pr.inventory.length >= DROPS.bagSize) return null;
-        pr.gold -= def.price;
+        const price = i < 0 ? 0 : itemPrice(w, pr.shop.stock[i]);
+        if (!def || owns(pr, def.id) || pr.gold < price || pr.inventory.length >= DROPS.bagSize) return null;
+        pr.gold -= price;
         pr.inventory.push(pr.shop.stock[i]);
       }
       break;
     case "flask": {
       // Each upgrade adds a charge, at a rising price.
-      const cost = FLASK.cost[pr.flask.size - FLASK.start];
+      const cost = flaskPrice(w);
       if (arg !== "upgrade" || pr.flask.size >= FLASK.max || cost === undefined || pr.gold < cost) return null;
       pr.gold -= cost;
       pr.flask.size += 1;
@@ -1317,7 +1314,8 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       break;
     case "floor":
       if (arg !== "+" && arg !== "-") return null;
-      pr.goldFloor = Math.max(0, pr.goldFloor + (arg === "+" ? 100 : -100));
+      // The step follows prices, so a late hunter's floor is a few clicks, not hundreds.
+      pr.goldFloor = Math.max(0, pr.goldFloor + (arg === "+" ? 1 : -1) * floorStep(w));
       break;
     case "drink":
       if (arg === "toggle") pr.autoDrink.on = !pr.autoDrink.on;
@@ -1423,18 +1421,21 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       } else return null;
       break;
     }
-    case "shop":
-      // One free reset of the stock each day.
-      if (arg !== "reroll" || pr.shop.rerolls >= 1) return null;
+    case "shop": {
+      // One free reset of the stock each day; after that each costs more (economy.ts).
+      const price = restockPrice(w);
+      if (arg !== "reroll" || price === null || pr.gold < price) return null;
+      pr.gold -= price;
       pr.shop.rerolls += 1;
       pr.shop.stock = stockFor(w);
       break;
+    }
     case "sell": {
       const i = pick(pr.inventory, arg);
       // A mythic has no price: it cannot be sold.
-      if (i < 0 || sellValue(pr.inventory[i]) <= 0) return null;
+      if (i < 0 || sellPrice(w, pr.inventory[i]) <= 0) return null;
       const [gone] = pr.inventory.splice(i, 1);
-      pr.gold += sellValue(gone);
+      pr.gold += sellPrice(w, gone);
       w.hoverItem = null;
       break;
     }

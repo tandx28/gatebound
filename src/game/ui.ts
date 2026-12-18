@@ -1,4 +1,4 @@
-import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RESET, RUSH, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
+import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RUSH, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
 import {
   ALL_RARITIES,
   BAG,
@@ -11,7 +11,6 @@ import {
   itemName,
   perksOf,
   POTION,
-  sellValue,
   STONE,
   SUPPLY_IDS,
   TITLES,
@@ -26,6 +25,7 @@ import { BEAST_ORDER, BEAST_PAGE } from "./bestiary";
 import { activeEchoes, boundKey, canActivate, canNewGamePlus, classOpen, fitsSlot, keyName, owns, redGateOpen, riteOpen, rushOpen, slotOpen, towerOpen, ultimateOf, wornUltimates } from "./profile";
 import { MAIN } from "./quests";
 import { loopButtons } from "./uiLoop";
+import { flaskPrice, goldText, itemPrice, resetPrice, restockPrice, sellPrice, supplyPrice } from "./economy";
 import { progressText, stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
 import { isCaller, sectionOf, SECTIONS, sectionTabs, TAB_NAMES, visibleSections, type BagKind, type BagSort, type Profile, type World } from "./state";
@@ -70,7 +70,9 @@ export function gateCard(i: number): Rect {
 
 /** The board's two navigation rows: the sections, and under them the pages of the one on show. */
 export const SECTION_BAR = { y: 166, h: 28, maxW: 168, gap: 6 };
-export const PAGE_ROW = { y: 200, h: 22, w: 132, gap: 6 };
+// The pages are real tabs, big enough to find at a glance (the owner missed GATES / TRIALS when
+// they were small grey words); the section bar above stays the louder of the two.
+export const PAGE_ROW = { y: 200, h: 26, w: 156, gap: 8 };
 
 /** The section buttons, then the page buttons of the section on show (none when it has only one page). */
 function navButtons(w: World): Button[] {
@@ -327,8 +329,8 @@ function gearButtons(w: World): Button[] {
     b.rarity = itemDef(owned)?.rarity;
     b.item = owned;
     out.push(b);
-    const value = sellValue(owned);
-    out.push({ rect: { x: RIGHT + 366, y: TOP + i * ROW_H, w: 94, h: 28 }, id: `sell:${index}`, label: value > 0 ? `SELL +${value}` : "KEEP", enabled: value > 0, kind: "plain" });
+    const value = sellPrice(w, owned);
+    out.push({ rect: { x: RIGHT + 366, y: TOP + i * ROW_H, w: 94, h: 28 }, id: `sell:${index}`, label: value > 0 ? `SELL +${goldText(value)}` : "KEEP", enabled: value > 0, kind: "plain" });
   });
   if (bagView(w).length > 0 || w.bagRarity !== 0) out.push(...bagStrip(w, page, pages, false));
   out.push(...ultButton(w));
@@ -340,14 +342,15 @@ function supplyRow(w: World, id: SupplyId, i: number): Button[] {
   const have = id === "potion" ? pr.potions : id === "stone" ? pr.stones : pr.bag[id];
   const def =
     id === "potion"
-      ? { name: "Health Potion", about: "restores half health   [F]", price: POTION.price, max: POTION.max, rank: undefined }
+      ? { name: "Health Potion", about: "restores half health   [F]", max: POTION.max, rank: undefined }
       : id === "stone"
-        ? { name: "Return Stone", about: "leave a gate with your loot; not sealed ones   [T]", price: STONE.price, max: STONE.max, rank: undefined }
+        ? { name: "Return Stone", about: "leave a gate with your loot; not sealed ones   [T]", max: STONE.max, rank: undefined }
         : { ...BAG[id], about: `${BAG[id].about}   [${id === "mana" ? "V" : "B"}]` };
+  const price = supplyPrice(w, id);
   const locked = !!def.rank && RANK_IDS.indexOf(pr.hunterRank) < RANK_IDS.indexOf(def.rank);
   const full = have >= def.max;
-  const label = locked ? `RANK ${def.rank}` : full ? "FULL" : `${def.price} G`;
-  const buy = row(LEFT, i, `buy:${id}`, label, !locked && !full && pr.gold >= def.price, `${def.name}  (${have}/${def.max})`, def.about);
+  const label = locked ? `RANK ${def.rank}` : full ? "FULL" : `${goldText(price)} G`;
+  const buy = row(LEFT, i, `buy:${id}`, label, !locked && !full && pr.gold >= price, `${def.name}  (${have}/${def.max})`, def.about);
   const auto: Button = {
     rect: { x: LEFT + 470, y: TOP + i * ROW_H, w: 96, h: 28 },
     id: `auto:${id}`,
@@ -449,7 +452,10 @@ export const PAUSE_ACTIONS = ["resume", "save", "exit"] as const;
 
 /** Buttons of the pause menu: actions on top, settings below. */
 export function pauseButtons(w: World): Button[] {
-  const labels: Record<(typeof PAUSE_ACTIONS)[number], string> = { resume: "RESUME", save: "SAVE GAME", exit: "SAVE AND EXIT" };
+  // The training ground saves nothing: its menu resets the dummies and leaves instead.
+  const labels: Record<(typeof PAUSE_ACTIONS)[number], string> = w.training
+    ? { resume: "RESUME", save: "RESET DUMMIES AND METER", exit: "LEAVE TRAINING" }
+    : { resume: "RESUME", save: "SAVE GAME", exit: "SAVE AND EXIT" };
   const actions: Button[] = PAUSE_ACTIONS.map((id, i) => ({
     rect: { x: VIEW_W / 2 - 150, y: 150 + i * 52, w: 300, h: 40 },
     id: `pause:${id}`,
@@ -465,7 +471,8 @@ export function pauseButtons(w: World): Button[] {
 
 /** Section headings on the current tab, positioned to match the rows. */
 export function hubHeadings(w: World): { x: number; y: number; text: string }[] {
-  const y = TOP - 14;
+  // Low enough to stand clear of the page tabs above, high enough to clear the rows below.
+  const y = TOP - 10;
   const view = bagPage(w);
   const total = w.profile.inventory.length;
   const count = view.shown === total ? `${total} items` : `${view.shown} of ${total} items`;
@@ -490,7 +497,7 @@ export function hubHeadings(w: World): { x: number; y: number; text: string }[] 
   if (w.tab === "skills") {
     const open = SKILL_SLOTS.filter((_, i) => slotOpen(w.profile, i)).length;
     return [
-      { x: SLOT_X0, y: y + 4, text: `SKILL SLOTS   ·   ${open} of ${SKILL_SLOTS.length} open   ·   pick a slot, then click a skill below to put it there` },
+      { x: SLOT_X0, y, text: `SKILL SLOTS   ·   ${open} of ${SKILL_SLOTS.length} open   ·   pick a slot, then click a skill below to put it there` },
       { x: GROUP_X + SKILL_GROUPS.length * (GROUP_W + 10) + 10, y: GROUP_Y + 19, text: SKILL_GROUPS[w.skillPage]?.about.toUpperCase() ?? "" },
     ];
   }
@@ -685,6 +692,7 @@ function trialButtons(w: World): Button[] {
   const pr = w.profile;
   const rush = pr.rushBest > 0 ? `${Math.floor(pr.rushBest / 60)}:${String(pr.rushBest % 60).padStart(2, "0")}` : "none yet";
   const rows: [string, string, boolean, string, string, string, string][] = [
+    ["train:enter", "TRAINING GROUND", true, "", "Dummies that never fall: one stands, one walks, one strikes to dodge. A damage meter.", "Free cooldowns, potions put back, no death. Nothing earned, nothing lost.", "Always open"],
     ["gate:tower", "THE TOWER", towerOpen(pr), "RANK C", "Climb floor after floor until you fall or leave. Every fifth floor a master holds, and pays.", "Nothing is restocked on the way up. A Return Stone takes you out with what you found.", `Best floor ${pr.towerBest}`],
     ["gate:clock", "TIME TRIAL", towerOpen(pr), "RANK C", `The tower against a clock: ${CLOCK.start} s to start, +${CLOCK.perFloor} s a floor, +${CLOCK.perBoss} s a master's floor.`, "When the clock runs out the climb ends, and everything found is kept.", `Best floor ${pr.clockBest}   ·   floor ${CLOCK.title} earns a title`],
     riftRow(w),
@@ -693,8 +701,10 @@ function trialButtons(w: World): Button[] {
   if (pr.marginFound) {
     rows.push(["gate:margin", "THE MARGIN", true, "", "The Redactor waits where struck lines go. The hardest fight there is.", "Stand in the circles when the page is erased; cross the line before it crosses you.", pr.titles.includes("unstruck") ? "Struck out" : "Not yet beaten"]);
   }
+  // Rows close up when there are more of them, so the last still fits above the bottom.
+  const rowH = Math.min(TRIALS.rowH, Math.floor((VIEW_H - 40 - TRIALS.top) / rows.length));
   return rows.map(([id, name, open, need, sub, sub2, record], i) => ({
-    rect: { x: 980, y: TRIALS.top + i * TRIALS.rowH + 6, w: 150, h: 36 },
+    rect: { x: 980, y: TRIALS.top + i * rowH + 6, w: 150, h: 36 },
     id,
     label: open ? "ENTER" : need,
     enabled: open,
@@ -787,34 +797,36 @@ export function hubButtons(w: World): Button[] {
     pr.shop.stock.forEach((owned, i) => {
       const def = itemDef(owned)!;
       const have = owns(pr, def.id);
-      out.push(itemRow(LEFT, i, `buy:${i}`, owned, have ? "OWNED" : `${def.price} G`, !have && pr.gold >= def.price));
+      const price = itemPrice(w, owned);
+      out.push(itemRow(LEFT, i, `buy:${i}`, owned, have ? "OWNED" : `${goldText(price)} G`, !have && pr.gold >= price));
     });
-    const used = pr.shop.rerolls >= 1;
+    // The first reset each day is free; after that each costs more, up to a daily limit.
+    const reset = restockPrice(w);
     out.push({
       rect: { x: LEFT, y: TOP + pr.shop.stock.length * ROW_H + 8, w: 460, h: 32 },
       id: "shop:reroll",
-      label: used ? "STOCK RESET USED  ·  new stock tomorrow" : "RESET STOCK  ·  free, once a day",
-      enabled: !used,
+      label: reset === null ? "NO MORE RESETS TODAY  ·  new stock tomorrow" : reset === 0 ? "RESET STOCK  ·  free, once a day" : `RESET STOCK AGAIN  ·  ${goldText(reset)} G`,
+      enabled: reset !== null && pr.gold >= reset,
       kind: "plain",
     });
-    out.push(...bagRows(w, "sell", (o) => (sellValue(o) > 0 ? `+${sellValue(o)} G` : "KEEP"), (o) => sellValue(o) > 0));
+    out.push(...bagRows(w, "sell", (o) => (sellPrice(w, o) > 0 ? `+${goldText(sellPrice(w, o))} G` : "KEEP"), (o) => sellPrice(w, o) > 0));
     out.push(...ultButton(w));
   } else if (w.tab === "supplies") {
     SUPPLY_IDS.forEach((id, i) => out.push(...supplyRow(w, id, i)));
     const n = SUPPLY_IDS.length;
-    const cost = FLASK.cost[pr.flask.size - FLASK.start];
+    const cost = flaskPrice(w) ?? 0;
     const maxed = pr.flask.size >= FLASK.max;
     out.push(
-      row(LEFT, n, "flask:upgrade", maxed ? "MAX" : `${cost} G`, !maxed && pr.gold >= cost, `Flask  (${pr.flask.charges}/${pr.flask.size} sips)`, `a sip restores ${FLASK.heal * 100}% health; refills free here   [B]`),
+      row(LEFT, n, "flask:upgrade", maxed ? "MAX" : `${goldText(cost)} G`, !maxed && pr.gold >= cost, `Flask  (${pr.flask.charges}/${pr.flask.size} sips)`, `a sip restores ${FLASK.heal * 100}% health; refills free here   [B]`),
     );
     const spent = STAT_KEYS.reduce((sum, k) => sum + w.player.prog.stats[k] - BASE_STAT, 0);
     out.push(
-      row(LEFT, n + 1, "buy:reset", spent > 0 ? `${RESET.price} G` : "NO NEED", spent > 0 && pr.gold >= RESET.price, "Blank Page", "refunds every spent stat point"),
+      row(LEFT, n + 1, "buy:reset", spent > 0 ? `${goldText(resetPrice(w))} G` : "NO NEED", spent > 0 && pr.gold >= resetPrice(w), "Blank Page", "refunds every spent stat point"),
     );
     // Right column: how auto-buy and auto-drink behave.
     const ax = 760;
     const cx = 1010;
-    out.push({ rect: { x: cx, y: TOP, w: 34, h: 28 }, id: "floor:-", label: "-", enabled: pr.goldFloor > 0, kind: "setting", text: "KEEP AT LEAST (gold)", sub: String(pr.goldFloor), textX: ax });
+    out.push({ rect: { x: cx, y: TOP, w: 34, h: 28 }, id: "floor:-", label: "-", enabled: pr.goldFloor > 0, kind: "setting", text: "KEEP AT LEAST (gold)", sub: goldText(pr.goldFloor), textX: ax });
     out.push({ rect: { x: cx + 110, y: TOP, w: 34, h: 28 }, id: "floor:+", label: "+", enabled: true, kind: "plain" });
     out.push({ rect: { x: cx, y: TOP + 44, w: 144, h: 28 }, id: "drink:toggle", label: pr.autoDrink.on ? "ON" : "OFF", enabled: true, kind: "setting", text: "AUTO-DRINK POTION", textX: ax, on: pr.autoDrink.on });
     out.push({ rect: { x: cx, y: TOP + 88, w: 34, h: 28 }, id: "drink:-", label: "-", enabled: pr.autoDrink.at > 0.1, kind: "setting", text: "WHEN HEALTH BELOW", sub: `${Math.round(pr.autoDrink.at * 100)}%`, textX: ax });

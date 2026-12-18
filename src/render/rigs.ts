@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { EnemyKind } from "../game/config";
+import { STEP, type EnemyKind } from "../game/config";
 import type { WeaponType } from "../game/items";
 import type { WeaponLook } from "./weapons";
 
@@ -19,6 +19,8 @@ export interface Anim {
   /** Seconds, ever increasing; drives every cycle. */
   time: number;
   moving: boolean;
+  /** How fast the figure crosses the ground, in units a second, so its legs can keep pace. */
+  speed?: number;
   pose: Pose;
   /** Progress through an attack swing, 0 to 1. */
   swing: number;
@@ -37,6 +39,9 @@ export interface Anim {
   /** How far the bow is drawn, 0 to 1 (1 = a full, charged draw). */
   draw?: number;
 }
+
+/** How fast something with a last-step position is crossing the ground, in units a second. */
+export const groundSpeed = (c: { x: number; y: number; px?: number; py?: number }): number => Math.hypot(c.x - (c.px ?? c.x), c.y - (c.py ?? c.y)) / STEP;
 
 export interface Rig {
   root: THREE.Group;

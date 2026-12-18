@@ -111,7 +111,7 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
     if (!name || e.state === "vanish") continue;
     const s = project(e.x, e.y, e.radius * 2 + 44);
     ctx.font = `bold ${e.label ? 13 : 11}px ${FONT}`;
-    const color = e.role === "thief" ? GOLD : e.role === "rival" ? "#c58bff" : e.role === "mimic" ? "#ff5a60" : AFFIXES[e.affixes[0]].color;
+    const color = e.role === "thief" ? GOLD : e.role === "rival" ? "#c58bff" : e.role === "mimic" ? "#ff5a60" : e.affixes.length > 0 ? AFFIXES[e.affixes[0]].color : TEXT2;
     outlined(ctx, name, s.x, s.y, color);
     if (e.ward > 0) {
       ctx.font = `10px ${FONT}`;

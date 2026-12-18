@@ -43,10 +43,16 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
 - Five stats, levels to 60, equipment in six rarities with random perks,
   eight mythics earned only by deeds, titles, potions and a flask.
 - A daily quest, and a penalty zone if you miss it.
+- Prices in town follow the hunter: gear, supplies, the flask and the Blank
+  Page cost the same share of a gate at Rank S as at Rank E, and rise again in
+  New Game+. A legendary is about an hour of play at its rank. The first stock
+  reset each day is free; more cost gold. The wandering merchant's cosmetics
+  take about a week of bounties in Ledger Marks. The measured income behind
+  this is in docs/ECONOMY.md.
 - Heat: ten modifiers to switch on before a gate (the HEAT button under Adventure > Gates; harder
   enemies, no potions, darkness, a dash that costs health...), each paying
   more experience and gold. The highest heat cleared per rank is recorded.
-- The Daily Rift (Adventure > Trials, and its portal in town): the same gate for
+- The Daily Rift (Adventure > Trials; walk into the portal in town): the same gate for
   every hunter on a given day, with two of the day's heat modifiers, timed,
   and a first-clear bonus in gold and Ledger Marks.
 - In about one gate in three, something else is in a room: a Ledger Thief
@@ -79,8 +85,16 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
 - Every mythic has an ultimate on Y that recharges over 90 s, faster with kills.
   Wearing more than one mythic, choose which ultimate Y uses on the equipment page.
   Point at a mythic in the smithy or on the equipment page to read what its ultimate does;
-  SEE ULTIMATE plays it as a short scene on a ring of targets (Space, Enter or
-  a click returns to the board; nothing is won or lost, the cooldown is kept).
+  SEE ULTIMATE plays it as a short scene staged for that ultimate, with the
+  damage numbers on the foes, a running count, and a closing card of what it did
+  (foes and a boss strike an Untouchable hunter for 0; Breakwater is used at full
+  and at low health; Favour Called starts hurt). Space, Enter or a click returns
+  to the board; nothing is won or lost, the cooldown and flask are kept.
+- The Training Ground (Adventure > Trials): a still dummy, a walking dummy and
+  a striking dummy whose warned blows teach dodging. A meter shows damage a second,
+  total, hits, crits and the biggest hit. T leaves, K resets the meter and every
+  cooldown, L changes the dummies' rank; Esc's menu does both too. Short ultimate
+  cooldown, potions put back, no death, nothing earned.
 - Rooms vary: drums, broken columns, obelisks and statues; piers, chained and
   broken piers, pedestals; stalagmites, crystal spires and stacked boulders;
   low walls and groves of slender pillars; cracks, rugs, grave slabs, grates,
@@ -207,7 +221,7 @@ The creatures that are not people or skeletons (the charger, leaper,
 exploder, egg, totem, Brood Queen, warden and colossus), the Knight Commander
 (mounted, and on foot once unhorsed), the secret boss, every pillar shape,
 all 33 named weapons, the rooms' walls, doorways and props, the city of
-Veyra's buildings, houses, walls and portals, and the site's
+Veyra's buildings, houses, walls and its gate portal, and the site's
 pictures are built in Blender **by script**, in
 `tools/blender/`: no hand-made files, so anyone can rebuild or change them.
 
