@@ -43,10 +43,16 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
 - Five stats, levels to 60, equipment in six rarities with random perks,
   eight mythics earned only by deeds, titles, potions and a flask.
 - A daily quest, and a penalty zone if you miss it.
+- Prices in town follow the hunter: gear, supplies, the flask and the Blank
+  Page cost the same share of a gate at Rank S as at Rank E, and rise again in
+  New Game+. A legendary is about an hour of play at its rank. The first stock
+  reset each day is free; more cost gold. The wandering merchant's cosmetics
+  take about a week of bounties in Ledger Marks. The measured income behind
+  this is in docs/ECONOMY.md.
 - Heat: ten modifiers to switch on before a gate (the HEAT button under Adventure > Gates; harder
   enemies, no potions, darkness, a dash that costs health...), each paying
   more experience and gold. The highest heat cleared per rank is recorded.
-- The Daily Rift (Adventure > Trials, and its portal in town): the same gate for
+- The Daily Rift (Adventure > Trials; walk into the portal in town): the same gate for
   every hunter on a given day, with two of the day's heat modifiers, timed,
   and a first-clear bonus in gold and Ledger Marks.
 - In about one gate in three, something else is in a room: a Ledger Thief
@@ -215,7 +221,7 @@ The creatures that are not people or skeletons (the charger, leaper,
 exploder, egg, totem, Brood Queen, warden and colossus), the Knight Commander
 (mounted, and on foot once unhorsed), the secret boss, every pillar shape,
 all 33 named weapons, the rooms' walls, doorways and props, the city of
-Veyra's buildings, houses, walls and portals, and the site's
+Veyra's buildings, houses, walls and its gate portal, and the site's
 pictures are built in Blender **by script**, in
 `tools/blender/`: no hand-made files, so anyone can rebuild or change them.
 

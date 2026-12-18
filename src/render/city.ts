@@ -9,7 +9,7 @@ import { roomStaged } from "../game/cutscenes";
 import { cityCopy, cityReady, citySource } from "./cityModels";
 import { flame } from "./fire";
 import { modelRig, modelsReady, townRig } from "./models";
-import { buildRig, type Rig } from "./rigs";
+import { buildRig, groundSpeed, type Rig } from "./rigs";
 import { lookOf, weaponModel } from "./weapons";
 
 /**
@@ -258,6 +258,12 @@ const SKY_FRAGMENT = /* glsl */ `
   }
 `;
 
+/**
+ * The portal's oval opening in the file (tools/blender/city.py portal()), in
+ * game units for a dais of 70: its half-width, half-height and centre's height.
+ */
+const PORTAL_OPEN = { rx: 42, rz: 72, y: 88 };
+
 const SWIRL_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -280,10 +286,13 @@ const SWIRL_FRAGMENT = /* glsl */ `
     float core = 1.0 - smoothstep(0.0, 0.5, r);
     float rim = smoothstep(0.75, 0.98, r) * (1.0 - smoothstep(0.98, 1.0, r));
     float k = 0.25 + 0.35 * arms + 0.15 * fine + core * 0.3 + rim * 0.5;
-    vec3 deep = vec3(0.03, 0.06, 0.18);
-    vec3 c = mix(deep, color * 0.75, k * (0.2 + 0.6 * open));
-    c += vec3(0.6, 0.85, 1.0) * core * core * 0.18 * open;
-    gl_FragColor = vec4(c, 0.92);
+    // Deep blue with cyan arms and a brighter rim: it should read as a way through, not a mirror.
+    vec3 deep = vec3(0.02, 0.04, 0.13);
+    vec3 c = mix(deep, color * 0.6, k * (0.15 + 0.45 * open));
+    c += color * rim * 0.25 * open;
+    c += vec3(0.6, 0.85, 1.0) * core * core * 0.1 * open;
+    // Worked out as display colours; the renderer's output pass brightens linear ones, so convert back.
+    gl_FragColor = vec4(pow(c, vec3(2.2)), 0.92);
   }
 `;
 
@@ -334,7 +343,6 @@ export class TownView {
   private rankers: { o: THREE.Object3D; rank: number }[] = [];
   private locks: THREE.Object3D[] = [];
   private portals: { id: PortalId; mat: THREE.ShaderMaterial }[] = [];
-  private beam: THREE.ShaderMaterial | null = null;
   private smokeAt: THREE.Vector3[] = [];
   /** Where each fountain's water leaves its top, and the droplets in flight. */
   private spoutAt: THREE.Vector3[] = [];
@@ -774,13 +782,19 @@ export class TownView {
     });
   }
 
-  /** A portal: its dais from the file (or a plain ring), and a surface that swirls, dim while it is shut. */
+  /**
+   * The gate portal: an upright stone ring on a dais from the file (or a
+   * plain ring), and a swirl filling its opening, facing the plaza's south
+   * where the hunter arrives. Dim while shut (it never is, but the rule is
+   * kept for a portal that might be).
+   */
   private portal(id: PortalId, x: number, y: number, r: number): void {
     const scale = r / 70;
     if (!this.piece("portal", x, y, 0, scale)) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 6, 8, 40), this.material("standin_ring", () => new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.8 })));
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(x, 4, y);
+      // TorusGeometry lies in the xy plane: standing, facing +z, as the file's ring does.
+      const ring = new THREE.Mesh(new THREE.TorusGeometry((PORTAL_OPEN.rz + 7) * scale, 7 * scale, 8, 40), this.material("standin_ring", () => new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.8 })));
+      ring.scale.x = (PORTAL_OPEN.rx + 7) / (PORTAL_OPEN.rz + 7);
+      ring.position.set(x, PORTAL_OPEN.y * scale, y);
       this.root.add(ring);
     }
     const mat = new THREE.ShaderMaterial({
@@ -789,33 +803,17 @@ export class TownView {
       fragmentShader: SWIRL_FRAGMENT,
       transparent: true,
       depthWrite: false,
+      // Seen from behind as well, for a hunter walking round it.
+      side: THREE.DoubleSide,
     });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(r * 0.86, 48), mat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.set(x, 4.2 * scale, y);
+    // A circle stretched to the oval: the swirl works in the disc's own uv, so it stretches with it.
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(PORTAL_OPEN.rz * scale, 48), mat);
+    disc.scale.x = PORTAL_OPEN.rx / PORTAL_OPEN.rz;
+    disc.position.set(x, PORTAL_OPEN.y * scale, y);
     this.root.add(disc);
     this.portals.push({ id, mat });
-    this.lamps.push({ x, y: 50, z: y, color: 0x5ec8ff, base: 7000 * scale, phase: x });
-    if (id === "gate") {
-      // A faint column of light over the main portal: the square's centrepiece, seen from every corner.
-      this.beam = new THREE.ShaderMaterial({
-        uniforms: { time: { value: 0 } },
-        vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: /* glsl */ `
-          uniform float time; varying vec2 vUv;
-          void main() {
-            float a = (1.0 - vUv.y) * (1.0 - vUv.y) * (0.6 + 0.4 * sin(vUv.x * 37.7 + time * 1.5 - vUv.y * 6.0));
-            gl_FragColor = vec4(vec3(0.35, 0.8, 1.0) * a * 0.07, 1.0);
-          }`,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      });
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.7, r * 0.85, 220, 32, 1, true), this.beam);
-      col.position.set(x, 110 + 4, y);
-      this.root.add(col);
-    }
+    // Its light hangs in the opening, a little toward the plaza, so the square in front of it takes the blue.
+    this.lamps.push({ x, y: PORTAL_OPEN.y * scale, z: y + 30 * scale, color: 0x5ec8ff, base: 7000 * scale, phase: x });
   }
 
   /** Little flags on a sagging string between two posts, high over the plaza. */
@@ -1069,7 +1067,6 @@ export class TownView {
       p.mat.uniforms.open.value += (want - p.mat.uniforms.open.value) * Math.min(1, dt * 4);
       p.mat.uniforms.color.value.setHex(open ? 0x5ee6ff : 0x5a6a88);
     }
-    if (this.beam) this.beam.uniforms.time.value = clock;
     if (this.sky && this.skyMat) {
       this.sky.position.set(target.x, 0, target.z);
       this.skyMat.uniforms.time.value = clock;
@@ -1169,7 +1166,7 @@ export class TownView {
       const cast = w.cutscene?.actors ?? [];
       const inTheWay = cast.some((c) => Math.hypot(c.x - x, c.y - y) < CAST_CLEARANCE);
       p.rig.root.visible = !(w.cutscene && (f.path < 0 || inTheWay));
-      p.rig.animate({ time: clock + i * 0.37, moving: f.moving, pose: "idle", swing: 0, flash: false, glow: 0.3, phase: 1 });
+      p.rig.animate({ time: clock + i * 0.37, moving: f.moving, speed: groundSpeed(f), pose: "idle", swing: 0, flash: false, glow: 0.3, phase: 1 });
     });
   }
 
@@ -1193,7 +1190,6 @@ export class TownView {
     this.rankers = [];
     this.locks = [];
     this.portals = [];
-    this.beam = null;
     this.smokeAt = [];
     this.smoke = null;
     this.spoutAt = [];

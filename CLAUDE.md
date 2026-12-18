@@ -169,8 +169,8 @@ src/game/
   quests.ts, story.ts   main and side quests, chapters, dialogue text
   cutscenes.ts          cutscene scripts and their stepping (pure data + state)
   rooms.ts              pillars and floor traps: worked out from the room, never saved
-  hub.ts                the plaza's layout (buildings, portals, props) and TownState: a shared contract
-  town.ts               the plaza's rules: walking, E at doors and people, portals, Tab/Esc/R,
+  hub.ts                the plaza's layout (buildings, the one gate portal, props) and TownState: a shared contract
+  town.ts               the plaza's rules: walking, E at doors and people, the portal (opens Adventure), Tab/Esc/R,
                         townsfolk, the first-visit scene, badges (w.town; null outside "select")
   dungeon.ts            room-graph generator
   save.ts               save format, validation, migration
@@ -184,6 +184,9 @@ src/game/
                         seeded from the date), the streak, the gate Tally for twists
   merchant.ts           the wandering merchant's daily stock, Ledger Marks spending,
                         cosmetics (glowTint/auraTint, read by the render)
+  economy.ts            gold prices for this hunter: base × rank scale × New Game+
+                        (ECONOMY in config.ts), sell prices, paid stock resets;
+                        docs/ECONOMY.md has the measured income behind them
   records.ts            personal records for the Lodge, trophies for the Trophy Hall
   loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
                         openPanel, parseLoop; uiLoop.ts lays out the town panels
@@ -204,7 +207,8 @@ src/game/
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
   balance/              bot.ts (scripted player), balance.test.ts (locked
-                        difficulty targets), report.test.ts, stuck.test.ts
+                        difficulty targets), report.test.ts, stuck.test.ts,
+                        economy.test.ts (gold and Marks earned per rank)
   *.test.ts             unit tests beside the code they cover
 src/render/
   scene3d.ts            the 3D view; reads World, owns all GPU objects
@@ -226,7 +230,7 @@ src/render/
   weaponModels.ts       loads weapons.glb after the figures; weapons.ts builds
                         from code until it arrives
   city.ts               Veyra's plaza at dusk, drawn instead of the room while w.town is
-                        set: buildings, portals, houses round it, sky, smoke, townsfolk;
+                        set: buildings, the upright gate portal, houses round it, sky, smoke, townsfolk;
                         borrows the scene's lights and gives them back (city.test.ts)
   cityModels.ts         loads city.glb (tools/blender/city.py); city.ts builds plain
                         blocks until it arrives
@@ -276,6 +280,9 @@ npm run balance      # bot-played difficulty report (slow; read the table)
 
 - One test file: `npx vitest run src/game/world.test.ts`.
 - Stuck-bot hunt: `STUCK=1 npx vitest run src/game/balance/stuck.test.ts`.
+- Income report: `ECONOMY=1 npx vitest run src/game/balance/economy.test.ts --reporter=verbose`.
+  Prices are set against it (docs/ECONOMY.md); gold prices go through
+  `economy.ts`, never a bare `.price`.
 - Deploy: push to `main`; watch with `gh run watch <id> --exit-status`. If no
   run starts, `gh workflow run deploy.yml --ref main`.
 

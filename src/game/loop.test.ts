@@ -373,9 +373,9 @@ describe("the wandering merchant", () => {
     const w = hub();
     const glow = merchantStock(DAY)[0];
     expect(offerBlock(w, 0)).toBe(`${glow.price} M`);
-    w.profile.marks = 100;
+    w.profile.marks = 1000;
     hubAction(w, "merchant:0");
-    expect(w.profile.marks).toBe(100 - glow.price);
+    expect(w.profile.marks).toBe(1000 - glow.price);
     expect(w.profile.cosmetics).toContain(glow.id);
     expect(glowTint(w.profile)).toBe(GLOWS.find((t) => `glow:${t.id}` === glow.id)!.color);
     expect(buyOffer(w, 0)).toBe(null);
@@ -389,7 +389,7 @@ describe("the wandering merchant", () => {
   it("every kind of good does what it says", () => {
     for (let d = 0; d < 40; d++) {
       const w = hub(DAY + d);
-      w.profile.marks = 1000;
+      w.profile.marks = 5000;
       w.profile.equipped.weapon = "militia_sword+bleed";
       merchantStock(w.today).forEach((o, i) => {
         const before = { ...w.profile, inventory: [...w.profile.inventory], skillRanks: { ...w.profile.skillRanks } };

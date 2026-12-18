@@ -23,8 +23,8 @@ describe("items", () => {
     for (const id of Object.values(BOSS_DROP)) expect(ITEMS[id!].unique).toBe(true);
   });
 
-  it("sells for half the price", () => {
-    expect(sellValue("iron_fang")).toBe(30);
+  it("sells for its rarity's sell base at Rank E", () => {
+    expect(sellValue("iron_fang", 1)).toBe(30);
   });
 
   it("sums bonuses across parts", () => {

@@ -115,9 +115,9 @@ describe("an owned item is its base plus its perks", () => {
   });
 
   it("a perk adds to what it sells for; a mythic cannot be sold", () => {
-    expect(sellValue("iron_fang")).toBe(30);
-    expect(sellValue("iron_fang+poison")).toBe(36);
-    expect(sellValue("ashen_wake")).toBe(0);
+    expect(sellValue("iron_fang", 1)).toBe(30);
+    expect(sellValue("iron_fang+poison", 1)).toBe(36);
+    expect(sellValue("ashen_wake", 1)).toBe(0);
   });
 });
 
@@ -205,7 +205,7 @@ describe("drops", () => {
     w.run.usedPotion = true;
     settleClear(w);
     expect(w.profile.inventory.length).toBe(DROPS.bagSize);
-    expect(w.profile.gold).toBe(sellValue("scale_vest") + sellValue("padded_coat"));
+    expect(w.profile.gold).toBe(sellValue("scale_vest", 1) + sellValue("padded_coat", 1));
   });
 });
 
@@ -724,7 +724,7 @@ describe("the shop", () => {
     w.profile.inventory = ["iron_fang", "iron_fang+poison", "iron_fang"];
     hubAction(w, "sell:1");
     expect(w.profile.inventory).toEqual(["iron_fang", "iron_fang"]);
-    expect(w.profile.gold).toBe(sellValue("iron_fang+poison"));
+    expect(w.profile.gold).toBe(sellValue("iron_fang+poison", 1));
   });
 
   it("will not sell a mythic", () => {

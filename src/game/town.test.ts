@@ -5,7 +5,7 @@ import { STEP, TOWNLIFE } from "./config";
 import { CUTSCENES, MAX_SCENE, roomStaged, sceneLength, seenScenes, SKIP_HOLD } from "./cutscenes";
 import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_SPAWN } from "./hub";
 import { applySave, parseSave, toSave } from "./save";
-import type { World } from "./state";
+import { sectionOf, visibleTabs, type World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
 import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, openBuilding, talkTo, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
 import { makeItem } from "./items";
@@ -194,22 +194,20 @@ describe("the plaza between gates", () => {
     expect(w.town!.boardOpen).toBe(false);
   });
 
-  it("locked portals say so and open nothing; open ones open their tab", () => {
+  it("has one portal, open to every hunter, leading to the whole Adventure section", () => {
+    expect(PORTALS.length).toBe(1);
+    // A fresh Rank E hunter walks in from the north side too: the ring opens from any side.
     const { w, c } = plaza();
-    const tower = PORTALS.find((p) => p.id === "tower")!;
-    standAt(w, tower.x, tower.y + tower.r + 20);
-    c.move = { x: 0, y: -1 };
-    run(w, c, 0.3);
-    expect(w.town!.boardOpen).toBe(false);
-    expect(w.notices.some((n) => n.title === "TOWER")).toBe(true);
-
-    const open = plaza();
-    open.w.profile.hunterRank = "C";
-    standAt(open.w, tower.x, tower.y + tower.r + 20);
-    open.c.move = { x: 0, y: -1 };
-    run(open.w, open.c, 0.3);
-    expect(open.w.town!.boardOpen).toBe(true);
-    expect(open.w.tab).toBe("trials");
+    const g = PORTALS[0];
+    standAt(w, g.x, g.y - g.r - 20);
+    c.move = { x: 0, y: 1 };
+    run(w, c, 0.4);
+    expect(w.town!.boardOpen).toBe(true);
+    expect(w.tab).toBe("gates");
+    expect(sectionOf(w.tab)).toBe("adventure");
+    // Trials is one page over, in the same section.
+    expect(visibleTabs(w)).toContain("trials");
+    expect(sectionOf("trials")).toBe("adventure");
   });
 
   it("Tab opens and closes the board; Esc closes it, and with it closed opens the pause menu", () => {
