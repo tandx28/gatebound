@@ -91,29 +91,33 @@ function drawPrompt(ctx: Ctx, w: World, project: Project): void {
   ctx.fill();
 }
 
-/** A gold diamond with "!" over each building that has something new. */
+/** A small gold diamond with "!" over each building that has something new: a quiet marker, not a beacon. */
 function drawBadges(ctx: Ctx, w: World, project: Project, ids: BuildingId[]): void {
-  const pulse = w.settings.reduceFlash ? 0 : Math.sin(performance.now() / 300) * 3;
+  // A slow, small bob; none at all with flashing reduced.
+  const pulse = w.settings.reduceFlash ? 0 : Math.sin(performance.now() / 700) * 1.5;
   for (const id of ids) {
     const b = BUILDINGS.find((v) => v.id === id);
     if (!b) continue;
     const s = project(b.x, b.y, 260);
     const y = s.y + pulse;
-    ctx.fillStyle = "rgba(4,6,11,0.8)";
+    ctx.save();
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = "rgba(4,6,11,0.7)";
     ctx.beginPath();
-    ctx.moveTo(s.x, y - 13);
-    ctx.lineTo(s.x + 11, y);
-    ctx.lineTo(s.x, y + 13);
-    ctx.lineTo(s.x - 11, y);
+    ctx.moveTo(s.x, y - 9);
+    ctx.lineTo(s.x + 8, y);
+    ctx.lineTo(s.x, y + 9);
+    ctx.lineTo(s.x - 8, y);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1;
     ctx.stroke();
     ctx.textAlign = "center";
-    ctx.font = `bold 13px ${FONT}`;
+    ctx.font = `bold 10px ${FONT}`;
     ctx.fillStyle = GOLD;
-    ctx.fillText("!", s.x, y + 5);
+    ctx.fillText("!", s.x, y + 4);
+    ctx.restore();
   }
 }
 

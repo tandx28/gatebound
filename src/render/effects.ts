@@ -203,6 +203,22 @@ const AURA: Partial<Record<PerkId, { color: number; motion: "rise" | "fall" | "s
 
 const hex = (css: string): number => new THREE.Color(css).getHex();
 
+/**
+ * The gear aura on the weapon in hand: motes per second (per perk, and at
+ * most), how far they stray from the steel, how fast they drift and how long
+ * they last. Small on purpose: the weapon's own glow follows its rarity
+ * (weapons.ts); the aura only says which perks it carries.
+ */
+const GEAR_AURA = { perPerk: 14, maxRate: 36, boughtRate: 12, spread: 5, speed: 14, life: 0.45 };
+
+/** Scratch point for placing motes along the blade. */
+const AURA_AT = new THREE.Vector3();
+
+/** A whole number of spawns for a fractional rate this frame: the remainder by chance. */
+function spawns(rate: number): number {
+  return Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
+}
+
 export class Effects {
   private group = new THREE.Group();
   private glowSphere: Pool;
@@ -232,6 +248,8 @@ export class Effects {
   private motes = new Motes(900);
   private seenCorpses = new WeakSet<object>();
   private stepClock = 0;
+  /** The weapon in the hunter's hand, hilt to tip, or null when none is drawn this frame. */
+  private blade: { a: THREE.Vector3; b: THREE.Vector3 } | null = null;
   private lastPrint = { x: 0, y: 0 };
   private prints: { x: number; y: number; a: number; t: number }[] = [];
 
@@ -285,6 +303,11 @@ export class Effects {
     for (const p of this.pools()) p.dispose();
     this.motes.dispose();
     this.group.parent?.remove(this.group);
+  }
+
+  /** Where the hunter's weapon is this frame (hilt, tip), or null: the gear aura follows it. */
+  holding(a: THREE.Vector3 | null, b: THREE.Vector3): void {
+    this.blade = a ? { a: a.clone(), b: b.clone() } : null;
   }
 
   /** Draw every effect for this frame. `clock` is the view's own ever-rising time. */
@@ -644,28 +667,40 @@ export class Effects {
       for (const perk of perksOf(owned)) if (!perks.includes(perk)) perks.push(perk);
     }
     this.stepClock += dt;
-    // A few motes each frame, shared between the perks.
-    const rate = Math.min(4, perks.length * 1.2);
-    for (let i = 0; i < rate; i++) {
-      const perk = perks[Math.floor(Math.random() * perks.length)];
-      const look = AURA[perk];
-      if (!look) continue;
-      const a = Math.random() * Math.PI * 2;
-      const r = 14 + Math.random() * 14;
-      const x = p.x + Math.cos(a) * r;
-      const z = p.y + Math.sin(a) * r;
-      const y = 8 + Math.random() * 46;
-      if (look.motion === "rise") this.motes.add(x, y, z, 0, 50 + Math.random() * 30, 0, 0.7, look.color);
-      else if (look.motion === "fall") this.motes.add(x, y + 20, z, 0, -40, 0, 0.8, look.color);
-      else if (look.motion === "swirl") this.motes.add(x, y, z, -Math.sin(a) * 60, 6, Math.cos(a) * 60, 0.6, look.color);
-      else if (look.motion === "inward") this.motes.add(p.x + Math.cos(a) * 60, y, p.y + Math.sin(a) * 60, -Math.cos(a) * 90, 0, -Math.sin(a) * 90, 0.55, look.color);
-      else this.motes.add(x, y, z, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.15, look.color);
-    }
-    // An aura bought from the merchant: its own motes, circling slowly upward.
-    const tint = auraTint(pr);
-    if (tint !== null && Math.random() < 0.7) {
-      const a = Math.random() * Math.PI * 2;
-      this.motes.add(p.x + Math.cos(a) * 20, 6 + Math.random() * 30, p.y + Math.sin(a) * 20, -Math.sin(a) * 30, 34 + Math.random() * 20, Math.cos(a) * 30, 1, tint);
+    // The gear's aura clings to the weapon in hand, not the body: the perks
+    // come from the equipment. Without a weapon drawn there is nothing to wrap.
+    const blade = this.blade;
+    if (blade) {
+      const along = (k: number) => AURA_AT.lerpVectors(blade.a, blade.b, k);
+      // Few motes, small and short-lived: a shimmer on the steel, never a cloud.
+      const rate = Math.min(GEAR_AURA.maxRate, perks.length * GEAR_AURA.perPerk) * dt;
+      for (let i = 0; i < spawns(rate); i++) {
+        const perk = perks[Math.floor(Math.random() * perks.length)];
+        const look = AURA[perk];
+        if (!look) continue;
+        // More toward the tip, where the weapon does its work.
+        const at = along(Math.sqrt(Math.random()));
+        const j = GEAR_AURA.spread;
+        const x = at.x + (Math.random() - 0.5) * j;
+        const y = at.y + (Math.random() - 0.5) * j;
+        const z = at.z + (Math.random() - 0.5) * j;
+        const s = GEAR_AURA.speed;
+        if (look.motion === "rise") this.motes.add(x, y, z, 0, s, 0, GEAR_AURA.life, look.color);
+        else if (look.motion === "fall") this.motes.add(x, y, z, 0, -s, 0, GEAR_AURA.life, look.color);
+        else if (look.motion === "swirl") {
+          const a = Math.random() * Math.PI * 2;
+          this.motes.add(x, y, z, Math.cos(a) * s, s * 0.2, Math.sin(a) * s, GEAR_AURA.life, look.color);
+        } else if (look.motion === "inward") {
+          const a = Math.random() * Math.PI * 2;
+          this.motes.add(x + Math.cos(a) * 8, y, z + Math.sin(a) * 8, -Math.cos(a) * s, 0, -Math.sin(a) * s, GEAR_AURA.life * 0.7, look.color);
+        } else this.motes.add(x, y, z, (Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2, GEAR_AURA.life * 0.4, look.color);
+      }
+      // An aura bought from the merchant: its own motes, drifting slowly up off the weapon.
+      const tint = auraTint(pr);
+      for (let i = 0; tint !== null && i < spawns(GEAR_AURA.boughtRate * dt); i++) {
+        const at = along(Math.random());
+        this.motes.add(at.x + (Math.random() - 0.5) * 4, at.y, at.z + (Math.random() - 0.5) * 4, 0, GEAR_AURA.speed * 0.8, 0, GEAR_AURA.life * 1.3, tint);
+      }
     }
     // The Unstruck's title wears the margin's ink, in pale motes.
     if (pr.title === "unstruck" && Math.random() < 0.6) this.motes.add(p.x + (Math.random() - 0.5) * 30, 10 + Math.random() * 40, p.y + (Math.random() - 0.5) * 30, 0, 30, 0, 0.9, 0xb8b8c8);

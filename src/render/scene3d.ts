@@ -26,7 +26,7 @@ import type { Dungeon, Side } from "../game/dungeon";
 import { BOW, WEAPONS, type WeaponType } from "../game/items";
 import { PREVIEW_VIEW, previewWeapon } from "../game/ui";
 import { WeaponPreview } from "./preview";
-import { ELEMENT, formOf, HAND_GLOW, lookOf, type WeaponLook } from "./weapons";
+import { ELEMENT, formOf, HAND_GLOW, lookOf, weaponSpan, type WeaponLook } from "./weapons";
 import { glowTint } from "../game/merchant";
 import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/state";
 import { SHOT_HUE } from "../game/allies";
@@ -66,6 +66,9 @@ const RANK_STONE: Record<Rank, number> = { E: 0x6c7080, D: 0x5f7468, C: 0x6f6684
 const WALL_H = 80;
 const WALL_T = 30;
 const CAM_OFFSET = new THREE.Vector3(0, 800, 590);
+
+/** Bloom strength in the gates, and the softer bloom of the plaza. */
+const BLOOM = { gate: 0.2, town: 0.1 };
 const MAX_PARTICLES = 800;
 /** Torch lights the scene always holds, lit or not. */
 const TORCH_LIGHTS = 6;
@@ -241,6 +244,9 @@ export class Scene3D {
 
   private player = new THREE.Group();
   private hunter: Rig;
+  /** The hilt and tip of the weapon in the hunter's hand this frame, for the gear aura. */
+  private bladeA = new THREE.Vector3();
+  private bladeB = new THREE.Vector3();
   /** A lantern's worth of warm light, carried high enough that nothing passes through it. */
   private playerLight = new THREE.PointLight(0xc4d8ff, 15000, 620, 2);
   private sun = new THREE.DirectionalLight(0xffe9d0, 1.9);
@@ -453,7 +459,7 @@ export class Scene3D {
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     // A light touch: only what is truly bright (telegraphs, eyes, blades) glows.
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(VIEW_W, VIEW_H), 0.2, 0.4, 0.9);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(VIEW_W, VIEW_H), BLOOM.gate, 0.4, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     // Last of all, the grade: contrast, split tone and grain over the finished picture.
@@ -1265,6 +1271,8 @@ export class Scene3D {
     }
     // The town borrows the same lights (never adding any) and sets them after the room's torches.
     const inTown = this.town.sync(w, dt, this.clock, alpha, { scene: this.scene, renderer: this.renderer, sun: this.sun, rim: this.rim, hemi: this.hemi, ambient: this.ambient, player: this.playerLight, torches: this.torchLights, lit: this.quality === "high" ? TORCH_LIGHTS : this.quality === "medium" ? 2 : 0 }, this.target);
+    // Less bloom in the plaza: its lamps and windows should glow, never glare.
+    this.bloom.strength = inTown ? BLOOM.town : BLOOM.gate;
     if (inTown !== this.wasTown) {
       this.wasTown = inTown;
       snap = true;
@@ -1289,6 +1297,9 @@ export class Scene3D {
     this.syncShots(w, alpha);
     this.syncDecals(w);
     this.syncGhosts(w, dt, !!stage);
+    // Gear auras cling to the weapon in hand, wherever the swing has carried it.
+    const held = this.hunter.root.visible && weaponSpan(this.hunter.root, this.bladeA, this.bladeB);
+    this.effects.holding(held ? this.bladeA : null, this.bladeB);
     this.effects.sync(w, dt, this.clock, this.feel.impacts);
     this.encounters.sync(w, this.clock, alpha);
     this.syncParticles(w);

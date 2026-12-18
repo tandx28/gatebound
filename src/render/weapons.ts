@@ -889,7 +889,34 @@ export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
       g.add(drip);
     }
   }
+  // The working part's extent along the weapon's own y, so a gear aura can cling to it (weaponSpan).
+  g.userData.reach = { from, to };
   return g;
+}
+
+/**
+ * The working part of the weapon shown in a figure's hand, as two points in
+ * the world (hilt end, then tip), or null if no built weapon is visible. Used
+ * to wrap perk auras round the weapon rather than the body.
+ */
+export function weaponSpan(root: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): boolean {
+  let found: THREE.Object3D | null = null;
+  const look = (o: THREE.Object3D): void => {
+    if (found || !o.visible) return;
+    if (o.userData.reach) {
+      found = o;
+      return;
+    }
+    for (const c of o.children) look(c);
+  };
+  look(root);
+  if (!found) return false;
+  const held = found as THREE.Object3D;
+  const { from, to } = held.userData.reach as { from: number; to: number };
+  held.updateWorldMatrix(true, false);
+  a.set(0, from, 0).applyMatrix4(held.matrixWorld);
+  b.set(0, to, 0).applyMatrix4(held.matrixWorld);
+  return true;
 }
 
 /**

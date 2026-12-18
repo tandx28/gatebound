@@ -66,6 +66,8 @@ CLOTH_GOLD = 0xdca63c
 CLOTH_GREEN = 0x3c7a4a
 CLOTH_PURPLE = 0x5a3a8a
 CREAM = 0xe8dcc0
+# Weathered canvas, darker than cream, for awnings.
+LINEN = 0xb8a88c
 
 
 def _rnd():
@@ -443,7 +445,8 @@ def association():
         k.box(8.2, 16.2, 0.5, (cx, 4, 1.2 + 8.5), STONE, ao=0)
         roof(k, 16, 8, 3.5, 9.7, SLATE, along="y", c=(cx, 4), over=0.5, rows=5, segs=8, ends=PLASTER_WARM)
         for u in (-2, 2):
-            window(k, cx + u, 5.0, 1.6, 2.6, (0, -4.02, 0), 0, lit=True, shutters=CLOTH_BLUE)
+            # One lit window per wing: a quiet evening, not a lit-up hall.
+            window(k, cx + u, 5.0, 1.6, 2.6, (0, -4.02, 0), 0, lit=u * e < 0, shutters=CLOTH_BLUE)
     # The hall.
     k.box(40, 18, 12.8, (0, 3, 1.2 + 6.4), PLASTER, var=0.03)
     k.box(40.6, 18.6, 0.8, (0, 3, 14.2), STONE, ao=0)
@@ -467,9 +470,9 @@ def association():
     k.mark("plaque", (0, -10.72, 13.1))
     # The great doors and the windows between the columns.
     door(k, 0, 4.2, 7.0, (0, -6.0, 1.2), 0, colour=0x3a2418, lamp=False)
-    for u in (-10, -5, 5, 10):
+    for u in (-5, 5):
         window(k, u, 7.0, 1.8, 4.2, (0, -6.0, 0), 0, lit=True)
-    for u in (-15, 15):
+    for u in (-15, -10, 10, 15):
         window(k, u, 7.0, 1.8, 4.2, (0, -6.0, 0), 0, lit=False)
     # Bell tower with the Ledger's light.
     k.box(8, 8, 10, (0, 6, 19), PLASTER, var=0.03)
@@ -487,10 +490,9 @@ def association():
         k.cyl(1.2, 0.8, 0.8, (x, -12, 1.6), IRON, verts=10, mat="metal")
         k.cyl(0.9, 0.9, 0.12, (x, -12, 2.3), 0xff7a2a, verts=10, mat="forge", ao=0)
         k.mark("flame", (x, -12, 2.4))
-    # Banners between the columns, more as the hunter's rank grows.
-    for i, x in enumerate((-12.5, 12.5, -2.5, 2.5, -22.5, 22.5)):
-        rank = (0, 0, 2, 2, 4, 4)[i]
-        banner(k, x, -9.6, 12.0, 2.2, 6.0, CLOTH_BLUE, name=f"rank{rank}_sway{i}")
+    # Two banners between the columns; the pennant poles below join them from Rank C.
+    for i, x in enumerate((-12.5, 12.5)):
+        banner(k, x, -9.6, 12.0, 2.2, 6.0, CLOTH_BLUE, name=f"rank0_sway{i}")
     for e in (-1, 1):
         # Tall pennant poles at the corners of the steps, raised from Rank C.
         k.rod(0.12, (e * 26.5, -11.5, 0), (e * 26.5, -11.5, 14), IRON, live=f"rank2_pole{e + 1}")
@@ -595,7 +597,7 @@ def apothecary():
             k.cyl(0.09, 0.09, 0.3, (x, -7.35, z + 0.06 + hb), 0x6a4a2a, verts=5, ao=0)
     door(k, 5, 2.4, 4.4, (0, -5.0, 0), 0, colour=0x2f5a40)
     # The awning, and herbs hung to dry beneath it.
-    stripes = lambda p, n, f, c: lib.srgb(CLOTH_GREEN if int((p.x + 20) / 1.2) % 2 else CREAM)
+    stripes = lambda p, n, f, c: lib.srgb(0x4a6a50 if int((p.x + 20) / 1.2) % 2 else LINEN)
     aw = [(-9.6, -6.0, 6.0), (9.6, -6.0, 6.0), (9.6, -9.6, 4.6), (-9.6, -9.6, 4.6)]
     cuts = 16
     verts, faces, want = [], [], []
@@ -854,7 +856,8 @@ def merchant():
         for y in (0.0, 5.2):
             k.cyl(1.4, 1.4, 0.35, (x, y + (0.18 if y else -0.18), 1.4), 0x5a3a22, verts=12, rot=(PI / 2, 0, 0), ao=0)
             k.cyl(0.45, 0.45, 0.45, (x, y + (0.22 if y else -0.22), 1.4), GILT, verts=8, mat="metal", rot=(PI / 2, 0, 0), ao=0)
-    canvas = lambda p, n, f, c: lib.srgb(CLOTH_GOLD if int((p.x + 30) / 1.4) % 2 else 0x7a3a8a)
+    # Sun-faded plum and ochre: the wagon stands out by shape, not by loud stripes.
+    canvas = lambda p, n, f, c: lib.srgb(0xa08250 if int((p.x + 30) / 1.4) % 2 else 0x5e4260)
     arc = []
     n = 8
     for i in range(n + 1):
@@ -886,7 +889,7 @@ def merchant():
         verts += [(a, 0.2, 5.6), (b, 0.2, 5.6), (b, -5.0, 4.4), (a, -5.0, 4.4)]
         faces.append((j, j + 1, j + 2, j + 3))
         want.append((0, -0.25, 1))
-    k.mesh(verts, faces, CREAM, want, var=0.03, ao=0, fn=lambda p, n, f, c: lib.srgb(0x7a3a8a if f % 2 else CLOTH_GOLD))
+    k.mesh(verts, faces, CREAM, want, var=0.03, ao=0, fn=lambda p, n, f, c: lib.srgb(0x5e4260 if f % 2 else 0xa08250))
     for x in (-6.4, 6.4):
         k.rod(0.1, (x, -5.0, 0), (x, -5.0, 4.5), TIMBER_LIGHT, mat="paint")
     # A rug, a table of wares, a chest.
@@ -951,7 +954,8 @@ def lantern_post():
 def stall(variant):
     """A market stall: a counter of goods under a striped awning on four posts."""
     k = Kit()
-    cloth = (CLOTH_RED, CLOTH_BLUE)[variant]
+    # Faded canvas: the stripes are close in tone, so the awning reads as cloth, not a warning sign.
+    cloth = (0x9a5a48, 0x56708a)[variant]
     k.box(8.4, 3.6, 2.4, (0, 0.8, 1.2), TIMBER_LIGHT, var=0.06)
     k.box(8.8, 4.0, 0.25, (0, 0.8, 2.5), TIMBER, ao=0)
     for x in (-4.3, 4.3):
@@ -969,7 +973,7 @@ def stall(variant):
         verts += [(a, -2.2, 4.8), (b, -2.2, 4.8), (b, -2.22, 4.1), (a, -2.22, 4.1)]
         faces.append((j, j + 1, j + 2, j + 3))
         want.append((0, -1, 0))
-    k.mesh(verts, faces, CREAM, want, var=0.03, ao=0, fn=lambda p, n, f, c: lib.srgb(cloth) if (f // 2) % 2 else c)
+    k.mesh(verts, faces, LINEN, want, var=0.03, ao=0, fn=lambda p, n, f, c: lib.srgb(cloth) if (f // 2) % 2 else c)
     rnd = _rnd()
     goods = ((0xd8402a, 0xe8a030, 0x7ab040), (0x6a4ac0, 0xd0c8b0, 0x3a8ac0))[variant]
     for i in range(4):
@@ -1014,7 +1018,7 @@ def fountain():
     k.cyl(1.0, 3.4, 1.0, (0, 0, 4.9), STONE, verts=12)
     k.cyl(3.0, 3.0, 0.1, (0, 0, 5.75), 0x3a7a9a, verts=12, mat="water", var=0, ao=0)
     k.cyl(0.6, 0.4, 2.0, (0, 0, 5.9), CREAM, verts=8)
-    k.ball(0.7, (0, 0, 8.3), 0x9fe8ff, sub=2, mat="accent", var=0, ao=0)
+    k.ball(0.7, (0, 0, 8.3), CREAM, sub=2, var=0.04)
     k.mark("spout", (0, 0, 7.6))
     return k.done("fountain")
 
@@ -1061,8 +1065,7 @@ def wall_tower():
     k.cyl(4.6, 0.2, 7, (0, 0, 15.2), SLATE, verts=14, var=0.1)
     for a, z in ((-PI / 2, 6), (-PI / 2 - 0.9, 10), (-PI / 2 + 0.9, 10)):
         window(k, 0, z, 0.45, 1.4, (math.cos(a) * 3.82, math.sin(a) * 3.82, 0), a + PI / 2, lit=z < 8)
-    k.cyl(0.08, 0.08, 3, (0, 0, 22), IRON, verts=4, mat="metal")
-    banner(k, 0.9, 0, 24.8, 1.6, 1.0, CLOTH_BLUE, GILT, name="sway_flag", turn=PI / 2)
+    k.cyl(0.25, 0.05, 2.0, (0, 0, 22), IRON, verts=4, mat="metal")
     return k.done("wall_tower")
 
 
@@ -1093,7 +1096,7 @@ def house(i):
                 continue
             if s == 0 and u == 0:
                 continue
-            window(k, x, z, 1.3, 1.9, (0, -d / 2 - 0.02, 0), 0, lit=(i + s + u) % 3 != 0, shutters=(CLOTH_GREEN, CLOTH_BLUE, 0x6a3a2a, CLOTH_RED)[i] if s else None, box=0xd85060 if s == 1 and u % 2 else None)
+            window(k, x, z, 1.3, 1.9, (0, -d / 2 - 0.02, 0), 0, lit=(i + s + u) % 4 == 0, shutters=(CLOTH_GREEN, CLOTH_BLUE, 0x6a3a2a, 0x7a4a3a)[i] if s else None, box=0x9a5a50 if s == 1 and u == 1 else None)
     door(k, 0, 2.0, 3.4, (0, -d / 2 - 0.02, 0), 0, lamp=i % 2 == 0)
     k.box(1.6, 1.6, 6.5, (cx, 1.5, h + 2.5), STONE_GREY, var=0.08)
     k.box(1.9, 1.9, 0.35, (cx, 1.5, h + 5.9), STONE, ao=0)
@@ -1109,7 +1112,7 @@ def spire():
     k.cyl(3.6, 3.4, 10, (0, 0, 31), CREAM, verts=8)
     for i in range(8):
         a = i / 8 * math.tau
-        window(k, 0, 35, 0.8, 3.0, (math.cos(a) * 3.55, math.sin(a) * 3.55, 0), a + PI / 2, lit=i % 2 == 0)
+        window(k, 0, 35, 0.8, 3.0, (math.cos(a) * 3.55, math.sin(a) * 3.55, 0), a + PI / 2, lit=i == 0)
     k.cyl(4.2, 0.2, 14, (0, 0, 41), SLATE, verts=8)
     return k.done("spire")
 
