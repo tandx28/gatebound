@@ -11,7 +11,7 @@ see, which rewards progress and punishes failure.
 
 ### ▶ [Play it now](https://tandexun.dev/gatebound/) — no download, no account
 
-Desktop browser with keyboard and mouse. Progress saves in your browser.
+Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStation layout). Progress saves in your browser.
 
 ![The hunter facing the Brood Queen and a stone warden among broken columns](docs/hero.jpg)
 
@@ -140,6 +140,31 @@ Between gates, in the city square:
 | Tab | Open or close the gate board |
 | R | Back into the last kind of gate you entered |
 | Esc | Close the board; with it closed, pause |
+
+With a game controller (standard mapping; PlayStation pads show their own
+shapes). The prompts on screen switch to the pad's buttons when it is used
+and back to the keys when the keyboard or mouse is; System > Change keys
+shows this layout.
+
+| Button | In a gate |
+| --- | --- |
+| Left stick | Move |
+| Right stick | Aim (left idle: the nearest foe ahead) |
+| RT / R2 | Attack |
+| A / Cross | Dash |
+| X, Y, B, LT | Skills 1 to 4 (Y also uses an encounter) |
+| RB + X, Y, B | Skills 5 to 7 |
+| LB / L1 | Potion |
+| RB / R1 | Class power |
+| RB + A, RB + d-pad up | Army orders, Return Stone |
+| D-pad up, down, left, right | Mana draught, belt item, next belt item, swap weapon |
+| L3, R3 | Bind a remnant, mythic ultimate |
+| View, Menu | Status, pause |
+
+In menus the d-pad or left stick moves a frame between buttons, A presses,
+B backs out, LB/RB change tab; in a cutscene A moves on and holding B skips.
+In the plaza A talks or enters, X dashes, Y opens status, View opens the
+board and RB goes back into the last gate.
 
 ## Run it locally
 

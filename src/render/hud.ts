@@ -26,7 +26,9 @@ import type { Rank } from "../game/config";
 import { isCaller, type World } from "../game/state";
 import { LEAVABLE, NOTICES_SHOWN } from "../game/world";
 import { FURY, itemDef, itemName, MYTHICS, PERKS, POTION, POWERS, STONE, TITLES, ULTIMATES, WEAPONS, type Rarity } from "../game/items";
-import { BELT, beltCount, boundKey, keyName, slotOpen, STING, STRUCK_LINES, tutorialTip, ultimateOf } from "../game/profile";
+import { glyph, promptKey } from "../game/pad";
+import { drawPadFocus, drawPadLayout, padSays } from "./hudPad";
+import { BELT, beltCount, slotOpen, STING, STRUCK_LINES, tutorialTip, ultimateOf } from "../game/profile";
 import { huntBonus, huntTier, LORE, tierKills } from "../game/bestiary";
 import { drawLoop } from "./hudLoop";
 import { CUT, CUTSCENES, SKIP_HOLD } from "../game/cutscenes";
@@ -350,7 +352,7 @@ function drawVitals(ctx: Ctx, w: World): void {
   if (p.prog.points > 0) {
     // Pulse so unspent points are hard to miss.
     const k = 0.6 + 0.4 * Math.sin(performance.now() / 180);
-    keyed(ctx, keyName(boundKey(w, "KeyC")), `${p.prog.points} POINT${p.prog.points > 1 ? "S" : ""}`, x + 266, y + 21, `rgba(255,216,74,${k})`, true);
+    keyed(ctx, promptKey(w, "KeyC"), `${p.prog.points} POINT${p.prog.points > 1 ? "S" : ""}`, x + 266, y + 21, `rgba(255,216,74,${k})`, true);
   }
   const label = (text: string, baseline: number) => {
     ctx.textAlign = "left";
@@ -510,7 +512,7 @@ function drawSkills(ctx: Ctx, w: World): void {
   w.profile.loadout.forEach((id, i) => {
     if (!slotOpen(w.profile, i)) return;
     const slot = SKILL_SLOTS[i];
-    const key = BINDABLE.some(([a]) => a === slot.code) ? keyName(boundKey(w, slot.code)) : slot.key;
+    const key = w.padStyle || BINDABLE.some(([a]) => a === slot.code) ? promptKey(w, slot.code) : slot.key;
     if (!id) {
       slots.push({ key, name: "", accent: TEXT, cd: 0, left: 0, state: "empty" });
       return;
@@ -536,13 +538,13 @@ function drawSkills(ctx: Ctx, w: World): void {
   if (w.profile.classUnlocked) {
     const c = CLASSES[w.profile.cls];
     const lit = w.player.bulwarkT > 0 || w.player.overflowT > 0 || w.legionT > 0;
-    slots.push({ key: keyName(boundKey(w, "KeyH")), name: c.power, accent: "#b9a4ff", cd: w.armyCd > 0 ? clamp01(w.armyCd / c.cooldown) : 0, left: w.armyCd, state: lit ? "lit" : "ready" });
+    slots.push({ key: promptKey(w, "KeyH"), name: c.power, accent: "#b9a4ff", cd: w.armyCd > 0 ? clamp01(w.armyCd / c.cooldown) : 0, left: w.armyCd, state: lit ? "lit" : "ready" });
   }
   const ult = w.practice?.power ?? ultimateOf(w.profile);
   if (ult) {
     // The mythic's ultimate: rose-red, and burning when ready.
     const cd = w.player.ultCd;
-    slots.push({ key: keyName(boundKey(w, "KeyY")), name: ULTIMATES[ult].name, accent: "#ff8fa3", cd: cd > 0 ? clamp01(cd / ULT.charge) : 0, left: cd, state: "ready", pulse: cd <= 0 });
+    slots.push({ key: promptKey(w, "KeyY"), name: ULTIMATES[ult].name, accent: "#ff8fa3", cd: cd > 0 ? clamp01(cd / ULT.charge) : 0, left: cd, state: "ready", pulse: cd <= 0 });
   }
   const x0 = VIEW_W / 2 - (SLOT * slots.length + SLOT_GAP * (slots.length - 1)) / 2;
   slots.forEach((s, n) => drawSlot(ctx, x0 + n * (SLOT + SLOT_GAP), SKILL_BAR_Y, s));
@@ -802,7 +804,7 @@ function drawStatus(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `12px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
-  ctx.fillText("1-5 or click [+] to spend a point   ·   C to close", VIEW_W / 2, s.y + s.h - 24);
+  ctx.fillText(padSays(w, "1-5 or click [+] to spend a point   ·   C to close", "{A} on [+] to spend a point   ·   {B} to close"), VIEW_W / 2, s.y + s.h - 24);
 }
 
 /** A section heading: a small cyan mark, then the words in bold, cut to `max`. */
@@ -870,7 +872,7 @@ function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
   }
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText(`press ${RANK_KEY[rank]} or click`, x, r.y + r.h - 12);
+  ctx.fillText(padSays(w, `press ${RANK_KEY[rank]} or click`, "press {A}"), x, r.y + r.h - 12);
 }
 
 function drawButton(ctx: Ctx, w: World, b: Button): void {
@@ -1122,7 +1124,7 @@ function drawShowcase(ctx: Ctx, w: World): void {
   ctx.fillText("ULTIMATE", 40, 38);
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
-  ctx.fillText("SPACE / ENTER / click  back to the board", VIEW_W - 40, 38);
+  ctx.fillText(padSays(w, "SPACE / ENTER / click  back to the board", "{A}  back to the board"), VIEW_W - 40, 38);
   // The name fades in, then the line under it.
   const k = Math.min(1, show.age / 0.6);
   ctx.textAlign = "center";
@@ -1159,7 +1161,7 @@ function drawCutscene(ctx: Ctx, w: World): void {
   ctx.fillText(`CHAPTER ${scene.chapter}   ·   ${scene.title.toUpperCase()}`, 40, 38);
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
-  ctx.fillText("SPACE  next   ·   hold ESC  skip", VIEW_W - 40, 38);
+  ctx.fillText(padSays(w, "SPACE  next   ·   hold ESC  skip", "{A}  next   ·   hold {B}  skip"), VIEW_W - 40, 38);
   if (cs.hold > 0) bar(ctx, VIEW_W - 250, 46, 210, 4, cs.hold / SKIP_HOLD, GOLD);
 
   const system = beat.speaker === "THE LEDGER";
@@ -1213,7 +1215,7 @@ function drawDialogue(ctx: Ctx, w: World): void {
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText(`${d.i + 1} / ${d.lines.length}   ·   SPACE continue   ·   ESC skip`, x + 770, y + 164);
+  ctx.fillText(`${d.i + 1} / ${d.lines.length}   ·   ${padSays(w, "SPACE continue   ·   ESC skip", "{A} continue   ·   {B} skip")}`, x + 770, y + 164);
 }
 
 function drawHub(ctx: Ctx, w: World): void {
@@ -1332,7 +1334,7 @@ function drawHub(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
-  ctx.fillText("Q / E  switch tab   ·   C  status and stat points", VIEW_W / 2, VIEW_H - 10);
+  ctx.fillText(padSays(w, "Q / E  switch tab   ·   C  status and stat points", "{LB} / {RB}  switch tab   ·   {Y}  status   ·   {B}  close"), VIEW_W / 2, VIEW_H - 10);
   // An item row pointed at shows its card, which names it in full; other cut rows their tooltip.
   if (!drawCompare(ctx, w)) drawTooltip(ctx);
 }
@@ -1498,7 +1500,7 @@ function drawLines(ctx: Ctx, w: World): void {
 function drawPurse(ctx: Ctx, w: World): void {
   const pr = w.profile;
   const p = w.player;
-  const k = (action: string) => keyName(boundKey(w, action));
+  const k = (action: string) => promptKey(w, action);
   const x = 20;
   const y = 140;
   panel(ctx, x, y, 280, 86);
@@ -1621,8 +1623,11 @@ function drawKeys(ctx: Ctx, w: World): void {
   ctx.fillText("CONTROLS", VIEW_W / 2, p.y + 42);
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText(w.rebinding ? "Press the new key.   ESC cancels." : "Click an action, then press the key it should be on. Mouse buttons stay as they are.", VIEW_W / 2, p.y + 62);
-  for (const b of keysButtons(w)) drawButton(ctx, w, b);
+  const help = w.rebinding ? "Press the new key.   ESC cancels." : "Click an action, then press the key it should be on. Mouse buttons stay as they are.";
+  ctx.fillText(padSays(w, help, "Controller layout. Move the mouse to see and change the keyboard's keys."), VIEW_W / 2, p.y + 62);
+  // With a controller leading, its layout instead of the keyboard's.
+  if (w.padStyle) drawPadLayout(ctx, w);
+  for (const b of keysButtons(w)) if (!w.padStyle || b.id === "keys:close") drawButton(ctx, w, b);
 }
 
 /** The first gate's tip card: its lines, height and top edge, or null when there is none. */
@@ -1696,7 +1701,7 @@ function drawPause(ctx: Ctx, w: World): void {
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
   ctx.fillText("A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 34);
-  ctx.fillText("UP / DOWN  choose   ·   ENTER  select   ·   ESC  resume", VIEW_W / 2, p.y + p.h - 16);
+  ctx.fillText(padSays(w, "UP / DOWN  choose   ·   ENTER  select   ·   ESC  resume", "D-PAD  choose   ·   {A}  select   ·   {B}  resume"), VIEW_W / 2, p.y + p.h - 16);
 }
 
 /** The build's version, shown small on the title screen. */
@@ -1733,7 +1738,7 @@ function drawTitle(ctx: Ctx, w: World): void {
   ctx.font = `bold 18px ${FONT}`;
   ctx.fillStyle = GOLD;
   ctx.fillText(fresh ? "NEW GAME" : "CONTINUE", r.x + r.w / 2 - 22, r.y + 33);
-  keycap(ctx, "ENTER", r.x + r.w - 62, r.y + 32, GOLD);
+  keycap(ctx, glyph(w, "A") ?? "ENTER", r.x + r.w - 62, r.y + 32, GOLD);
 
   if (!fresh) {
     // Who is waiting: rank, level and class, then where and with what.
@@ -1755,7 +1760,7 @@ function drawTitle(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `12px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText("ENTER or click to play   ·   close the tab to quit: progress is saved", VIEW_W / 2, VIEW_H - 40);
+  ctx.fillText(padSays(w, "ENTER or click to play   ·   close the tab to quit: progress is saved", "{A} to play   ·   close the tab to quit: progress is saved"), VIEW_W / 2, VIEW_H - 40);
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = DIM;
@@ -1797,7 +1802,7 @@ function drawEnd(ctx: Ctx, w: World): void {
   });
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
-  ctx.fillText("Press Enter to return to the gate board", VIEW_W / 2, top + h - 24);
+  ctx.fillText(padSays(w, "Press Enter to return to the gate board", "Press {A} to return to the gate board"), VIEW_W / 2, top + h - 24);
 }
 
 /**
@@ -1805,11 +1810,11 @@ function drawEnd(ctx: Ctx, w: World): void {
  * skill bar, the purse and the prompts in the room already name their keys.
  */
 function drawHelp(ctx: Ctx, w: World): void {
-  const k = (action: string) => keyName(boundKey(w, action));
-  const move = ["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join("");
-  const parts = [`${move} move`, "CLICK attack", `${k("Space")} dash`];
+  const k = (action: string) => promptKey(w, action);
+  const move = w.padStyle ? "LS" : ["KeyW", "KeyA", "KeyS", "KeyD"].map(k).join("");
+  const parts = [`${move} move`, `${k("Mouse0")} attack`, `${k("Space")} dash`];
   if (isCaller(w.profile)) parts.push(`${k("KeyJ")} ${ORDER_TEXT[w.armyOrder].toLowerCase()}`);
-  parts.push(`${k("KeyC")} status`, "ESC pause and keys");
+  parts.push(w.padStyle ? `${k("Tab")} status` : `${k("KeyC")} status`, padSays(w, "ESC pause and keys", "{Start} pause"));
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
@@ -1978,6 +1983,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
 
   if (w.mode === "title") {
     drawTitle(ctx, w);
+    drawPadFocus(ctx, w);
     return drawFade(ctx);
   }
   if (w.cutscene) return drawCutscene(ctx, w);
@@ -2020,5 +2026,6 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
   if (w.menu === "keys") drawKeys(ctx, w);
   if (w.mode === "dead" || w.mode === "cleared") drawEnd(ctx, w);
   if (w.mode === "select" && w.menu === "none") drawDialogue(ctx, w);
+  drawPadFocus(ctx, w);
   drawFade(ctx);
 }

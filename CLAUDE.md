@@ -49,7 +49,12 @@ Conventions that everything relies on:
   1280 × 720 space (`VIEW_W`, `VIEW_H`) and scaled by CSS.
 - Input reaches the simulation only through the `Controls` interface
   (`src/engine/input.ts`). One-shot presses are queued and taken with
-  `consume(code)`; tests use a `FakeControls`.
+  `consume(code)`; tests use a `FakeControls`. A controller arrives as
+  `Controls.pad`; `padControls` (pad.ts) maps its buttons onto those same
+  key codes by context, and in menus A clicks the focused button (focus.ts),
+  so a new screen works with a pad if its buttons are in `menuButtons`. Key
+  hints go through `promptKey`, never `keyName(boundKey())`, so they show
+  pad buttons while a pad leads.
 - Sound: the simulation calls `sfx(w, id)`, which pushes an id onto
   `w.sounds`; the shell plays and clears them. Ids are the keys of `RECIPES`
   in `src/audio/sfx.ts`. All sound and music is synthesised; there are no
@@ -132,7 +137,8 @@ Conventions that everything relies on:
 ```
 index.html              two stacked canvases: #view (WebGL) and #hud (2D)
 src/main.ts             shell: loop, storage, audio unlock, context loss
-src/engine/             input.ts (Controls), rng.ts (seeded), vec.ts
+src/engine/             input.ts (Controls, PadState), gamepad.ts (polls controllers:
+                        dead zone, menu repeat, RB as a shift), rng.ts (seeded), vec.ts
 src/game/
   config.ts             every tuning number: player, skills, enemy kinds, ranks
   state.ts              World, Profile, Player, Enemy, Ally… and small helpers
@@ -163,6 +169,10 @@ src/game/
   records.ts            personal records for the Lodge, trophies for the Trophy Hall
   loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
                         openPanel, parseLoop; uiLoop.ts lays out the town panels
+  pad.ts                game controllers: PAD_MAP (button to key by context), padControls
+                        (wraps Controls), promptKey (pad glyphs in prompts), padAim
+  focus.ts              menu focus for controllers over whatever buttons a screen shows
+                        (menuButtons): nearest by direction, wrap in the row, defaults
   hints.ts              one-time hint cards (HINTS table), shown once per save
   heat.ts               heat modifiers picked on the Gates tab (HEATS), their hooks,
                         altar pacts (PACTS), settling heat and the rift on a clear
@@ -181,6 +191,8 @@ src/render/
   hud.ts                the 2D overlay: bars, board, menus, captions
   hudLoop.ts            the town panels: bounties, merchant, Lodge, Trophy Hall
   hudTown.ts            the plaza overlay: E prompt, plaza map, badges, keys line
+  hudPad.ts             the controller's focus frame, LB/RB marks, its layout in the
+                        controls window, padSays (pad wording for fixed help lines)
   hudHeat.ts            heat picker summary, darkness, elite labels, encounter
                         prompts and timers
   encounterView.ts      3D encounter props (altar, chest, cart, vault), falling tiles,

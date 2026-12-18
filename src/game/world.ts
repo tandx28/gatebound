@@ -137,6 +137,8 @@ import { affixPace, stepAffixes } from "./affixes";
 import { encounterAllowed, encounterHolds, onDeath, resumeEncounter, rollEncounter, roomEntered, stepRole, stepVariety } from "./encounters";
 import { canDrink, cleanHeat, dashCooldownMult, dashCost, enemyPace, HEATS, heatTotal, isHeat, manaRegenMult, refuseDrink, toggleHeat, type HeatId } from "./heat";
 import { riftPlan, riftUnlocked } from "./rift";
+import { padContext, padControls } from "./pad";
+import { stepFocus } from "./focus";
 
 export type { Enemy, Player, World } from "./state";
 
@@ -155,6 +157,8 @@ export function createWorld(rng: () => number = Math.random): World {
     rift: null,
     hint: null,
     pauseFocus: 0,
+    padFocus: { id: null, x: 0, y: 0, tab: "", screen: "" },
+    padStyle: null,
     town: null,
     tally: newTally(),
     pendingDialogue: [],
@@ -2181,7 +2185,10 @@ function rememberPositions(w: World): void {
 }
 
 /** Advance the simulation by one fixed step. */
-export function step(w: World, input: Controls, dt: number): void {
+export function step(w: World, raw: Controls, dt: number): void {
+  // A game controller's buttons become the keys this screen listens for (pad.ts).
+  const input = padControls(w, raw);
+  if (raw.pad && padContext(w) === "menu") stepFocus(w, raw.pad);
   rememberPositions(w);
   // Only the notices on screen age; the rest wait their turn behind them.
   for (const n of w.notices.slice(0, NOTICES_SHOWN)) n.life -= dt;

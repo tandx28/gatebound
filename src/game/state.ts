@@ -1,3 +1,4 @@
+import type { PadStyle } from "../engine/input";
 import type { Pillar, Trap } from "./rooms";
 import type { CutsceneState } from "./cutscenes";
 import { applyDamage, type Circle } from "./combat";
@@ -639,6 +640,13 @@ export interface World {
   hint: { id: string; text: string; t: number } | null;
   /** Which pause-menu action the keyboard has picked (arrow keys move it, Enter uses it). */
   pauseFocus: number;
+  /**
+   * The button a game controller is on in a menu (focus.ts): its id, its
+   * centre (to land near it if it goes), and the tab and screen it was on.
+   */
+  padFocus: { id: string | null; x: number; y: number; tab: string; screen: string };
+  /** The controller's layout while a controller was used last, for the prompts; null for keyboard and mouse. */
+  padStyle: PadStyle | null;
   /** The plaza of Veyra while the hunter walks it between gates (mode "select"); null elsewhere. See hub.ts. */
   town: TownState | null;
   /** Counters for the gate in progress that the bounties' twists and the records read (bounties.ts). */

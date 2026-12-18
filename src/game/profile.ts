@@ -78,6 +78,7 @@ import {
 } from "./items";
 // Used only inside hubAction, at run time: the ui <-> profile import cycle is harmless there.
 import { bagPage } from "./ui";
+import { promptKey } from "./pad";
 import { MAIN, newQuests, questEvent, type QuestEvent, type Reward } from "./quests";
 import {
   BAG_KINDS,
@@ -1127,15 +1128,16 @@ export function bindKey(w: World, action: string, code: string): void {
 /** The tip shown in a new hunter's first gate: one thing per room. */
 export function tutorialTip(w: World): string | null {
   if (!w.profile.tips || w.mode !== "gate" || w.gateKind !== "normal" || !w.dungeon) return null;
-  const k = (action: string) => keyName(boundKey(w, action));
+  // With a controller leading, its buttons (pad.ts).
+  const k = (action: string) => promptKey(w, action);
   const seen = w.dungeon.rooms.filter((r) => r.visited).length;
   const tips = [
-    `${k("KeyW")} ${k("KeyA")} ${k("KeyS")} ${k("KeyD")} to move. Walk through a glowing doorway to find the enemies.`,
-    "CLICK to attack where the mouse points. Red marks on the floor show where a blow will land: step out of them.",
+    `${w.padStyle ? "The left stick" : `${k("KeyW")} ${k("KeyA")} ${k("KeyS")} ${k("KeyD")}`} to move. Walk through a glowing doorway to find the enemies.`,
+    `${w.padStyle ? `${k("Mouse0")} attacks where the right stick points (or the nearest foe ahead).` : "CLICK to attack where the mouse points."} Red marks on the floor show where a blow will land: step out of them.`,
     `${k("Space")} dashes. Nothing can hurt you mid-dash, so dash THROUGH an attack, not away from it.`,
     `${k("KeyF")} drinks a potion. ${k("KeyB")} sips the flask, which refills for free back at the board.`,
     `Doors lock until a room is clear. The boss waits behind the red door. ${k("KeyT")} uses a Return Stone to leave with your loot.`,
-    `${k("KeyC")} opens your status: spend stat points there. Tips end with this gate. Good hunting.`,
+    `${w.padStyle ? k("Tab") : k("KeyC")} opens your status: spend stat points there. Tips end with this gate. Good hunting.`,
   ];
   return tips[Math.min(tips.length, seen) - 1] ?? null;
 }

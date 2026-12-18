@@ -8,7 +8,7 @@
  * other is on screen.
  */
 import { SKILLS } from "./config";
-import { boundKey, keyName } from "./profile";
+import { promptKey } from "./pad";
 import { isCaller, sfx, type World } from "./state";
 
 /** Seconds a hint stays on screen. */
@@ -27,7 +27,7 @@ export interface HintDef {
   old?: boolean;
 }
 
-const key = (w: World, action: string) => keyName(boundKey(w, action));
+const key = (w: World, action: string) => promptKey(w, action);
 
 /** The newest skill the hunter's level has opened, past the first. */
 function newestSkill(w: World): string | null {
@@ -44,7 +44,7 @@ export const HINTS: HintDef[] = [
   {
     id: "town",
     when: (w) => w.mode === "select" && !!w.town && !w.town.boardOpen,
-    text: (w) => `Welcome to Veyra. Walk up to a building and press ${key(w, "KeyE")} to go in. Tab opens the whole board from anywhere.`,
+    text: (w) => `Welcome to Veyra. Walk up to a building and press ${key(w, "KeyE")} to go in. ${w.padStyle ? key(w, "Tab") : "Tab"} opens the whole board from anywhere.`,
   },
   {
     id: "gate",
