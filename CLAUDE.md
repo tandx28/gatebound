@@ -58,6 +58,8 @@ Conventions that everything relies on:
   sets its own voice cap, pitch variation (zero for anything with a tune)
   and, for the biggest moments only, how far it ducks the music. A new
   skill id needs a recipe or a `SKILL_SOUND` entry; `sfx.test.ts` checks.
+  Busy combat sounds have `variants` (other takes, built differently),
+  played so the same take never sounds twice running.
 - Buttons: `src/game/ui.ts` returns rectangles with string ids such as
   `buy:3` or `echo:toggle:2`. `hud.ts` draws them; `hubAction` in
   `profile.ts` acts on the id. Layout lives in `ui.ts` so tests can check it.
@@ -208,9 +210,13 @@ src/game/bridge.ts      the simulation as plain data for other engines (Unreal):
 src/audio/              sfx.ts (effects), mixer.ts (buses, ducking, voice limits),
                         compose.ts + director.ts + music.ts (songs, cross-fades,
                         loop variations, the boss layer, the town theme),
+                        score.ts (gate pieces per room theme and rank tier, in
+                        A/B/build/breakdown sections and a calm bed; boss phases),
                         ambience.ts (the town's bed and footsteps, driven from
-                        main.ts by reading w.town), fakeAudio.ts (Web Audio
-                        stand-in for tests)
+                        main.ts by reading w.town), gateAmbience.ts (a quiet bed
+                        and random events per room theme in gates), voices.ts
+                        (enemy deaths and growls by family, read from the world),
+                        fakeAudio.ts (Web Audio stand-in for tests)
 public/models/          trimmed .glb files (CC0) and their LICENSE.txt
 public/                 favicon.svg, icon-512.png, og.jpg (social card), manifest,
                         robots.txt, sitemap.xml: absolute URLs point at the live site

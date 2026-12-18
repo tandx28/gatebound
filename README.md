@@ -103,8 +103,13 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
   Trials tab holds the Tower (an endless climb), the Time Trial (the tower
   against a clock) and the Boss Rush (every master at Rank S, timed).
 - Every key can be moved (System, or the pause menu: Controls).
-- Generated music with its own song per gate, cross-fading between scenes,
-  varying on each pass and adding war drums in boss fights; a plucked town
+- Generated music: each gate writes its own pieces for each kind of room
+  (crypt, cavern, shrine, hall, armoury, throne, entrance), with their own
+  mode, tempo, lead instrument and groove, moving through themes, builds and
+  breakdowns room by room, settling into a calm bed once a room is clear;
+  boss songs climb and quicken with each phase. Each room theme has a quiet
+  bed of its own (dripping water, far chains, wind, a low hum), and enemies
+  die and growl in their own family's voice; a plucked town
   theme (one of three a day) over a bed of crowd, fountain, birds and the
   smith's hammer; synthesised, layered sound effects through a compressed,
   limited mix.

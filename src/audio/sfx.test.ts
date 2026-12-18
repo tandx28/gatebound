@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SKILL_IDS, SKILL_SOUND } from "../game/config";
 import { clampLevel, duckLevel, MAX_VOICES, mergeDuck, variation, VoiceLimiter } from "./mixer";
 import { FakeContext } from "./fakeAudio";
-import { recipeOf, RECIPES, SOUND_IDS, Sfx } from "./sfx";
+import { pickVariant, recipeOf, RECIPES, SOUND_IDS, Sfx } from "./sfx";
 
 const GAME = new URL("../game/", import.meta.url);
 
@@ -227,5 +227,74 @@ describe("the town's sounds, rendered into a recording stand-in", () => {
     for (let i = 0; i < 20; i++) if (v.allow("step_town", i * 0.05, r.dur, { gap: r.gap!, max: r.max! })) started += 1;
     expect(started).toBeLessThanOrEqual(7);
     expect(started).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("takes: several builds of each combat sound, played in turn", () => {
+  type Take = (v: Parameters<(typeof RECIPES)["hit"]["play"]>[0]) => void;
+  function renderTake(take: Take): { ctx: FakeContext; level: number; shape: string } {
+    const ctx = new FakeContext();
+    const out = ctx.createGain();
+    take({ ctx: ctx as unknown as AudioContext, out: out as unknown as AudioNode, t: 0, noise: { duration: 1.5 } as AudioBuffer, p: 1 });
+    const level = ctx.gains().filter((g) => g !== out).reduce((s, g) => s + g.gain.peak(), 0);
+    // What the take is made of: its sources and their starting frequencies, not their random offsets.
+    const shape = ctx.nodes
+      .map((n) => {
+        const f = (n as unknown as { frequency?: { written: number[]; value: number } }).frequency;
+        return f ? `${n.kind}:${Math.round(f.written[0] ?? f.value)}` : n.kind;
+      })
+      .join(",");
+    return { ctx, level, shape };
+  }
+
+  it("never picks the same take twice running, and reaches every take", () => {
+    let rand = 0;
+    const r = () => (rand = (rand * 9301 + 49297) % 233280) / 233280;
+    for (const n of [2, 3, 4]) {
+      let last = -1;
+      const seen = new Set<number>();
+      for (let i = 0; i < 200; i++) {
+        const k = pickVariant(n, last, r);
+        expect(k).not.toBe(last);
+        expect(k).toBeGreaterThanOrEqual(0);
+        expect(k).toBeLessThan(n);
+        seen.add(k);
+        last = k;
+      }
+      expect(seen.size).toBe(n);
+    }
+    expect(pickVariant(1, 0, r)).toBe(0);
+  });
+
+  it("the busiest combat sounds and every enemy death have more than one take, each built differently", () => {
+    for (const id of ["swing", "hit", "crit", "kill", "block", "hurt", "dash", "shot", "kill_beast", "kill_brute", "kill_caster", "kill_brood"]) {
+      const takes = [RECIPES[id].play, ...(RECIPES[id].variants ?? [])];
+      expect(takes.length, id).toBeGreaterThanOrEqual(2);
+      const shapes = new Set(takes.map((t) => renderTake(t).shape));
+      expect(shapes.size, id).toBe(takes.length);
+    }
+  });
+
+  it("every take writes finite values, stops what it starts, and sits near its sound's first take", () => {
+    for (const id of SOUND_IDS) {
+      const first = renderTake(RECIPES[id].play).level;
+      for (const t of RECIPES[id].variants ?? []) {
+        const { ctx, level } = renderTake(t);
+        for (const v of ctx.allValues()) expect(Number.isFinite(v), id).toBe(true);
+        for (const s of ctx.sources()) expect(s.stopped!, id).toBeLessThanOrEqual(RECIPES[id].dur + 0.1);
+        // Within a factor of two of the first take, so no take jumps out of the mix.
+        expect(level, id).toBeLessThan(first * 2);
+        expect(level, id).toBeGreaterThan(first * 0.5);
+      }
+    }
+  });
+
+  it("kind voices never duck the music, are capped, and growls sit well under a hit", () => {
+    const hit = renderTake(RECIPES.hit.play).level;
+    for (const id of SOUND_IDS.filter((x) => x.startsWith("kill_") || x.startsWith("growl_"))) {
+      expect(RECIPES[id].duck, id).toBeUndefined();
+      expect(RECIPES[id].max ?? 4, id).toBeLessThanOrEqual(3);
+      if (id.startsWith("growl_")) expect(renderTake(RECIPES[id].play).level, id).toBeLessThan(hit * 0.5);
+    }
   });
 });
