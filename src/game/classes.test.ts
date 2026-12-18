@@ -7,7 +7,7 @@ import { TITLES } from "./items";
 import { classOpen, hubAction, newGamePlus, refreshDerived, rushOpen, slotOpen } from "./profile";
 import { parseSave, toSave } from "./save";
 import { HUB_TABS, hurtPlayer, visibleTabs, type HubTab } from "./state";
-import { hubButtons } from "./ui";
+import { hubButtons, hubHeadings } from "./ui";
 import { createWorld, enterArena, enterClock, enterRush, step, toSelect, type Enemy, type World } from "./world";
 
 class FakeControls implements Controls {
@@ -335,6 +335,34 @@ describe("the board at 1280 x 720", () => {
             expect(overlap, `${tab}: ${bs[i].id} overlaps ${bs[j].id}`).toBe(false);
           }
         }
+      }
+    }
+  });
+  it("the page row is a row of real tabs, clear of the sections above and the headings and content below", () => {
+    const w = createWorld(() => 0.5);
+    w.profile.introSeen = true;
+    w.profile.classUnlocked = true;
+    w.profile.hunterRank = "S";
+    w.player.prog.level = 60;
+    toSelect(w);
+    for (const tab of visibleTabs(w) as HubTab[]) {
+      w.tab = tab;
+      const bs = hubButtons(w);
+      const pages = bs.filter((b) => b.kind === "page");
+      if (pages.length === 0) continue;
+      const row = pages[0].rect;
+      // Big enough to find at a glance: 13 px text needs a box of at least 24.
+      expect(row.h, tab).toBeGreaterThanOrEqual(24);
+      expect(row.w, tab).toBeGreaterThanOrEqual(120);
+      expect(pages.filter((b) => b.on).map((b) => b.id), tab).toEqual([`tab:${tab}`]);
+      const sections = bs.filter((b) => b.kind === "tab");
+      for (const s of sections) expect(s.rect.y + s.rect.h, tab).toBeLessThan(row.y);
+      // Headings (12 px text above their baseline) and other buttons start below the row.
+      for (const h of hubHeadings(w)) expect(h.y - 12, `${tab}: ${h.text}`).toBeGreaterThan(row.y + row.h);
+      for (const b of bs) {
+        if (b.kind === "tab" || b.kind === "page") continue;
+        const clearX = b.rect.x >= pages[pages.length - 1].rect.x + row.w + 30 || b.rect.x + b.rect.w <= row.x - 30;
+        if (!clearX) expect(b.rect.y, `${tab}: ${b.id}`).toBeGreaterThan(row.y + row.h);
       }
     }
   });

@@ -51,7 +51,8 @@ export const BUILDINGS: Building[] = [
   { id: "merchant", name: "Wandering Merchant", tabs: [], x: 1580, y: 470, w: 160, h: 120, door: { x: 1580, y: 560 }, facing: Math.PI / 2 },
 ];
 
-export type PortalId = "gate" | "rift" | "tower" | "trials";
+/** The plaza has one portal now: every adventure is chosen on the board it opens. */
+export type PortalId = "gate";
 
 export interface Portal {
   id: PortalId;
@@ -62,13 +63,14 @@ export interface Portal {
   r: number;
 }
 
-/** The main gate portal sits in the plaza's centre; the others flank it. */
-export const PORTALS: Portal[] = [
-  { id: "gate", name: "Gate Portal", x: 1200, y: 700, r: 70 },
-  { id: "rift", name: "Daily Rift", x: 900, y: 1150, r: 55 },
-  { id: "tower", name: "Tower", x: 1500, y: 1150, r: 55 },
-  { id: "trials", name: "Trials", x: 1200, y: 1300, r: 55 },
-];
+/**
+ * One tall upright portal in the plaza's centre, its opening facing the
+ * spawn point. Walking into it opens the Adventure section, where every kind
+ * of gate is picked: rank gates, keys, the sealed gate on Gates; the Daily
+ * Rift, the Tower, the Time Trial, Boss Rush, the Margin and the training
+ * ground on Trials. `r` is the dais round its foot, the ring stepped into.
+ */
+export const PORTALS: Portal[] = [{ id: "gate", name: "Gate Portal", x: 1200, y: 700, r: 70 }];
 
 /** Solid round obstacles: the fountain and lantern posts. */
 export const TOWN_PROPS: { kind: "fountain" | "lantern" | "stall" | "tree"; x: number; y: number; r: number }[] = [

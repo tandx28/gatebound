@@ -236,15 +236,14 @@ describe("the way back to the margin", () => {
     expect(hubButtons(w).some((x) => x.id === "gate:margin")).toBe(true);
   });
 
-  it("is reachable from the Trials portal in the plaza, even below the tower's rank", () => {
+  it("is reachable through the plaza's portal, even below the tower's rank", () => {
     const w = plaza();
     w.profile.hunterRank = "E";
-    enterPortal(w, "trials");
-    expect(w.town!.boardOpen).toBe(false);
     w.profile.marginFound = true;
-    enterPortal(w, "trials");
+    enterPortal(w, "gate");
     expect(w.town!.boardOpen).toBe(true);
-    expect(w.tab).toBe("trials");
+    expect(w.tab).toBe("gates");
+    w.tab = "trials";
     expect(hubButtons(w).find((b) => b.id === "gate:margin")!.enabled).toBe(true);
   });
 

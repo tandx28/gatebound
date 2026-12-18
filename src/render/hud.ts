@@ -1014,19 +1014,39 @@ function drawTab(ctx: Ctx, b: Button, hover: boolean): void {
   ctx.fillText(fit(ctx, b.label, r.w - 8), r.x + r.w / 2, r.y + r.h / 2 + 5);
 }
 
-/** A page of the section on show: smaller and quieter than the sections, the current one underlined. */
+/**
+ * A page of the section on show: a framed tab, the current one lit gold and
+ * underlined, the others plainly readable. Smaller than a section's name and
+ * framed thin, so the section bar above still leads.
+ */
 function drawPage(ctx: Ctx, b: Button, hover: boolean): void {
   const r = b.rect;
-  ctx.textAlign = "center";
-  ctx.font = `${b.on ? "bold " : ""}11px ${FONT}`;
-  ctx.fillStyle = b.on ? TEXT : hover ? TEXT2 : MUTED;
-  const label = fit(ctx, b.label, r.w - 8);
-  ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 4);
-  if (b.on || hover) {
-    const tw = ctx.measureText(label).width;
-    ctx.fillStyle = b.on ? "rgba(255,216,74,0.7)" : "rgba(159,200,255,0.35)";
-    ctx.fillRect(r.x + r.w / 2 - tw / 2, r.y + r.h - 3, tw, 1);
+  ctx.fillStyle = b.on ? "rgba(255,216,74,0.11)" : hover ? "rgba(58,160,255,0.14)" : "rgba(12,22,42,0.78)";
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.strokeStyle = b.on ? "rgba(255,216,74,0.75)" : hover ? "rgba(159,200,255,0.75)" : "rgba(110,150,210,0.45)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  if (b.on) {
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(r.x + 1, r.y + r.h - 3, r.w - 2, 2);
   }
+  ctx.textAlign = "center";
+  ctx.font = `${b.on ? "bold " : ""}13px ${FONT}`;
+  ctx.fillStyle = b.on ? GOLD : hover ? TEXT : TEXT2;
+  ctx.fillText(fit(ctx, b.label, r.w - 12), r.x + r.w / 2, r.y + r.h / 2 + 4);
+}
+
+/** The keys that turn the pages, at either end of the page row: Z and X, or a pad's LT and RT. */
+function drawPageKeys(ctx: Ctx, w: World, pages: Button[]): void {
+  if (pages.length < 2) return;
+  const first = pages[0].rect;
+  const last = pages[pages.length - 1].rect;
+  const base = first.y + first.h / 2 + 4;
+  const back = padSays(w, "Z", "{LT}");
+  ctx.font = `bold 10px ${FONT}`;
+  const bw = Math.max(16, ctx.measureText(back).width + 8);
+  keycap(ctx, back, first.x - bw - 8, base, MUTED);
+  keycap(ctx, padSays(w, "X", "{RT}"), last.x + last.w + 8, base, MUTED);
 }
 
 /** A slot on the Equipment page's figure: what it is, then what is in it, named in its rarity's colour. */
@@ -1391,6 +1411,7 @@ function drawHub(ctx: Ctx, w: World): void {
   drawLoop(ctx, w, { panel, fit, bar, heading });
   drawHeatPanel(ctx, w, panel);
   for (const b of hubButtons(w)) drawButton(ctx, w, b);
+  drawPageKeys(ctx, w, hubButtons(w).filter((b) => b.kind === "page"));
 
   ctx.textAlign = "center";
   if (w.tab === "quests") drawQuests(ctx, w);
