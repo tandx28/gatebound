@@ -889,7 +889,7 @@ function drawGateCard(ctx: Ctx, w: World, b: Button, hover: boolean): void {
   const names = [...new Set(def.kinds.map((k) => KINDS[k].name))];
   ctx.fillText(fit(ctx, names.join(", "), r.w - 112), x, r.y + 70);
   ctx.fillStyle = over ? "#d77a80" : DIM;
-  ctx.fillText(over ? "above your level" : padSays(w, `key ${RANK_KEY[rank]}`, "press {A}"), x, r.y + r.h - 16);
+  ctx.fillText(over ? "above your level" : padSays(w, `key ${RANK_KEY[rank]}`, "{A}"), x, r.y + r.h - 16);
 }
 
 function drawButton(ctx: Ctx, w: World, b: Button): void {
@@ -1442,7 +1442,15 @@ function drawHub(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = "rgba(159,200,255,0.6)";
-  ctx.fillText(padSays(w, w.town ? "Q / E  section   ·   Z / X  page   ·   C  status   ·   ESC  close" : "Q / E  section   ·   Z / X  page   ·   C  status", "{LB} / {RB}  section   ·   {LT} / {RT}  page   ·   {Y}  status   ·   {B}  close"), VIEW_W / 2, VIEW_H - 10);
+  ctx.fillText(
+    padSays(
+      w,
+      w.town ? "Q / E  section   ·   Z / X  page   ·   C  status   ·   ESC  close" : "Q / E  section   ·   Z / X  page   ·   C  status",
+      "{LB} / {RB}  section   ·   {LT} / {RT}  page   ·   {Y}  status   ·   {B}  close",
+    ),
+    VIEW_W / 2,
+    VIEW_H - 10,
+  );
   // An item row pointed at shows its card, which names it in full; other cut rows their tooltip.
   if (!drawCompare(ctx, w)) drawTooltip(ctx);
 }

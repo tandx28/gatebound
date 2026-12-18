@@ -1996,7 +1996,7 @@ function stepStatus(w: World, input: Controls): void {
 
 /**
  * Gate board input. Dialogue comes first and blocks everything else.
- * Otherwise: click a button, press 1-3 on the gates tab, or Q/E to change tab.
+ * Otherwise: click a button, press 1-3 on the gates page, Q/E to change section or Z/X to change page.
  * In the plaza (w.town) the board is up only when opened; until then the
  * hunter walks it (town.ts).
  */

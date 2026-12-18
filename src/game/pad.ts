@@ -222,7 +222,7 @@ export const PAD_LAYOUT: [PadButton | "LS" | "RS", string][] = [
 ];
 
 /** The same for menus and the plaza, one line each. */
-export const PAD_MENU_HELP = ["MENUS: d-pad or stick moves, A picks, B backs out, LB/RB change section, LT/RT change page", "PLAZA: A talk or enter, X dash, Y status, RB last gate again"];
+export const PAD_MENU_HELP = ["MENUS: d-pad or stick moves, A picks, B backs out, LB/RB section, LT/RT page", "PLAZA: A talk or enter, X dash, Y status, RB last gate again"];
 
 /** The stick's own name in a style (the move and aim sticks are not buttons). */
 export function stickName(style: PadStyle, which: "LS" | "RS"): string {

@@ -125,30 +125,55 @@ describe("a controller in menus", () => {
     expect(w.menu).toBe("none");
   });
 
-  it("moves along the board's sections, changes section with LB/RB, and A presses the focused button", () => {
-    // The board's top row is its sections (Adventure, Hunter, Market...), each a tab-kind button.
+  it("moves along the board's sections, changes section with LB/RB and page with LT/RT, and A presses the focused button", () => {
+    // The board's top row is its sections now (Adventure, Hunter...); pages sit under them.
     const { w, c } = plaza();
     openBoard(w, "gates");
     tap(w, c);
     const tabs = menuButtons(w).filter((b) => b.tab);
-    const at = () => `section:${sectionOf(w.tab)}`;
+    const on = () => `section:${sectionOf(w.tab)}`;
     expect(w.padFocus.id).toBe("section:adventure");
     // Right moves to the next section; A opens it.
     tap(w, c, "NavRight");
     expect(w.padFocus.id).toBe(tabs[1].id);
     tap(w, c, "A");
-    expect(at()).toBe(tabs[1].id);
+    expect(on()).toBe(tabs[1].id);
     // RB turns to the next section and the focus goes with it.
     tap(w, c, "RB");
-    expect(at()).toBe(tabs[2].id);
+    expect(on()).toBe(tabs[2].id);
     tap(w, c);
     expect(w.padFocus.id).toBe(tabs[2].id);
     tap(w, c, "LB");
-    expect(at()).toBe(tabs[1].id);
+    expect(on()).toBe(tabs[1].id);
+    // RT and LT turn the pages inside the section.
+    const page = w.tab;
+    tap(w, c, "RT");
+    expect(w.tab).not.toBe(page);
+    expect(on()).toBe(tabs[1].id);
+    tap(w, c, "LT");
+    expect(w.tab).toBe(page);
     // B puts the board away over the plaza.
     tap(w, c, "B");
     expect(w.town!.boardOpen).toBe(false);
     expect(menuButtons(w)).toEqual([]);
+  });
+
+  it("reaches every slot of the paper doll and picks one with A", () => {
+    const { w, c } = plaza();
+    openBoard(w, "gear");
+    tap(w, c);
+    const seen = new Set<string>();
+    // Walk the screen with the d-pad: from the pages down into the doll, then round its four slots.
+    for (const dir of ["NavDown", "NavDown", "NavLeft", "NavDown", "NavRight", "NavUp"] as const) {
+      tap(w, c, dir);
+      seen.add(w.padFocus.id ?? "");
+      if (w.padFocus.id === "doll:armour" && w.dollSlot !== "armour") {
+        tap(w, c, "A");
+        expect(w.dollSlot).toBe("armour");
+      }
+    }
+    for (const slot of ["weapon", "weapon2", "armour", "accessory"]) expect(seen).toContain(`doll:${slot}`);
+    expect(w.dollSlot).toBe("armour");
   });
 
   it("starts a newly opened screen at its default, not where an old screen left it", () => {

@@ -70,7 +70,8 @@ Conventions that everything relies on:
   `profile.ts` acts on the id. Layout lives in `ui.ts` so tests can check it.
 - The board: `w.tab` is a page (a `HubTab`); pages are grouped into six
   sections (`SECTIONS` in state.ts: Adventure, Hunter, Echoes, Market,
-  Journal, System). Q/E change section, Z/X page; buildings open their page
+  Journal, System). Q/E change section, Z/X page (LB/RB, LT/RT on a pad);
+  buildings open their page
   (`BUILDING_TAB` in town.ts). Anything drawn only for the open board checks
   `boardShowing(w)` (ui.ts) so nothing survives closing it. In a gate, what
   is in force (heat, sealed, Nightmare) is a stack of small chips at the

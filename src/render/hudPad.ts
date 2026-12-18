@@ -72,6 +72,6 @@ export function drawPadLayout(ctx: Ctx, w: World): void {
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
   const g = GLYPHS[style];
-  const help = PAD_MENU_HELP.map((line) => line.replace(/\bA\b/, g.A).replace(/\bB\b/, g.B).replace(/\bX\b/, g.X).replace(/\bY\b/, g.Y).replace("LB/RB", `${g.LB}/${g.RB}`).replace(/\bRB\b/, g.RB));
+  const help = PAD_MENU_HELP.map((line) => line.replace(/\bA\b/, g.A).replace(/\bB\b/, g.B).replace(/\bX\b/, g.X).replace(/\bY\b/, g.Y).replace("LB/RB", `${g.LB}/${g.RB}`).replace("LT/RT", `${g.LT}/${g.RT}`).replace(/\bRB\b/, g.RB));
   help.forEach((line, i) => ctx.fillText(fit(ctx, line, p.w - 60), p.x + p.w / 2, top + half * rowH + 10 + i * 18));
 }

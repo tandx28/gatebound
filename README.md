@@ -169,7 +169,7 @@ shows this layout.
 | View, Menu | Status, pause |
 
 In menus the d-pad or left stick moves a frame between buttons, A presses,
-B backs out, LB/RB change tab; in a cutscene A moves on and holding B skips.
+B backs out, LB/RB change section and LT/RT page; in a cutscene A moves on and holding B skips.
 In the plaza A talks or enters, X dashes, Y opens status, View opens the
 board and RB goes back into the last gate.
 
