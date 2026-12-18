@@ -23,7 +23,7 @@ import {
   VIEW_W,
 } from "../game/config";
 import type { Rank } from "../game/config";
-import { isCaller, type World } from "../game/state";
+import { isCaller, type GateKind, type World } from "../game/state";
 import { LEAVABLE, NOTICES_SHOWN } from "../game/world";
 import { FURY, itemDef, itemName, MYTHICS, PERKS, POTION, POWERS, STONE, TITLES, ULTIMATES, WEAPONS, type Rarity } from "../game/items";
 import { glyph, promptKey } from "../game/pad";
@@ -1329,7 +1329,7 @@ function drawDialogue(ctx: Ctx, w: World): void {
 function drawHub(ctx: Ctx, w: World): void {
   const pr = w.profile;
   // Dark enough that the plaza behind is a backdrop, not a second picture to read.
-  ctx.fillStyle = "rgba(4,6,11,0.74)";
+  ctx.fillStyle = "rgba(4,6,11,0.84)";
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.textAlign = "center";
   ctx.font = `bold 26px ${FONT}`;
@@ -1909,7 +1909,7 @@ function drawEnd(ctx: Ctx, w: World): void {
   ctx.fillText(heading, VIEW_W / 2, top + 58);
   ctx.fillStyle = TEXT2;
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(`Rank ${w.rank}${w.sealed ? " sealed" : ""} gate   ·   level ${w.player.prog.level}`, VIEW_W / 2, top + 86);
+  ctx.fillText(`${endPlace(w)}   ·   level ${w.player.prog.level}`, VIEW_W / 2, top + 86);
   ctx.font = `15px ${FONT}`;
   lines.forEach((t, i) => {
     ctx.fillStyle = dead ? "#ffb0b4" : TEXT;
@@ -1917,7 +1917,22 @@ function drawEnd(ctx: Ctx, w: World): void {
   });
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(padSays(w, "Press Enter to return to the gate board", "Press {A} to return to the gate board"), VIEW_W / 2, top + h - 24);
+  ctx.fillText(padSays(w, "Press Enter to return to Veyra", "Press {A} to return to Veyra"), VIEW_W / 2, top + h - 24);
+}
+
+/** Where the run ended, by name: the margin and the trials are not "Rank S gates". */
+function endPlace(w: World): string {
+  const named: Partial<Record<GateKind, string>> = {
+    margin: "The Margin",
+    tower: `Tower, floor ${w.towerFloor}`,
+    clock: `Time trial, floor ${w.towerFloor}`,
+    rush: "Boss rush",
+    key: `Rank ${w.rank} key dungeon`,
+    penalty: "Penalty zone",
+    rite: "The rite",
+    break: `Rank ${w.rank} gate break`,
+  };
+  return named[w.gateKind] ?? `Rank ${w.rank}${w.sealed ? " sealed" : ""} gate`;
 }
 
 /**

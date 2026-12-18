@@ -37,6 +37,11 @@ export const BUILDING_TAB: Record<BuildingId, HubTab> = {
   merchant: "merchant",
 };
 
+/** What a closed door says, for a building whose page this hunter cannot use yet. */
+const LOCKED_DOOR: Partial<Record<BuildingId, string>> = {
+  echoyard: "The yard keeps the bound dead. It opens to hunters who walk the Caller's path.",
+};
+
 /** What each portal opens, whether it is open to this hunter, and what it says when it is not. */
 export const PORTAL_RULES: Record<PortalId, { tab: HubTab; open: (w: World) => boolean; locked: string }> = {
   gate: { tab: "gates", open: () => true, locked: "" },
@@ -187,7 +192,15 @@ export function boardAnchor(w: World): { x: number; y: number; reach: number } |
 
 /** E at a building's door: its board, at its own page. A building opened while another's board is up takes its place. */
 export function openBuilding(w: World, id: BuildingId): void {
-  if (!BUILDINGS.some((x) => x.id === id)) return;
+  const b = BUILDINGS.find((x) => x.id === id);
+  if (!b) return;
+  // A building whose page this hunter cannot use yet (the Echo Yard before the Caller's rite)
+  // says so at the door, rather than opening some other page.
+  if (!visibleTabs(w).includes(BUILDING_TAB[id])) {
+    w.notices.push({ title: b.name.toUpperCase(), body: LOCKED_DOOR[id] ?? "Closed to you for now.", life: 3 });
+    sfx(w, "deny");
+    return;
+  }
   openBoard(w, BUILDING_TAB[id], id);
   if (isTownTab(w.tab)) syncBounties(w);
 }

@@ -25,6 +25,8 @@ export interface HintDef {
    * existed: a save from then counts it as seen (see parseSave).
    */
   old?: boolean;
+  /** About one place (the plaza, the board): it goes as soon as the hunter leaves it, never following them into a gate. */
+  fleeting?: boolean;
 }
 
 const key = (w: World, action: string) => promptKey(w, action);
@@ -43,6 +45,7 @@ function newestSkill(w: World): string | null {
 export const HINTS: HintDef[] = [
   {
     id: "town",
+    fleeting: true,
     when: (w) => w.mode === "select" && !!w.town && !w.town.boardOpen,
     text: (w) => `Welcome to Veyra. Walk up to a building and press ${key(w, "KeyE")} to go in. ${w.padStyle ? key(w, "Tab") : "Tab"} opens the whole board from anywhere.`,
   },
@@ -78,11 +81,14 @@ export const HINTS: HintDef[] = [
   },
   {
     id: "bounty",
-    when: (w) => w.mode === "select" && w.profile.bounties.some((b) => !b.claimed),
+    fleeting: true,
+    // Not before the first gate: a new hunter's board should point at the E gate, nothing else.
+    when: (w) => w.mode === "select" && !w.profile.tips && w.profile.bounties.some((b) => !b.claimed),
     text: () => "Bounties: three a day and one a week, the same for every hunter. Finish one, then claim it at the Notice Board for Ledger Marks.",
   },
   {
     id: "heat",
+    fleeting: true,
     when: (w) => w.mode === "select" && w.tab === "gates" && !!w.town?.boardOpen && w.profile.gatesCleared >= 2,
     text: () => "Heat: the toggles under the gate cards make your next gate harder in one way each, and pay more for it. Your best heat per rank is kept.",
   },
@@ -105,6 +111,11 @@ function quiet(w: World): boolean {
 export function stepHints(w: World, dt: number): void {
   if (!quiet(w)) return;
   if (w.hint) {
+    const shown = w.hint.id;
+    if (HINTS.some((h) => h.id === shown && h.fleeting && w.mode !== "select")) {
+      w.hint = null;
+      return;
+    }
     w.hint.t -= dt;
     if (w.hint.t <= 0) w.hint = null;
     return;

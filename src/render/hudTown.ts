@@ -226,8 +226,17 @@ function drawTownHelp(ctx: Ctx, w: World): void {
     return kw + 6 + ctx.measureText(label).width;
   });
   const gap = 28;
-  let x = VIEW_W / 2 - (widths.reduce((a, b) => a + b, 0) + gap * (parts.length - 1)) / 2;
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+  let x = VIEW_W / 2 - total / 2;
   const y = VIEW_H - 16;
+  // A soft dark band, so the line stays readable over a portal's bright rim.
+  const band = ctx.createLinearGradient(x - 40, 0, x + total + 40, 0);
+  band.addColorStop(0, "rgba(4,6,11,0)");
+  band.addColorStop(0.12, "rgba(4,6,11,0.62)");
+  band.addColorStop(0.88, "rgba(4,6,11,0.62)");
+  band.addColorStop(1, "rgba(4,6,11,0)");
+  ctx.fillStyle = band;
+  ctx.fillRect(x - 40, y - 15, total + 80, 24);
   parts.forEach(([key, label], i) => {
     const kw = keycap(ctx, key, x, y, TEXT2);
     ctx.textAlign = "left";

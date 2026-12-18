@@ -7,7 +7,7 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_SPAWN } from "./hub";
 import { applySave, parseSave, toSave } from "./save";
 import type { World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
-import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
+import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, openBuilding, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
 import { makeItem } from "./items";
 import { previewWeapon } from "./ui";
 import { createWorld, enterGate, step, toSelect } from "./world";
@@ -69,6 +69,19 @@ describe("the plaza between gates", () => {
     expect(Math.hypot(w.player.x - g.x, w.player.y - g.y)).toBeGreaterThan(g.r);
     enterGate(w, "E");
     expect(w.town).toBeNull();
+  });
+
+  it("a door this hunter cannot use yet says so, and never opens some other page", () => {
+    const { w } = plaza();
+    w.profile.classUnlocked = false;
+    openBuilding(w, "echoyard");
+    expect(w.town!.boardOpen).toBe(false);
+    expect(w.notices.at(-1)?.title).toBe("ECHO YARD");
+    w.profile.classUnlocked = true;
+    w.profile.cls = "echo";
+    openBuilding(w, "echoyard");
+    expect(w.town!.boardOpen).toBe(true);
+    expect(w.tab).toBe("echoes");
   });
 
   it("starts at the spawn point after the title screen, and the bridge-free world starts without one", () => {

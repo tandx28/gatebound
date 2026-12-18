@@ -8,7 +8,7 @@ import { MAIN } from "./quests";
 import { refreshDerived, settleClear } from "./profile";
 import { addCrit, CRIT_CAP, CRIT_OVERFLOW, derive } from "./stats";
 import type { World } from "./state";
-import { bagView, hoveredItem, hubButtons, previewItem, PREVIEW, PREVIEW_VIEW, previewWeapon } from "./ui";
+import { bagView, hoveredItem, hubButtons, hubHeadings, previewItem, PREVIEW, PREVIEW_VIEW, previewWeapon } from "./ui";
 import { hubAction, ultimateOf } from "./profile";
 import { createWorld, enterGate, enterKeyGate, enterPractice, step } from "./world";
 
@@ -116,6 +116,59 @@ describe("the weapon preview", () => {
     expect(previewWeapon(w)).toBe(w.profile.equipped.weapon);
     w.tab = "skills";
     expect(previewWeapon(w)).toBeNull();
+  });
+
+  it("on the paper doll a weapon goes into the hand picked on the figure", () => {
+    const w = createWorld(seeded(4));
+    w.mode = "select";
+    w.tab = "gear";
+    const a = makeItem("militia_sword", []);
+    const b = makeItem("short_bow", []);
+    const c = makeItem("iron_fang", []);
+    w.profile.equipped = { weapon: a, weapon2: b };
+    w.profile.activeWeapon = 0;
+    w.profile.inventory = [c];
+    w.dollSlot = "weapon2";
+    hubAction(w, `equip:${c}`);
+    expect(w.profile.equipped.weapon2).toBe(c);
+    expect(w.profile.equipped.weapon).toBe(a);
+    expect(w.profile.inventory).toEqual([b]);
+    // An off hand filled while the main hand is empty is held.
+    w.profile.equipped = {};
+    w.profile.inventory = [a];
+    hubAction(w, `equip:${a}`);
+    expect(w.profile.equipped.weapon2).toBe(a);
+    expect(w.profile.activeWeapon).toBe(1);
+  });
+
+  it("turning the bag's page or filter puts the preview back on the weapon in hand", () => {
+    const w = createWorld(seeded(4));
+    w.mode = "select";
+    w.tab = "gear";
+    w.profile.equipped.weapon = makeItem("militia_sword", []);
+    w.profile.inventory = Object.keys(ITEMS).filter((id) => ITEMS[id].weapon).map((id) => makeItem(id, []));
+    w.hoverItem = w.profile.inventory[0];
+    expect(previewItem(w)).toBe(w.profile.inventory[0]);
+    hubAction(w, "page:+");
+    expect(previewItem(w)).toBe(w.profile.equipped.weapon);
+    w.hoverItem = w.profile.inventory[1];
+    hubAction(w, "bag:sort");
+    expect(previewItem(w)).toBe(w.profile.equipped.weapon);
+  });
+
+  it("the Equipment page's heading ends before the TAKE OFF button, with a full bag", () => {
+    const w = createWorld(seeded(4));
+    w.mode = "select";
+    w.tab = "gear";
+    w.profile.inventory = Object.keys(ITEMS).map((id) => makeItem(id, []));
+    for (const slot of ["weapon", "weapon2", "armour", "accessory"] as const) {
+      w.dollSlot = slot;
+      const off = hubButtons(w).find((b) => b.id.startsWith("unequip:"))!;
+      for (const h of hubHeadings(w).filter((x) => Math.abs(x.y - off.rect.y - off.rect.h / 2) < 20 && x.x < off.rect.x)) {
+        // Bold 12 px monospace is about 7.3 px a character; the heading's bar adds 8.
+        expect(h.x + 8 + h.text.length * 7.3, h.text).toBeLessThan(off.rect.x - 6);
+      }
+    }
   });
 
   it("its box sits clear of every button on the shop and gear tabs, inside the view", () => {

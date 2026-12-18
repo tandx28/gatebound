@@ -428,7 +428,8 @@ export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean; dungeo
   const dungeon = opts.dungeon ?? generateDungeon(rank, w.rng);
   const pr = w.profile;
   // Luck alone could hide sealed gates for ever, so the sixth gate without one always is.
-  const sealed = opts.sealed ?? (w.rng() < SEALED.chance || pr.sealedPity >= SEALED.pity - 1);
+  // The first gate (its tips still showing) is never sealed: a new hunter must be able to walk out.
+  const sealed = opts.sealed ?? ((w.rng() < SEALED.chance || pr.sealedPity >= SEALED.pity - 1) && !pr.tips);
   if (sealed) pr.sealedPity = 0;
   else if (opts.sealed === undefined) pr.sealedPity += 1;
   beginGate(w, rank, dungeon, "normal", sealed);

@@ -243,6 +243,20 @@ describe("settling a gate", () => {
     expect(w.player.prog.level).toBe(1);
   });
 
+  it("the death screen lists only what was lost, never a row of zeros", () => {
+    const w = arena();
+    w.profile.gold = 0;
+    w.player.prog.xp = 0;
+    settleDeath(w);
+    expect(w.run.summary).toEqual(["Nothing lost: you carried nothing out."]);
+    const v = arena();
+    v.profile.gold = 100;
+    v.player.prog.xp = 0;
+    v.run.gold = 30;
+    settleDeath(v);
+    expect(v.run.summary).toEqual(["Gate loot lost: 30 gold", `-${100 * DEATH.goldLoss} gold`]);
+  });
+
   it("death never takes experience below zero or a level away", () => {
     const w = arena();
     grantXp(w, xpToNext(1));
@@ -262,7 +276,7 @@ describe("settling a gate", () => {
     run(w, c, 9);
     expect(w.mode).toBe("dead");
     expect(w.profile.gold).toBe(80);
-    expect(w.run.summary.length).toBe(3);
+    expect(w.run.summary).toEqual(["-20 gold"]);
   });
 
   it("killing the Stone Warden drops its item and earns its title", () => {

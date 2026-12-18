@@ -176,6 +176,8 @@ describe("sealed gates", () => {
     let sealed = 0;
     for (let seed = 1; seed <= 400; seed++) {
       const w = createWorld(seeded(seed));
+      // A veteran: a new hunter's first gate is never sealed.
+      w.profile.tips = false;
       enterGate(w, "E");
       if (w.sealed) sealed += 1;
     }

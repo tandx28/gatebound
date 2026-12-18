@@ -1046,11 +1046,11 @@ export function settleDeath(w: World): void {
   pr.gold -= gold;
   prog.xp -= xp;
   const lost = run.items.length + run.keys;
-  run.summary = [
-    `Gate loot lost: ${run.gold} gold${lost ? `, ${lost} item${lost > 1 ? "s" : ""}` : ""}`,
-    `-${gold} gold`,
-    `-${xp} experience`,
-  ];
+  // Only what was really lost: a row of zeros reads like an error.
+  const n = (v: number) => v.toLocaleString("en-US");
+  const carried = [run.gold ? `${n(run.gold)} gold` : "", lost ? `${lost} item${lost > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+  run.summary = [carried ? `Gate loot lost: ${carried}` : "", gold ? `-${n(gold)} gold` : "", xp ? `-${n(xp)} experience` : ""].filter(Boolean);
+  if (run.summary.length === 0) run.summary.push("Nothing lost: you carried nothing out.");
   run.gold = 0;
   run.items = [];
   run.keys = 0;
@@ -1329,6 +1329,8 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       if (arg !== "+" && arg !== "-") return null;
       // Never past the last page, so one click back always moves.
       w.invPage = Math.max(0, Math.min(bagPage(w).pages - 1, w.invPage + (arg === "+" ? 1 : -1)));
+      // The row pointed at is gone from view: the preview goes back to the weapon in hand.
+      w.hoverItem = null;
       return null;
     case "ultpick": {
       // Step Y to the next ultimate among the worn mythics.
@@ -1348,6 +1350,7 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       else if (arg === "sort") w.bagSort = next(BAG_SORTS, w.bagSort);
       else return null;
       w.invPage = 0;
+      w.hoverItem = null;
       sfx(w, "click");
       return null;
     }
@@ -1417,6 +1420,7 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       if (i < 0 || sellValue(pr.inventory[i]) <= 0) return null;
       const [gone] = pr.inventory.splice(i, 1);
       pr.gold += sellValue(gone);
+      w.hoverItem = null;
       break;
     }
     case "equip": {
@@ -1426,12 +1430,18 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       // A weapon fills the first empty weapon slot; with both full it replaces the one in hand.
       let slot: EquipSlot = def.slot;
       if (def.slot === "weapon") {
-        slot = !pr.equipped.weapon ? "weapon" : !pr.equipped.weapon2 ? "weapon2" : pr.activeWeapon === 1 ? "weapon2" : "weapon";
+        // On the paper doll, the hand picked on the figure is the one that takes it.
+        const picked = w.tab === "gear" && (w.dollSlot === "weapon" || w.dollSlot === "weapon2") ? w.dollSlot : null;
+        slot = picked ?? (!pr.equipped.weapon ? "weapon" : !pr.equipped.weapon2 ? "weapon2" : pr.activeWeapon === 1 ? "weapon2" : "weapon");
       }
       const [worn] = pr.inventory.splice(i, 1);
       const old = pr.equipped[slot];
       if (old) pr.inventory.push(old);
       pr.equipped[slot] = worn;
+      // The rows have moved: the preview shows what was just put on, not the row that slid under the pointer.
+      w.hoverItem = worn;
+      // A weapon put in the off hand while the main hand is empty is the one held.
+      if (slot === "weapon2" && !pr.equipped.weapon) pr.activeWeapon = 1;
       refreshDerived(w);
       break;
     }

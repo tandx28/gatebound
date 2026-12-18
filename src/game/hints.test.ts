@@ -124,8 +124,26 @@ describe("one-time hints", () => {
     stepHints(w, STEP);
     expect(w.hint).toBeNull();
     w.profile.bounties = [bounty("a", 0, 3)];
+    // Not before the first gate is over: the new hunter's board points at the E gate alone.
+    w.profile.tips = true;
+    stepHints(w, STEP);
+    expect(w.hint).toBeNull();
+    w.profile.tips = false;
     stepHints(w, STEP);
     expect((w.hint as World["hint"])?.id).toBe("bounty");
+  });
+
+  it("a hint about the board or the plaza never follows the hunter into a gate", () => {
+    const w = createWorld(seeded(3));
+    w.mode = "select";
+    w.hint = { id: "heat", text: "Heat", t: 8 };
+    w.mode = "gate";
+    stepHints(w, STEP);
+    expect(w.hint).toBeNull();
+    // One about the hunter itself stays.
+    w.hint = { id: "points", text: "Points", t: 8 };
+    stepHints(w, STEP);
+    expect(w.hint).not.toBeNull();
   });
 
   it("every hint has a distinct id and short words", () => {

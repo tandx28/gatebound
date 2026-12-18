@@ -496,7 +496,7 @@ export function hubHeadings(w: World): { x: number; y: number; text: string }[] 
   }
   if (w.tab === "gear") {
     const fit = bagView(w).length;
-    return [{ x: RIGHT, y, text: `${SLOT_NAMES[w.dollSlot]}   ·   ${fit === 0 ? "nothing" : fit} in your bag fit${view.pages > 1 ? `   ·   page ${view.page + 1} of ${view.pages}` : ""}` }];
+    return [{ x: RIGHT, y, text: `${SLOT_NAMES[w.dollSlot]}   ·   ${fit === 0 ? "nothing" : fit} fit${view.pages > 1 ? `   ·   page ${view.page + 1} of ${view.pages}` : ""}` }];
   }
   if (w.tab === "hunter") {
     return [

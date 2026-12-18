@@ -393,7 +393,10 @@ export function itemName(owned: string): string {
   const def = itemDef(owned);
   if (!def) return owned;
   const perks = perksOf(owned);
-  return perks.length ? `${PERKS[perks[0]].prefix} ${def.name}` : def.name;
+  if (!perks.length) return def.name;
+  const prefix = PERKS[perks[0]].prefix;
+  // "The Blank Quill" with a chain perk is "The Storm Blank Quill", never "Storm The Blank Quill".
+  return def.name.startsWith("The ") ? `The ${prefix} ${def.name.slice(4)}` : `${prefix} ${def.name}`;
 }
 
 /** The tier shown to the player: boss items read as "unique". */

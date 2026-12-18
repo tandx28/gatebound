@@ -62,6 +62,8 @@ function withSkill(w: World, id: (typeof SKILL_IDS)[number]): void {
 describe("sealed gates", () => {
   it("the sixth gate in a row without one is always sealed, and the count starts again", () => {
     const w = createWorld(() => 0.99);
+    // Past the first gate, which is never sealed.
+    w.profile.tips = false;
     for (let i = 0; i < SEALED.pity - 1; i++) {
       enterGate(w, "E");
       expect(w.sealed, `gate ${i + 1}`).toBe(false);
@@ -71,6 +73,16 @@ describe("sealed gates", () => {
     expect(w.profile.sealedPity).toBe(0);
     enterGate(w, "E");
     expect(w.sealed).toBe(false);
+  });
+
+  it("never seals a new hunter's first gate, even when the roll says so", () => {
+    const w = createWorld(seeded(1));
+    w.profile.tips = true;
+    const dungeon = generateDungeon("E", seeded(2));
+    w.rng = () => 0;
+    enterGate(w, "E", { dungeon });
+    expect(w.sealed).toBe(false);
+    expect(w.cutscene).toBeNull();
   });
 
   it("each day puts one on the board, no more than a rank above the hunter, until it is cleared", () => {
