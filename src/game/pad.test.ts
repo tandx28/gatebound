@@ -5,7 +5,7 @@ import { STEP } from "./config";
 import { startCutscene, SKIP_HOLD } from "./cutscenes";
 import { currentFocus, defaultFocus, menuButtons, nextFocus, type Focusable } from "./focus";
 import { padAim, padContext, padControls, PAD_MAP, promptKey } from "./pad";
-import type { World } from "./state";
+import { sectionOf, type World } from "./state";
 import { openBoard } from "./town";
 import { createWorld, enterGate, step, toSelect } from "./world";
 
@@ -125,24 +125,26 @@ describe("a controller in menus", () => {
     expect(w.menu).toBe("none");
   });
 
-  it("moves along the board's tabs, changes tab with LB/RB, and A presses the focused button", () => {
+  it("moves along the board's sections, changes section with LB/RB, and A presses the focused button", () => {
+    // The board's top row is its sections (Adventure, Hunter, Market...), each a tab-kind button.
     const { w, c } = plaza();
     openBoard(w, "gates");
     tap(w, c);
     const tabs = menuButtons(w).filter((b) => b.tab);
-    expect(w.padFocus.id).toBe("tab:gates");
-    // Right moves to the next tab; A opens it.
+    const at = () => `section:${sectionOf(w.tab)}`;
+    expect(w.padFocus.id).toBe("section:adventure");
+    // Right moves to the next section; A opens it.
     tap(w, c, "NavRight");
     expect(w.padFocus.id).toBe(tabs[1].id);
     tap(w, c, "A");
-    expect(`tab:${w.tab}`).toBe(tabs[1].id);
-    // RB turns to the next tab and the focus goes with it.
+    expect(at()).toBe(tabs[1].id);
+    // RB turns to the next section and the focus goes with it.
     tap(w, c, "RB");
-    expect(`tab:${w.tab}`).toBe(tabs[2].id);
+    expect(at()).toBe(tabs[2].id);
     tap(w, c);
     expect(w.padFocus.id).toBe(tabs[2].id);
     tap(w, c, "LB");
-    expect(`tab:${w.tab}`).toBe(tabs[1].id);
+    expect(at()).toBe(tabs[1].id);
     // B puts the board away over the plaza.
     tap(w, c, "B");
     expect(w.town!.boardOpen).toBe(false);
