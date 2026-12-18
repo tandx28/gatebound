@@ -7,7 +7,9 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_SPAWN } from "./hub";
 import { applySave, parseSave, toSave } from "./save";
 import type { World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
-import { besidePortal, chapterOf, enterTown, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
+import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
+import { makeItem } from "./items";
+import { previewWeapon } from "./ui";
 import { createWorld, enterGate, step, toSelect } from "./world";
 
 class FakeControls implements Controls {
@@ -213,6 +215,38 @@ describe("the plaza between gates", () => {
     expect(w.menu).toBe("status");
   });
 
+  it("the shop's turning weapon is drawn only while the board is open on it", () => {
+    const { w, c } = plaza();
+    w.profile.equipped.weapon = makeItem("militia_sword", []);
+    const shopOpen = () => {
+      openBoard(w, "shop");
+      expect(previewWeapon(w)).toBe(w.profile.equipped.weapon);
+    };
+    // Each way the board can close takes the preview with it.
+    shopOpen();
+    c.press("Escape");
+    step(w, c, STEP);
+    expect(w.town!.boardOpen).toBe(false);
+    expect(w.tab).toBe("shop");
+    expect(previewWeapon(w)).toBeNull();
+    shopOpen();
+    c.press("Tab");
+    step(w, c, STEP);
+    expect(previewWeapon(w)).toBeNull();
+    shopOpen();
+    closeBoard(w);
+    expect(previewWeapon(w)).toBeNull();
+    // Left on the shop tab, a fresh arrival in the plaza shows none either.
+    w.tab = "gear";
+    enterTown(w);
+    w.town!.boardOpen = false;
+    expect(previewWeapon(w)).toBeNull();
+    // Nor while a scene plays over an open board.
+    shopOpen();
+    w.cutscene = { id: "town_intro", beat: 0, t: 0, hold: 0, flash: 0 } as never;
+    expect(previewWeapon(w)).toBeNull();
+  });
+
   it("the board's keys only work with the board open", () => {
     const { w, c } = plaza();
     c.press("Digit1");
@@ -380,6 +414,25 @@ describe("the plaza's first-visit scene", () => {
     expect(seenScenes(w.profile)).not.toContain("town_intro");
     w.profile.scenesSeen.push("town_intro");
     expect(seenScenes(w.profile)).toContain("town_intro");
+  });
+
+  it("keeps everyone in clear view: nothing solid stands between an actor and the camera", () => {
+    // The camera looks north from the south, so anything a little south of an
+    // actor (larger y) and overlapping it sideways hides it.
+    const solids = [
+      ...BUILDINGS.map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h / 2, y1: b.y + b.h / 2 })),
+      ...TOWN_PROPS.map((p) => ({ x0: p.x - p.r, x1: p.x + p.r, y0: p.y - p.r, y1: p.y + p.r })),
+    ];
+    const points: [number, number][] = [];
+    for (const beat of CUTSCENES.town_intro.beats) for (const cue of beat.cues ?? []) for (const pt of [cue.at, cue.to]) if (pt) points.push(pt);
+    expect(points.length).toBeGreaterThan(3);
+    for (const [x, y] of points) {
+      for (const s of solids) {
+        const sideways = x > s.x0 - 30 && x < s.x1 + 30;
+        const inFront = s.y1 > y - 40 && s.y0 < y + 260;
+        expect(sideways && inFront, `actor at ${x},${y} hidden by ${JSON.stringify(s)}`).toBe(false);
+      }
+    }
   });
 
   it("plays once, on the first visit after the first gate, and can be skipped", () => {

@@ -120,25 +120,44 @@ export const CITY_PIECES = [
 /** Who stands in for Mara and Dov before the models arrive. */
 const STAND_IN = { mara: "pyro", dov: "brute" } as const;
 
-/** Where the extra stalls of a growing city stand: in the market lane behind the plaza's north edge. */
+/**
+ * Where the extra stalls of a growing city stand: in the market lane behind
+ * the plaza's north edge. Only two, from Rank C: the square stays open and calm.
+ */
 const LANE_STALLS: [number, number][] = [
   [380, -95],
   [1820, -95],
-  [590, -95],
-  [2030, -95],
-  [170, -95],
-  [2240, -95],
 ];
 
-/** Bunting strung between lanterns and trees: one more string each rank. */
-const BUNTING: [number, number, number, number][] = [
-  [700, 700, 1700, 700],
-  [700, 1100, 1700, 1100],
-  [700, 700, 1000, 380],
-  [1700, 700, 1400, 380],
-  [700, 700, 700, 1100],
-  [1700, 700, 1700, 1100],
-];
+/** The rank from which the lane stalls appear. */
+const LANE_STALL_RANK = 2;
+
+/** One string of bunting, between the two trees before the Association, clear of the open square. */
+const BUNTING: [number, number, number, number] = [1000, 380, 1400, 380];
+
+/**
+ * How brightly the town's lit materials glow. Kept low and steady: the plaza
+ * is a quiet evening, and glow is saved for what the player must notice.
+ */
+const GLOW = {
+  window: 0.6,
+  glass: 0.15,
+  accent: 0.55,
+  /** The echo yard's violet: for a Caller, and barely at all for anyone else. */
+  violetCaller: 0.7,
+  violetOther: 0.25,
+  forge: 0.6,
+  water: 0.18,
+  /** The Association's seal and plaque. */
+  sign: 0.3,
+  plaque: 0.12,
+};
+
+/** How near a passer-by may come to anyone acting in a scene in the plaza before it steps out of view. */
+const CAST_CLEARANCE = 90;
+
+/** The fountain's spray: droplets in a soft arc from its top. */
+const SPRAY = 90;
 
 /** The plaza's cobbles: rounded stones in rows, each its own warm grey, grit between. */
 function cobbles(): THREE.CanvasTexture {
@@ -292,7 +311,10 @@ const SMOKE_FRAGMENT = /* glsl */ `
 
 const MAX_SMOKE = 420;
 const PUFFS = 14;
-const MOTES = 140;
+/** Fireflies and a few embers: enough to feel alive, few enough to stay calm. */
+const MOTES = 48;
+/** The lamps' lent lights, scaled down so the plaza glows warm without glare. */
+const LAMP_SCALE = 0.7;
 
 interface Person {
   key: string;
@@ -314,6 +336,10 @@ export class TownView {
   private portals: { id: PortalId; mat: THREE.ShaderMaterial }[] = [];
   private beam: THREE.ShaderMaterial | null = null;
   private smokeAt: THREE.Vector3[] = [];
+  /** Where each fountain's water leaves its top, and the droplets in flight. */
+  private spoutAt: THREE.Vector3[] = [];
+  private spray: THREE.Points | null = null;
+  private drops: { x: number; y: number; z: number; vx: number; vy: number; vz: number; from: number }[] = [];
   private smoke: THREE.Points | null = null;
   private puffs: { x: number; y: number; z: number; age: number; life: number; vx: number; vz: number; size: number }[] = [];
   private motes: THREE.Points | null = null;
@@ -463,7 +489,8 @@ export class TownView {
       const fade = 1 - THREE.MathUtils.smoothstep(n.d, 650, 1050);
       light.position.set(n.l.x, n.l.y, n.l.z);
       light.color.setHex(n.l.color);
-      light.intensity = n.l.base * fade * (0.84 + 0.1 * Math.sin(clock * 9 + n.l.phase) + 0.06 * Math.sin(clock * 23 + n.l.phase * 3));
+      // Lamps breathe a little rather than flicker: a calm evening.
+      light.intensity = n.l.base * LAMP_SCALE * fade * (0.94 + 0.06 * Math.sin(clock * 1.3 + n.l.phase));
     });
   }
 
@@ -486,12 +513,12 @@ export class TownView {
     return {
       paint: this.material("paint", std({ roughness: 0.9 })),
       metal: this.material("metal", std({ roughness: 0.45, metalness: 0.7 })),
-      glass: this.material("glass", std({ roughness: 0.2, emissive: 0xffb070, emissiveIntensity: 0.35 })),
-      window: this.material("window", std({ roughness: 0.5, emissive: 0xffa040, emissiveIntensity: 1.5 })),
-      accent: this.material("accent", std({ roughness: 0.4, emissive: 0x5ee6ff, emissiveIntensity: 1.4 })),
-      violet: this.material("violet", std({ roughness: 0.4, emissive: 0x8a6cff, emissiveIntensity: 1.3 })),
-      forge: this.material("forge", std({ roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: 1.0 })),
-      water: this.material("water", std({ color: 0x8ab8d0, roughness: 0.08, metalness: 0.3, emissive: 0x1a4a6a, emissiveIntensity: 0.3 })),
+      glass: this.material("glass", std({ roughness: 0.2, emissive: 0xffb070, emissiveIntensity: GLOW.glass })),
+      window: this.material("window", std({ roughness: 0.5, emissive: 0xffa040, emissiveIntensity: GLOW.window })),
+      accent: this.material("accent", std({ roughness: 0.4, emissive: 0x5ee6ff, emissiveIntensity: GLOW.accent })),
+      violet: this.material("violet", std({ roughness: 0.4, emissive: 0x8a6cff, emissiveIntensity: GLOW.violetOther })),
+      forge: this.material("forge", std({ roughness: 0.8, emissive: 0xff5a1a, emissiveIntensity: GLOW.forge })),
+      water: this.material("water", std({ color: 0x8ab8d0, roughness: 0.08, metalness: 0.3, emissive: 0x1a4a6a, emissiveIntensity: GLOW.water })),
     };
   }
 
@@ -508,6 +535,7 @@ export class TownView {
       const n = o.name;
       if (n.startsWith("flame") && flames) this.addFlame(o, n.includes("blue"), scale);
       else if (n.startsWith("smoke")) this.smokeAt.push(o.getWorldPosition(new THREE.Vector3()));
+      else if (n.startsWith("spout")) this.spoutAt.push(o.getWorldPosition(new THREE.Vector3()));
       else if (n.startsWith("ledger")) {
         const at = o.getWorldPosition(new THREE.Vector3());
         this.lamps.push({ x: at.x, y: at.y, z: at.z, color: 0x5ee6ff, base: 18000, phase: 0 });
@@ -550,12 +578,13 @@ export class TownView {
       if (!this.piece(name, p.x, p.y, p.kind === "stall" ? 0 : rng() * 6, scale)) this.root.add(this.standIn(p.r * 1.4, p.r * 1.4, p.kind === "lantern" ? 100 : 60, p.x, p.y, 0x6a5a48));
     });
     for (const p of PORTALS) this.portal(p.id, p.x, p.y, p.r);
-    // A growing city: more stalls in the market lane, more bunting, as the hunter climbs.
-    for (let i = 0; i <= rank && i < LANE_STALLS.length; i++) this.piece(`stall_${i % 2}`, LANE_STALLS[i][0], LANE_STALLS[i][1], 0);
-    for (let i = 0; i <= rank && i < BUNTING.length; i++) this.bunting(...BUNTING[i], i);
+    // A growing city: a couple of stalls open in the market lane once the hunter is known.
+    if (rank >= LANE_STALL_RANK) LANE_STALLS.forEach(([x, y], i) => this.piece(`stall_${i % 2}`, x, y, 0));
+    this.bunting(...BUNTING, 0);
     this.ring();
     this.makeSmoke();
     this.makeMotes();
+    this.makeSpray();
   }
 
   /** A plain block with a darker roof, standing in for a model not yet loaded. */
@@ -681,12 +710,12 @@ export class TownView {
     this.textures.push(letter, plaque);
     made.traverse((o) => {
       if (o.name.startsWith("sign")) {
-        const m = new THREE.Mesh(new THREE.CircleGeometry(2.1, 32), new THREE.MeshStandardMaterial({ map: letter, emissive: 0xffffff, emissiveMap: letter, emissiveIntensity: 0.55, roughness: 0.5 }));
+        const m = new THREE.Mesh(new THREE.CircleGeometry(2.1, 32), new THREE.MeshStandardMaterial({ map: letter, emissive: 0xffffff, emissiveMap: letter, emissiveIntensity: GLOW.sign, roughness: 0.5 }));
         m.rotation.x = 0;
         o.add(m);
       }
       if (o.name.startsWith("plaque")) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 1.6), new THREE.MeshStandardMaterial({ map: plaque, roughness: 0.6, emissive: 0xffffff, emissiveMap: plaque, emissiveIntensity: 0.25 }));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 1.6), new THREE.MeshStandardMaterial({ map: plaque, roughness: 0.6, emissive: 0xffffff, emissiveMap: plaque, emissiveIntensity: GLOW.plaque }));
         m.position.z = 0.05;
         o.add(m);
       }
@@ -776,7 +805,7 @@ export class TownView {
           uniform float time; varying vec2 vUv;
           void main() {
             float a = (1.0 - vUv.y) * (1.0 - vUv.y) * (0.6 + 0.4 * sin(vUv.x * 37.7 + time * 1.5 - vUv.y * 6.0));
-            gl_FragColor = vec4(vec3(0.35, 0.8, 1.0) * a * 0.14, 1.0);
+            gl_FragColor = vec4(vec3(0.35, 0.8, 1.0) * a * 0.07, 1.0);
           }`,
         transparent: true,
         depthWrite: false,
@@ -792,7 +821,8 @@ export class TownView {
   /** Little flags on a sagging string between two posts, high over the plaza. */
   private bunting(ax: number, ay: number, bx: number, by: number, seed: number): void {
     const n = Math.max(6, Math.round(Math.hypot(bx - ax, by - ay) / 28));
-    const hues = [0xc83a30, 0xe0b040, 0x2f6ab0, 0x3f8a4a, 0xe8e0d0];
+    // Faded cloth, close in tone, so the string reads as a soft line rather than confetti.
+    const hues = [0x8a5a4a, 0xa89060, 0x5a6a80, 0x6a7a5a, 0xb0a490];
     const pos: number[] = [];
     const col: number[] = [];
     const c = new THREE.Color();
@@ -903,7 +933,7 @@ export class TownView {
     put(spires, 3600, 400, 0);
     put(spires, -1300, 700, 0);
     this.instances("spire", spires);
-    // Smoke from about one chimney in three of the nearer houses.
+    // Smoke from about one chimney in two: a lived-in town at supper time.
     houses.forEach((list, i) => {
       const src = citySource(`house_${i}`);
       let mark: THREE.Object3D | undefined;
@@ -913,7 +943,7 @@ export class TownView {
       if (!mark) return;
       const local = mark.getWorldPosition(new THREE.Vector3());
       list.forEach((m, j) => {
-        if (j % 3 === 0 && this.smokeAt.length < MAX_SMOKE / PUFFS) this.smokeAt.push(local.clone().applyMatrix4(m));
+        if (j % 2 === 0 && this.smokeAt.length < MAX_SMOKE / PUFFS) this.smokeAt.push(local.clone().applyMatrix4(m));
       });
     });
   }
@@ -966,6 +996,44 @@ export class TownView {
     this.puffs = Array.from({ length: n }, (_, i) => ({ x: 0, y: 0, z: 0, age: (i % PUFFS) / PUFFS, life: 1, vx: 0, vz: 0, size: 0 }));
   }
 
+  /** Each fountain's spray: pale droplets that rise a little and fall back into the bowl. */
+  private makeSpray(): void {
+    if (!this.spoutAt.length) return;
+    const n = SPRAY * this.spoutAt.length;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    this.spray = new THREE.Points(geo, new THREE.PointsMaterial({ size: 3, color: 0xd8ecf6, transparent: true, opacity: 0.75, depthWrite: false }));
+    this.spray.frustumCulled = false;
+    this.root.add(this.spray);
+    // Spread over their flight from the start, so the water is running on arrival.
+    this.drops = Array.from({ length: n }, (_, i) => ({ x: 0, y: -1, z: 0, vx: 0, vy: 0, vz: 0, from: i % this.spoutAt.length }));
+  }
+
+  private stepSpray(dt: number): void {
+    if (!this.spray) return;
+    const pos = this.spray.geometry.attributes.position as THREE.BufferAttribute;
+    this.drops.forEach((d, i) => {
+      const at = this.spoutAt[d.from];
+      // A droplet back down at the upper bowl's rim starts again at the spout.
+      if (d.y < at.y - 11) {
+        const a = Math.random() * Math.PI * 2;
+        const out = 9 + Math.random() * 5;
+        d.x = at.x;
+        d.y = at.y + Math.random() * 6;
+        d.z = at.z;
+        d.vx = Math.cos(a) * out;
+        d.vz = Math.sin(a) * out;
+        d.vy = 16 + Math.random() * 8;
+      }
+      d.vy -= 60 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      pos.setXYZ(i, d.x, d.y, d.z);
+    });
+    pos.needsUpdate = true;
+  }
+
   private makeMotes(): void {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3));
@@ -985,12 +1053,10 @@ export class TownView {
     const caller = isCaller(pr);
     for (const l of this.locks) l.visible = !caller;
     const m = this.mats;
-    if (m.window) m.window.emissiveIntensity = 1.45 + 0.08 * Math.sin(clock * 7.3) + 0.05 * Math.sin(clock * 17.1);
-    if (m.forge) m.forge.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock * 5.1) * Math.sin(clock * 2.3);
-    if (m.accent) m.accent.emissiveIntensity = 0.9 + 0.25 * Math.sin(clock * 1.6);
+    // Steady glows with at most a slow breath: nothing in the plaza flickers or flashes.
+    if (m.forge) m.forge.emissiveIntensity = GLOW.forge * (0.9 + 0.1 * Math.sin(clock * 0.9));
     // The echo yard wakes for a Caller; to anyone else it barely glows.
-    if (m.violet) m.violet.emissiveIntensity = caller ? 1.3 + 0.4 * Math.sin(clock * 2.2) : 0.35;
-    if (m.water) m.water.emissiveIntensity = 0.3 + 0.1 * Math.sin(clock * 3);
+    if (m.violet) m.violet.emissiveIntensity = caller ? GLOW.violetCaller * (0.9 + 0.1 * Math.sin(clock * 0.7)) : GLOW.violetOther;
     for (const s of this.swayers) {
       s.o.rotation.x = s.x + 0.06 * Math.sin(clock * 1.7 + s.phase) + 0.03 * Math.sin(clock * 4.1 + s.phase * 2);
       s.o.rotation.z = s.z + 0.03 * Math.sin(clock * 1.3 + s.phase);
@@ -1010,6 +1076,7 @@ export class TownView {
     }
     this.stepSmoke(dt);
     this.stepMotes(dt, clock, target);
+    this.stepSpray(dt);
   }
 
   private stepSmoke(dt: number): void {
@@ -1059,7 +1126,8 @@ export class TownView {
       m.y += m.vy * dt;
       m.z += (m.vz + 6 * Math.cos(clock * 0.9 + m.phase)) * dt;
       pos.setXYZ(i, m.x, m.y, m.z);
-      const k = Math.max(0, 0.35 + 0.65 * Math.sin(clock * 2.5 + m.phase * 5)) * Math.min(1, (220 - m.y) / 60);
+      // A slow fade in and out, never a blink.
+      const k = 0.55 * Math.max(0, 0.45 + 0.55 * Math.sin(clock * 0.6 + m.phase * 5)) * Math.min(1, (220 - m.y) / 60);
       // Most are warm embers; one in four is a pale green firefly.
       if (i % 4 === 0) col.setXYZ(i, 0.6 * k, 0.9 * k, 0.4 * k);
       else col.setXYZ(i, 1.0 * k, 0.6 * k, 0.25 * k);
@@ -1096,8 +1164,11 @@ export class TownView {
       const y = jump ? f.y : f.py + (f.y - f.py) * alpha;
       p.rig.root.position.set(x, 0, y);
       p.rig.root.rotation.y = -f.facing;
-      // Mara and Dov play their own parts in a scene; while one runs, their standing figures step aside.
-      p.rig.root.visible = !(w.cutscene && f.path < 0);
+      // Mara and Dov play their own parts in a scene; while one runs, their standing figures step aside,
+      // and passers-by keep out of the cast's way rather than walking through them.
+      const cast = w.cutscene?.actors ?? [];
+      const inTheWay = cast.some((c) => Math.hypot(c.x - x, c.y - y) < CAST_CLEARANCE);
+      p.rig.root.visible = !(w.cutscene && (f.path < 0 || inTheWay));
       p.rig.animate({ time: clock + i * 0.37, moving: f.moving, pose: "idle", swing: 0, flash: false, glow: 0.3, phase: 1 });
     });
   }
@@ -1125,6 +1196,9 @@ export class TownView {
     this.beam = null;
     this.smokeAt = [];
     this.smoke = null;
+    this.spoutAt = [];
+    this.spray = null;
+    this.drops = [];
     this.puffs = [];
     this.motes = null;
     this.mote = [];

@@ -84,8 +84,8 @@ export const GRADES: Record<Theme | "town", Grade> = {
   // Shrines are gold.
   shrine: { shadow: [-0.006, 0.0, 0.022], light: [0.065, 0.038, -0.035], sat: 0.95, vignette: 0.3 },
   throne: { shadow: [0.03, -0.012, 0.0], light: [0.04, 0.0, -0.012], sat: 0.95, vignette: 0.42 },
-  // The city at dusk: violet shadows, golden light.
-  town: { shadow: [0.008, -0.01, 0.035], light: [0.07, 0.035, -0.035], sat: 1.0, vignette: 0.24 },
+  // The city at dusk: violet shadows, a gentle gold in the light, colour a little softened so nothing shouts.
+  town: { shadow: [0.008, -0.01, 0.03], light: [0.045, 0.025, -0.022], sat: 0.9, vignette: 0.26 },
 };
 
 /** A tint laid over each theme's floor and walls, so rooms differ at a glance. */

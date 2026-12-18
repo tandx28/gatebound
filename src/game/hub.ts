@@ -76,7 +76,8 @@ export const TOWN_PROPS: { kind: "fountain" | "lantern" | "stall" | "tree"; x: n
   { kind: "lantern", x: 1700, y: 700, r: 14 },
   { kind: "lantern", x: 700, y: 1100, r: 14 },
   { kind: "lantern", x: 1700, y: 1100, r: 14 },
-  { kind: "stall", x: 640, y: 300, r: 60 },
+  // A small fountain in the north-west corner of the square, where a stall once stood.
+  { kind: "fountain", x: 640, y: 300, r: 60 },
   { kind: "stall", x: 1760, y: 300, r: 60 },
   { kind: "tree", x: 1000, y: 380, r: 40 },
   { kind: "tree", x: 1400, y: 380, r: 40 },

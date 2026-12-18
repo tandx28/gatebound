@@ -136,7 +136,10 @@ export function hoveredItem(w: World, x: number, y: number): string | null {
  * carries an ultimate, else the weapon in hand.
  */
 export function previewItem(w: World): string | null {
-  if (w.mode !== "select" || (w.tab !== "shop" && w.tab !== "gear") || w.dialogue) return null;
+  if (w.mode !== "select" || (w.tab !== "shop" && w.tab !== "gear") || w.dialogue || w.cutscene) return null;
+  // In the plaza the board is only on screen while it is open; the tab it was
+  // left on must not keep the 3D preview drawn over the town.
+  if (w.town && !w.town.boardOpen) return null;
   const pr = w.profile;
   // Only something still on this board: a sold or replaced item stops showing.
   const there = (o: string) => pr.inventory.includes(o) || EQUIP_SLOTS.some((s) => pr.equipped[s] === o) || (w.tab === "shop" && pr.shop.stock.includes(o));
