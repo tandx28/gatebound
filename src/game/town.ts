@@ -6,7 +6,7 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_REACH, TOWN_SPAWN, type Buil
 import { itemDef } from "./items";
 import { owns, rushOpen, towerOpen } from "./profile";
 import { MAIN } from "./quests";
-import { claimable, syncBounties } from "./bounties";
+import { syncBounties } from "./bounties";
 import { isTownTab } from "./loop";
 import { sfx, visibleTabs, type HubTab, type Profile, type World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
@@ -21,10 +21,21 @@ import { CHAPTERS, TOWN_TALK } from "./story";
 type Rect = { x: number; y: number; w: number; h: number };
 
 /**
- * Board tab for buildings that will have panels of their own (`tabs: []`),
- * until those panels exist. Extend `openBuilding` to show the real thing.
+ * The board page each building opens: its section, at the page the building
+ * stands for (the smithy the Market's shop, the shrine the Hunter's skills,
+ * the notice board the Journal's bounties, and so on).
  */
-export const PANEL_TAB: Partial<Record<BuildingId, HubTab>> = { merchant: "merchant", lodge: "lodge", trophies: "trophies" };
+export const BUILDING_TAB: Record<BuildingId, HubTab> = {
+  association: "gates",
+  smithy: "shop",
+  apothecary: "supplies",
+  shrine: "skills",
+  echoyard: "echoes",
+  archive: "bounties",
+  lodge: "lodge",
+  trophies: "trophies",
+  merchant: "merchant",
+};
 
 /** What each portal opens, whether it is open to this hunter, and what it says when it is not. */
 export const PORTAL_RULES: Record<PortalId, { tab: HubTab; open: (w: World) => boolean; locked: string }> = {
@@ -143,9 +154,9 @@ export function openBoard(w: World, tab: HubTab, at: BuildingId | null = null): 
   t.at = at;
   t.target = null;
   t.goal = null;
-  // The town panels (loop.ts) are not on the tab bar, but a building may open one.
-  w.tab = visibleTabs(w).includes(tab) || isTownTab(tab) ? tab : "gates";
+  w.tab = visibleTabs(w).includes(tab) ? tab : "gates";
   w.hoverItem = null;
+  w.heatOpen = false;
   sfx(w, "click");
 }
 
@@ -154,16 +165,30 @@ export function closeBoard(w: World): void {
   if (!t) return;
   t.boardOpen = false;
   t.at = null;
+  // Nothing drawn for the board alone outlives it: the item card, the preview, the heat picker.
   w.hoverItem = null;
+  w.heatOpen = false;
 }
 
-/** E at a building's door: its board, on its first tab. */
+/**
+ * Where the open board belongs in the plaza, and how far the hunter may walk
+ * from there before it closes: the door it was opened at, or the portal ring
+ * the hunter stands in. Null for a board opened with Tab out in the open.
+ */
+export function boardAnchor(w: World): { x: number; y: number; reach: number } | null {
+  const t = w.town;
+  if (!t || !t.boardOpen) return null;
+  const b = t.at ? BUILDINGS.find((x) => x.id === t.at) : undefined;
+  if (b) return { x: b.door.x, y: b.door.y, reach: TOWN_REACH + TOWNLIFE.leave };
+  const pt = t.inPortal ? PORTALS.find((x) => x.id === t.inPortal) : undefined;
+  if (pt) return { x: pt.x, y: pt.y, reach: pt.r + TOWN_REACH / 2 + TOWNLIFE.leave };
+  return null;
+}
+
+/** E at a building's door: its board, at its own page. A building opened while another's board is up takes its place. */
 export function openBuilding(w: World, id: BuildingId): void {
-  const b = BUILDINGS.find((x) => x.id === id);
-  if (!b) return;
-  // The notice board shows the bounties first whenever one is waiting to be claimed.
-  const ready = id === "archive" && w.profile.bounties.some(claimable);
-  openBoard(w, ready ? "bounties" : (b.tabs[0] ?? PANEL_TAB[id] ?? "gates"), id);
+  if (!BUILDINGS.some((x) => x.id === id)) return;
+  openBoard(w, BUILDING_TAB[id], id);
   if (isTownTab(w.tab)) syncBounties(w);
 }
 
@@ -419,11 +444,30 @@ export function stepTown(w: World, input: Controls, dt: number, clicked: boolean
     return "done";
   }
   if (t.boardOpen) {
+    // Esc puts away the heat picker first, if it is open over the cards.
+    if (w.heatOpen && input.consume("Escape")) {
+      w.heatOpen = false;
+      sfx(w, "click");
+      return "done";
+    }
     // Over the plaza, Esc and Tab put the board away; the pause menu waits behind.
     if (input.consume("Escape", "Tab")) {
       closeBoard(w);
       sfx(w, "click");
       return "done";
+    }
+    // Walking away from the door (or portal) the board was opened at puts it away too.
+    const anchor = boardAnchor(w);
+    const axis = input.axis();
+    if (anchor && !w.dialogue && w.menu === "none" && (axis.x !== 0 || axis.y !== 0)) {
+      moveHunter(w, input, dt);
+      findNear(w);
+      checkPortals(w);
+      if (Math.hypot(w.player.x - anchor.x, w.player.y - anchor.y) > anchor.reach) {
+        closeBoard(w);
+        return "done";
+      }
+      // Walked into another building's reach: E there opens it in place of this one.
     }
     return null;
   }

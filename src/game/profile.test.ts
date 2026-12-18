@@ -377,18 +377,29 @@ describe("dialogue", () => {
 });
 
 describe("gate board tabs", () => {
-  it("Q and E cycle through the tabs", () => {
+  it("Q and E cycle through the sections, Z and X through a section's pages", () => {
     const w = hub();
     const c = new FakeControls();
     c.press("KeyE");
     run(w, c, 0.02);
-    expect(w.tab).toBe("trials");
-    c.press("KeyQ");
+    expect(w.tab).toBe("gear");
     c.press("KeyQ");
     run(w, c, 0.02);
     c.press("KeyQ");
     run(w, c, 0.02);
     expect(w.tab).toBe("system");
+    c.press("KeyE");
+    run(w, c, 0.02);
+    expect(w.tab).toBe("gates");
+    c.press("KeyX");
+    run(w, c, 0.02);
+    expect(w.tab).toBe("trials");
+    c.press("KeyX");
+    run(w, c, 0.02);
+    expect(w.tab).toBe("gates");
+    c.press("KeyZ");
+    run(w, c, 0.02);
+    expect(w.tab).toBe("trials");
   });
 
   it("number keys only enter a gate from the gates tab", () => {

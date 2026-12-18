@@ -214,6 +214,8 @@ describe("the struck lines and the margin", () => {
     for (const g of GLYPH_ORDER) walk(g);
     expect(w.gateKind).toBe("margin");
     expect(w.profile.marginFound).toBe(true);
+    // R in the plaza goes straight back to it.
+    expect(w.profile.lastGate).toBe("gate:margin");
     expect(w.enemies.some((e) => e.kind === "redactor")).toBe(true);
   });
 });

@@ -278,7 +278,10 @@ export function parseSave(raw: unknown): SaveData | null {
   }
   profile.lines = [...new Set(Array.isArray(rf.lines) ? (rf.lines as unknown[]).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < LINES.count) : [])].sort((a, b) => a - b);
   profile.replayed = [...new Set(strings(rf.replayed))].filter((id) => has(CUTSCENES, id));
-  profile.marginFound = rf.marginFound === true;
+  // Catch-up: a hunter who has the Redactor's title, its quill or a kill of it
+  // has found the margin, even if the save predates the flag; the way back stays open.
+  profile.marginFound =
+    rf.marginFound === true || profile.titles.includes("unstruck") || profile.mythics.includes("blank_quill") || (profile.kills.redactor ?? 0) > 0;
   // Special gates' scenes, and the plaza's first-visit scene.
   profile.scenesSeen = [...new Set(strings(rf.scenesSeen))].filter((id) => has(SPECIALS, id) || id === "town_intro");
   profile.lastGate = typeof rf.lastGate === "string" && repeatable(rf.lastGate) ? rf.lastGate : null;

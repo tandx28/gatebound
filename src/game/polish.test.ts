@@ -108,7 +108,9 @@ describe("the weapon preview", () => {
     // Anywhere along the row counts, not only its button.
     w.hoverItem = hoveredItem(w, (bow.textX ?? 0) + 20, bow.rect.y + 10);
     expect(previewWeapon(w)).toBe(w.profile.inventory[0]);
-    const coat = rows.find((b) => b.item === w.profile.inventory[1])!;
+    // The Equipment page lists only what fits the slot picked on the figure: pick the body for the coat.
+    w.dollSlot = "armour";
+    const coat = hubButtons(w).find((b) => b.item === w.profile.inventory[1] && b.textX !== undefined)!;
     w.hoverItem = hoveredItem(w, (coat.textX ?? 0) + 20, coat.rect.y + 10);
     expect(w.hoverItem).toBe(w.profile.inventory[1]);
     expect(previewWeapon(w)).toBe(w.profile.equipped.weapon);
@@ -141,7 +143,8 @@ describe("filtering and sorting the bag", () => {
   function bagged(): World {
     const w = createWorld(seeded(4));
     w.mode = "select";
-    w.tab = "gear";
+    // The shop's bag: the Equipment page filters by the slot on its figure instead.
+    w.tab = "shop";
     w.profile.inventory = [makeItem("iron_fang", []), makeItem("padded_coat", []), makeItem("oathkeeper", []), makeItem("focus_ring", []), makeItem("gatecleaver", []), makeItem("aegis_of_veyra", [])];
     return w;
   }
@@ -151,7 +154,7 @@ describe("filtering and sorting the bag", () => {
     const w = bagged();
     expect(ids(w)[0]).toBe("aegis_of_veyra");
     const equip = hubButtons(w).find((b) => b.item === w.profile.inventory[2])!;
-    expect(equip.id).toBe("equip:2");
+    expect(equip.id).toBe("sell:2");
   });
 
   it("filters by kind and by rarity, and the switches step round", () => {

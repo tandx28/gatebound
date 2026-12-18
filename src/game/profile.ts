@@ -91,8 +91,12 @@ import {
   TEXT_SIZES,
   sfx,
   visibleTabs,
+  visibleSections,
+  sectionOf,
+  sectionTabs,
   isCaller,
   type Enemy,
+  type Section,
   type HubTab,
   type Profile,
   type Run,
@@ -104,7 +108,7 @@ import { dropChanceMult, dropWeights, settleHeat } from "./heat";
 import { DIALOGUES } from "./story";
 import { BEAST_ORDER, BEAST_PAGE, huntBonus, huntTier, tierKills } from "./bestiary";
 import { syncBounties } from "./bounties";
-import { LOOP_VERBS, loopAction, loopClear, loopKill, loopRetreat } from "./loop";
+import { isTownTab, LOOP_VERBS, loopAction, loopClear, loopKill, loopRetreat, openPanel } from "./loop";
 import { newRecords } from "./records";
 
 /** Everything that outlives a gate: gold, gear, titles, quests, dialogue. */
@@ -1140,6 +1144,34 @@ export function tutorialTip(w: World): string | null {
   return tips[Math.min(tips.length, seen) - 1] ?? null;
 }
 
+/** Whether an item made for `made` can be worn in `slot`: either weapon slot takes any weapon. */
+export function fitsSlot(made: EquipSlot, slot: EquipSlot): boolean {
+  return made === slot || (made === "weapon" && slot === "weapon2");
+}
+
+/** Show a page of the board: a town page fetches today's bounties, and every page starts with nothing pointed at. */
+export function showTab(w: World, tab: HubTab): void {
+  if (isTownTab(tab)) openPanel(w, tab);
+  else w.tab = tab;
+  w.hoverItem = null;
+  w.heatOpen = false;
+  w.invPage = 0;
+}
+
+/** Q and E on the board: the section before or after, at its first page. */
+export function turnSection(w: World, dir: number): void {
+  const list = visibleSections(w);
+  const now = Math.max(0, list.indexOf(sectionOf(w.tab)));
+  showTab(w, sectionTabs(list[(now + dir + list.length) % list.length])[0]);
+}
+
+/** Z and X on the board: the page before or after, within the section on show. */
+export function turnPage(w: World, dir: number): void {
+  const list = sectionTabs(sectionOf(w.tab));
+  if (list.length < 2) return;
+  showTab(w, list[(Math.max(0, list.indexOf(w.tab)) + dir + list.length) % list.length]);
+}
+
 /** What a gate-board action asks the caller to start, if anything. */
 export type Enter = Rank | "key" | "rite" | "sealed" | "tower" | "clock" | "rush" | "margin" | null;
 
@@ -1156,7 +1188,7 @@ export function hubAction(w: World, id: string): Enter {
   const wasDirty = w.dirty;
   w.dirty = false;
   const result = hubActionInner(w, verb, arg, extra);
-  const worked = w.dirty || verb === "tab" || verb === "save" || result !== null;
+  const worked = w.dirty || verb === "tab" || verb === "section" || verb === "heatpanel" || verb === "doll" || verb === "save" || result !== null;
   w.dirty = w.dirty || wasDirty;
   // A purchase or sale sounds like coins; anything else that worked, a click.
   if (verb !== "set") sfx(w, pr.gold !== gold ? "buy" : worked ? "click" : "deny");
@@ -1190,10 +1222,40 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       }
       return null;
     case "tab":
-      if (visibleTabs(w).includes(arg as HubTab)) w.tab = arg as HubTab;
-      // A new tab starts its preview afresh.
-      w.hoverItem = null;
+      if (visibleTabs(w).includes(arg as HubTab)) showTab(w, arg as HubTab);
       return null;
+    case "section":
+      if (visibleSections(w).includes(arg as Section)) showTab(w, sectionTabs(arg as Section)[0]);
+      return null;
+    case "heatpanel":
+      // The HEAT button opens the picker over the cards; it, DONE or another page closes it.
+      w.heatOpen = !w.heatOpen;
+      return null;
+    case "doll": {
+      // A slot on the Equipment page's figure: the bag beside it lists what fits there.
+      const slot = arg as EquipSlot;
+      if (!EQUIP_SLOTS.includes(slot)) return null;
+      w.dollSlot = slot;
+      w.invPage = 0;
+      w.hoverItem = pr.equipped[slot] ?? null;
+      return null;
+    }
+    case "equipto": {
+      // Wear a bag item in the slot picked on the figure; what was there goes back in the bag.
+      const slot = arg as EquipSlot;
+      const i = pick(pr.inventory, extra ?? "");
+      const def = i < 0 ? undefined : itemDef(pr.inventory[i]);
+      if (!def || !EQUIP_SLOTS.includes(slot) || !fitsSlot(def.slot, slot)) return null;
+      const [worn] = pr.inventory.splice(i, 1);
+      const old = pr.equipped[slot];
+      if (old) pr.inventory.push(old);
+      pr.equipped[slot] = worn;
+      // Never holding an empty hand while the other slot has a weapon.
+      const held = pr.activeWeapon === 1 ? "weapon2" : "weapon";
+      if (!pr.equipped[held]) pr.activeWeapon = pr.activeWeapon === 1 ? 0 : 1;
+      refreshDerived(w);
+      break;
+    }
     case "gate":
       if (arg === "key") return pr.keys > 0 ? "key" : null;
       if (arg === "rite") return riteOpen(pr) ? "rite" : null;

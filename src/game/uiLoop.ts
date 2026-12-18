@@ -6,12 +6,12 @@
  */
 import { VIEW_W } from "./config";
 import { bountyOpen, claimable, progressText } from "./bounties";
-import { isTownTab, TOWN_NAMES, TOWN_TABS } from "./loop";
+import { isTownTab } from "./loop";
 import { merchantStock, offerBlock, rerollTarget } from "./merchant";
 import type { World } from "./state";
 import type { Button, Rect } from "./ui";
 
-/** The town column: one button per panel, right of the board's content. */
+/** The column right of the town panels: the Marks, the streak and what is held (hudLoop.ts drawPurse). */
 export const TOWN_SIDE = { x: VIEW_W - 216, y: 250, w: 196, h: 36, gap: 10 };
 /** Where the panels' own content goes: left of the town column. */
 export const TOWN_AREA = { x: 40, w: TOWN_SIDE.x - 64 };
@@ -45,23 +45,11 @@ export function offerRect(i: number): Rect {
   return { x: TOWN_AREA.x, y: MERCHANT_ROWS.top + i * MERCHANT_ROWS.step, w: TOWN_AREA.w, h: MERCHANT_ROWS.h };
 }
 
-/** The buttons the town panels add to the board: the town column (also on the Quests tab) and the current panel's own. */
+/** The buttons the current town panel adds to the board (the panels themselves are pages of the Market and the Journal). */
 export function loopButtons(w: World): Button[] {
-  if (w.tab !== "quests" && !isTownTab(w.tab)) return [];
+  if (!isTownTab(w.tab)) return [];
   const pr = w.profile;
   const out: Button[] = [];
-  const ready = pr.bounties.filter(claimable).length;
-  TOWN_TABS.forEach((tab, i) => {
-    out.push({
-      rect: { x: TOWN_SIDE.x, y: TOWN_SIDE.y + i * (TOWN_SIDE.h + TOWN_SIDE.gap), w: TOWN_SIDE.w, h: TOWN_SIDE.h },
-      id: `town:${tab}`,
-      label: tab === "bounties" && ready > 0 ? `BOUNTIES · ${ready} READY` : TOWN_NAMES[tab],
-      enabled: true,
-      kind: "plain",
-      on: w.tab === tab,
-    });
-  });
-
   if (w.tab === "bounties") {
     pr.bounties.forEach((b, i) => {
       const r = bountyRect(w, i);

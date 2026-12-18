@@ -43,10 +43,10 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 - Five stats, levels to 60, equipment in six rarities with random perks,
   eight mythics earned only by deeds, titles, potions and a flask.
 - A daily quest, and a penalty zone if you miss it.
-- Heat: ten modifiers to switch on before a gate on the Gates tab (harder
+- Heat: ten modifiers to switch on before a gate (the HEAT button under Adventure > Gates; harder
   enemies, no potions, darkness, a dash that costs health...), each paying
   more experience and gold. The highest heat cleared per rank is recorded.
-- The Daily Rift (Trials tab, and its portal in town): the same gate for
+- The Daily Rift (Adventure > Trials, and its portal in town): the same gate for
   every hunter on a given day, with two of the day's heat modifiers, timed,
   and a first-clear bonus in gold and Ledger Marks.
 - In about one gate in three, something else is in a room: a Ledger Thief
@@ -59,24 +59,26 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
 - The Rite of Echoes: after it, the enemies you kill, bosses included, can
   be bound to fight beside you, ordered to hunt, guard or hold, sent away
   and called back.
-- Four classes, chosen on the Hunter tab once the rite is done, each with its
+- Four classes, chosen under Hunter > Class & Titles once the rite is done, each with its
   own power on H: Echo Caller (the army), Vanguard (Bulwark), Ranger (Arrow
   Storm) and Arcanist (Overflow, from New Game+ 1).
-- Twenty skills on four pages of the Skills tab: blade, guard, arcane, echo,
+- Twenty skills on four pages of Hunter > Skills: blade, guard, arcane, echo,
   each with its own effect (a falling star, rock spikes, chain lightning...).
 - Five weapon types: dagger, sword, spear, bow (hold to draw; a full draw
   looses a piercing charged shot) and staff (bolts that burst, shaped by the
   staff's element: fireball, ice shard, lightning, plain light).
 - Every named weapon has its own model and its own glow (steady, pulsing,
   flickering, runes that light in turn, or a ripple); mythics have parts that
-  circle on their own. The shop and gear tabs show the weapon under the
-  cursor, turning, beside its name.
-- The bag on the shop and gear tabs can be filtered by kind (weapons, armour,
-  accessories) and by rarity, and sorted by newest, rarity, name or kind.
+  circle on their own. The smithy and the equipment page show the weapon
+  under the cursor, turning, beside its name.
+- Equipment (Hunter > Equipment) is a paper doll: main hand, off hand, body
+  and charm. Pick a slot to see only the bag items that fit it, each compared
+  with what the slot holds, and equip or sell them there. The bag in the
+  smithy can be filtered by kind and rarity and sorted.
 - Crit chance stops at 60%; anything past that becomes extra crit damage.
 - Every mythic has an ultimate on Y that recharges over 90 s, faster with kills.
-  Wearing more than one mythic, choose which ultimate Y uses on the gear tab.
-  Point at a mythic on the shop or gear tab to read what its ultimate does;
+  Wearing more than one mythic, choose which ultimate Y uses on the equipment page.
+  Point at a mythic in the smithy or on the equipment page to read what its ultimate does;
   SEE ULTIMATE plays it as a short scene on a ring of targets (Space, Enter or
   a click returns to the board; nothing is won or lost, the cooldown is kept).
 - Rooms vary: drums, broken columns, obelisks and statues; piers, chained and
@@ -88,19 +90,18 @@ Desktop browser with keyboard and mouse. Progress saves in your browser.
   sarcophagi and bones, spear racks and crates, crystals, braziers, hooded
   statues, banners.
 - Legendary and mythic gear wears an aura by its perks.
-- A Bestiary tab: kills per enemy kind, lore at 10 kills, and +10/20/30%
+- A Bestiary (Journal > Bestiary): kills per enemy kind, lore at 10 kills, and +10/20/30%
   damage against that kind at 50, 150 and 500 (bosses need a tenth).
 - Special gates (sealed, gate break, emergency, hidden door, the trials) open
   with a short scene the first time, then a title card.
 - A secret, for those who finish the story: five struck lines, a riddle, and
   something waiting in the margin.
 - A story in six chapters with in-engine cutscenes and two endings. Hold Esc
-  for two seconds to skip a scene; replay any of them from the Story tab.
+  for two seconds to skip a scene; replay any of them from Journal > Story.
 - Bosses pass through stages as they weaken, gaining new attacks: quakes,
   rings of bolts, crossing lines of blasts, falling fire, called guards.
 - After the story: New Game+ (three cycles, everything kept, stronger
-  gates, one more skill slot and a title each cycle), then Nightmare. The
-  Trials tab holds the Tower (an endless climb), the Time Trial (the tower
+  gates, one more skill slot and a title each cycle), then Nightmare. Adventure > Trials holds the Tower (an endless climb), the Time Trial (the tower
   against a clock) and the Boss Rush (every master at Rank S, timed).
 - Every key can be moved (System, or the pause menu: Controls).
 - Generated music: each gate writes its own pieces for each kind of room
@@ -143,8 +144,9 @@ Between gates, in the city square:
 | W A S D, click | Walk (a click on a building walks there and opens it) |
 | E | Enter the building in front of you, or talk to Mara or Dov |
 | Tab | Open or close the gate board |
+| Q / E, Z / X | On the board: change section, change page |
 | R | Back into the last kind of gate you entered |
-| Esc | Close the board; with it closed, pause |
+| Esc | Close the board (walking away from a building closes it too); with it closed, pause |
 
 ## Run it locally
 

@@ -8,7 +8,7 @@ import { TITLES } from "./items";
 import { beginStory, chooseEnding, fireQuest, hubAction, syncDay } from "./profile";
 import { MAIN, OLD_MAIN } from "./quests";
 import { applySave, parseSave, SAVE_VERSION, toSave } from "./save";
-import { visibleTabs } from "./state";
+import { visibleSections } from "./state";
 import { CHAPTERS, DIALOGUES } from "./story";
 import { hubButtons } from "./ui";
 import { createWorld, enterArena, enterRoom, step, toggleArmy, toSelect, type World } from "./world";
@@ -464,9 +464,10 @@ describe("the board with a ninth tab", () => {
     for (const unlocked of [false, true]) {
       const { w } = hub();
       w.profile.classUnlocked = unlocked;
+      // The top row is the sections now; Story is a page of the Journal.
       const tabs = hubButtons(w).filter((b) => b.kind === "tab");
-      expect(tabs.length).toBe(visibleTabs(w).length);
-      expect(tabs.map((b) => b.label)).toContain("STORY");
+      expect(tabs.length).toBe(visibleSections(w).length);
+      expect(tabs.map((b) => b.label)).toContain("JOURNAL");
       for (const b of tabs) {
         expect(b.rect.x).toBeGreaterThanOrEqual(20);
         expect(b.rect.x + b.rect.w).toBeLessThanOrEqual(VIEW_W - 20);

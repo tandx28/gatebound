@@ -461,7 +461,8 @@ describe("the town panels on the board", () => {
       else w.tab = tab;
       expect(w.tab).toBe(tab);
       const bs = hubButtons(w);
-      expect(bs.some((b) => b.id === "town:merchant")).toBe(true);
+      // The panels are pages of their sections now: the merchant is reached from the Market's page row.
+      if (tab === "merchant" || tab === "trophies") expect(bs.some((b) => b.id === `tab:${tab}`)).toBe(true);
       for (const b of bs) {
         expect(b.rect.x).toBeGreaterThanOrEqual(0);
         expect(b.rect.x + b.rect.w).toBeLessThanOrEqual(VIEW_W);
