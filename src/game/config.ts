@@ -423,10 +423,69 @@ export const BOUNTY = {
 /** Days in a row with a bounty claimed: Marks are multiplied by 1 + perDay × (days − 1), up to `cap` days. */
 export const STREAK = { cap: 7, perDay: 0.1 };
 
-/** The wandering merchant (merchant.ts): offers a day and their prices in Ledger Marks. */
+/**
+ * The wandering merchant (merchant.ts): offers a day and their prices in
+ * Ledger Marks. Marks come only from bounties and the Daily Rift, never from
+ * kills, so these do not scale with rank. Measured (docs/ECONOMY.md): the
+ * three dailies pay about 39 Marks a day (63 on a full streak), the weekly
+ * contract about 117 (188), the rift 5 a day. A hunter who plays most days
+ * earns about 430 a week; a casual one about 240.
+ */
 export const MERCHANT = {
   offers: 6,
-  price: { glow: 40, aura: 40, epithet: 25, token: 30, book: 60, rare: 35, epic: 80, sigil: 20 },
+  price: {
+    /** Cosmetics: about one week of steady bounties, two of casual play. Twenty-four to collect. */
+    glow: 450,
+    aura: 450,
+    /** A word on the Lodge's wall: half a week. */
+    epithet: 250,
+    /** About a day and a half of dailies: a perk re-roll should be chosen, not spammed. */
+    token: 60,
+    /** A skill rank (bosses drop them a third of the time): about four days. */
+    book: 160,
+    /** A rare of the hunter's rank: a day. By Rank B gates drop as good. */
+    rare: 50,
+    /** An epic, at least Rank C make: about three days. */
+    epic: 140,
+    /** Half again one gate's gold, plus an item: a day's dailies. */
+    sigil: 40,
+  },
+};
+
+/**
+ * Gold prices follow the hunter (economy.ts). Everything sold for gold in
+ * town (gear, supplies, the flask, the Blank Page, extra stock resets) costs
+ * its base price times `scale` of the hunter's shelf rank (the higher of
+ * their rank and the rank their level suits), times 1 + `cycle` for each New
+ * Game+ cycle. `scale` sits a little under the measured gold earned per minute
+ * at each rank relative to Rank E (docs/ECONOMY.md: E 1, D 2.0, C 4.6, B 7.4,
+ * A 17.3, S 28), so a rank up still feels richer but late gold is not
+ * worthless. `cycle` matches NGPLUS.reward, so New Game+ pay and prices
+ * rise together; Nightmare's double pay is left as its reward.
+ */
+export const ECONOMY: {
+  scale: Record<Rank, number>;
+  sell: Record<Rank, number>;
+  cycle: number;
+  restock: { price: number; maxDouble: number; perDay: number };
+  floorStep: number;
+} = {
+  scale: { E: 1, D: 2, C: 4, B: 7, A: 15, S: 25 },
+  /**
+   * Selling pays the item's sell base times this. It rises slower than
+   * `scale` (and never above it), so nothing bought can be sold back at a
+   * profit, and loot stays about a quarter of a gate's gold at every rank.
+   */
+  sell: { E: 1, D: 1.5, C: 2, B: 2.5, A: 3.5, S: 4 },
+  cycle: 0.5,
+  /**
+   * Stock resets after the day's free one: `price` (scaled like the rest) for
+   * the first, doubling each time up to `maxDouble` times, and at most
+   * `perDay` resets a day in all. A gold sink for a hunter chasing a legendary.
+   */
+  restock: { price: 300, maxDouble: 8, perDay: 10 },
+  /** One press of the auto-buy gold floor's + or − at Rank E (scaled like prices). */
+  floorStep: 100,
 };
 
 /** A heat sigil: the next gate cleared pays this much more gold, and one more item. */
@@ -442,7 +501,7 @@ export function rankForLevel(level: number): Rank {
 /** Skill books raise a skill's rank: stronger and quicker to come back. */
 export const SKILL_RANK = { max: 3, power: 0.25, cooldown: 0.1, surgeTime: 2, bossDrop: 0.35 };
 
-/** A Blank Page refunds every spent stat point. */
+/** A Blank Page refunds every spent stat point. Its price is scaled by rank (ECONOMY). */
 export const RESET = { price: 400 };
 
 /**

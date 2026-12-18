@@ -1,4 +1,5 @@
 import type { Controls } from "../engine/input";
+import { itemPrice } from "./economy";
 import { PLAYER, RANK_IDS, RIFT, TOWNLIFE } from "./config";
 import { riftUnlocked } from "./rift";
 import { seenScenes, startCutscene } from "./cutscenes";
@@ -547,7 +548,7 @@ const BADGES: [BuildingId, (w: World) => boolean][] = [
     (w) =>
       w.profile.shop.stock.some((id) => {
         const def = itemDef(id);
-        return def !== undefined && !owns(w.profile, def.id) && w.profile.gold >= def.price;
+        return def !== undefined && !owns(w.profile, def.id) && w.profile.gold >= itemPrice(w, id);
       }),
   ],
   ["archive", (w) => seenScenes(w.profile).length > w.profile.storyRead],

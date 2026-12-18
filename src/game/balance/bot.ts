@@ -4,6 +4,7 @@ import { seeded } from "../../engine/rng";
 import { angleDiff, norm } from "../../engine/vec";
 import { BRUTE, ECHO, echoCap, EXPLODER, PLAYER, RANK_IDS, RANKS, ROOM, SKILLS, STEP, WHIRL, type EnemyKind, type Rank } from "../config";
 import { SIDES, type Side } from "../dungeon";
+import type { HeatId } from "../heat";
 import { hubAction, refreshDerived } from "../profile";
 import type { Echo, Enemy, World } from "../state";
 import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats";
@@ -315,6 +316,8 @@ export interface RunResult {
   diedIn: string;
   /** Seconds spent in the boss room. */
   bossSeconds: number;
+  /** What the run found (kept only on a clear); the economy report prices it. */
+  items: string[];
 }
 
 /** Experience earned in total by a hunter at this point. */
@@ -361,13 +364,13 @@ export function applyLoadout(w: World, load: Loadout): void {
 }
 
 /** Play one whole gate with the bot and report how it went. */
-export function playGate(rank: Rank, load: Loadout, reaction: number, seed: number, limit = 900, sealed = false): RunResult {
+export function playGate(rank: Rank, load: Loadout, reaction: number, seed: number, limit = 900, sealed = false, heat: HeatId[] = []): RunResult {
   const w = createWorld(seeded(seed));
   w.hiddenChance = 0;
   // Not a first gate: encounters and elites happen as they would for a player (heat stays 0).
   w.profile.tips = false;
   applyLoadout(w, load);
-  enterGate(w, rank, { sealed });
+  enterGate(w, rank, { sealed, heat });
   const bot = new Bot(reaction);
   const xpBefore = lifetimeXp(w.player.prog.level, w.player.prog.xp);
   let xpPeak = xpBefore;
@@ -400,5 +403,6 @@ export function playGate(rank: Rank, load: Loadout, reaction: number, seed: numb
     gold: w.run.gold,
     xp,
     kills: w.kills,
+    items: [...w.run.items],
   };
 }

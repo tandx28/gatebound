@@ -177,6 +177,9 @@ src/game/
                         seeded from the date), the streak, the gate Tally for twists
   merchant.ts           the wandering merchant's daily stock, Ledger Marks spending,
                         cosmetics (glowTint/auraTint, read by the render)
+  economy.ts            gold prices for this hunter: base × rank scale × New Game+
+                        (ECONOMY in config.ts), sell prices, paid stock resets;
+                        docs/ECONOMY.md has the measured income behind them
   records.ts            personal records for the Lodge, trophies for the Trophy Hall
   loop.ts               the daily loop's hooks (kills, rooms, clears), board actions,
                         openPanel, parseLoop; uiLoop.ts lays out the town panels
@@ -195,7 +198,8 @@ src/game/
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
   balance/              bot.ts (scripted player), balance.test.ts (locked
-                        difficulty targets), report.test.ts, stuck.test.ts
+                        difficulty targets), report.test.ts, stuck.test.ts,
+                        economy.test.ts (gold and Marks earned per rank)
   *.test.ts             unit tests beside the code they cover
 src/render/
   scene3d.ts            the 3D view; reads World, owns all GPU objects
@@ -267,6 +271,9 @@ npm run balance      # bot-played difficulty report (slow; read the table)
 
 - One test file: `npx vitest run src/game/world.test.ts`.
 - Stuck-bot hunt: `STUCK=1 npx vitest run src/game/balance/stuck.test.ts`.
+- Income report: `ECONOMY=1 npx vitest run src/game/balance/economy.test.ts --reporter=verbose`.
+  Prices are set against it (docs/ECONOMY.md); gold prices go through
+  `economy.ts`, never a bare `.price`.
 - Deploy: push to `main`; watch with `gh run watch <id> --exit-status`. If no
   run starts, `gh workflow run deploy.yml --ref main`.
 

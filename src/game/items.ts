@@ -96,7 +96,23 @@ export const DROP_WEIGHT: Record<Rank, Record<Rarity, number>> = {
 };
 export const DROPS = { chance: 0.04, bagSize: 40, legendaryDayEvery: 5 };
 
-const PRICE: Record<Rarity, number> = { common: 60, uncommon: 180, rare: 450, epic: 1000, legendary: 6000, mythic: 0 };
+/**
+ * Shop prices at Rank E; the shop multiplies them by the hunter's rank
+ * (ECONOMY.scale, economy.ts). Measured at Rank E a gate pays about 540 gold
+ * (docs/ECONOMY.md), and each rank's scale keeps these about the same share
+ * of a gate there: a common is a sixth of a gate, an uncommon half, a rare
+ * one or two, an epic two or three, a legendary (Rank A and S shelves only)
+ * about twenty gates, an hour of play.
+ */
+export const PRICE: Record<Rarity, number> = { common: 80, uncommon: 300, rare: 900, epic: 2500, legendary: 25000, mythic: 0 };
+/**
+ * What selling pays at Rank E, before perks; times ECONOMY.sell of the
+ * hunter's rank. Every one is well under its price, so nothing bought sells
+ * back at a profit, even with every perk.
+ */
+export const SELL: Record<Rarity, number> = { common: 30, uncommon: 80, rare: 200, epic: 450, legendary: 1500, mythic: 0 };
+/** Each perk adds this share to what an item sells for. */
+export const SELL_PERK = 0.2;
 
 export type PerkId = "poison" | "burn" | "lifesteal" | "frost" | "chain" | "bleed" | "thorns" | "dodge" | "siphon" | "gilded";
 
@@ -178,7 +194,7 @@ export interface ItemDef {
   name: string;
   slot: Slot;
   rarity: Rarity;
-  /** Shop price. Selling returns half. 0 means it cannot be sold. */
+  /** Shop price at Rank E (scaled by rank in economy.ts). 0 means it cannot be sold. */
   price: number;
   bonus: Bonus;
   weapon?: WeaponType;
@@ -405,10 +421,15 @@ export function tierOf(owned: string): string {
   return !def ? "" : def.unique ? "unique" : def.rarity;
 }
 
-export function sellValue(owned: string): number {
+/**
+ * What selling an owned item pays: its rarity's sell base, plus a share per
+ * perk, times `scale` (ECONOMY.sell for the hunter's rank; see economy.ts).
+ * Anything without a price (a mythic) sells for nothing.
+ */
+export function sellValue(owned: string, scale: number): number {
   const def = itemDef(owned);
-  // A perk adds a fifth to what the base is worth.
-  return def ? Math.floor((def.price / 2) * (1 + 0.2 * perksOf(owned).length)) : 0;
+  if (!def || def.price <= 0) return 0;
+  return Math.floor(SELL[def.rarity] * scale * (1 + SELL_PERK * perksOf(owned).length));
 }
 
 export function sumBonus(parts: Bonus[]): Required<Bonus> {
