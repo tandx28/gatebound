@@ -9,7 +9,7 @@ import { refreshDerived, settleClear } from "./profile";
 import { addCrit, CRIT_CAP, CRIT_OVERFLOW, derive } from "./stats";
 import type { World } from "./state";
 import { bagView, hoveredItem, hubButtons, hubHeadings, previewItem, PREVIEW, PREVIEW_VIEW, previewWeapon } from "./ui";
-import { hubAction, ultimateOf } from "./profile";
+import { hubAction, playSpecial, ultimateOf } from "./profile";
 import { createWorld, enterGate, enterKeyGate, enterPractice, step } from "./world";
 
 class FakeControls implements Controls {
@@ -116,6 +116,19 @@ describe("the weapon preview", () => {
     expect(previewWeapon(w)).toBe(w.profile.equipped.weapon);
     w.tab = "skills";
     expect(previewWeapon(w)).toBeNull();
+  });
+
+  it("every story scene's REPLAY button stays inside the board, with every scene reached", () => {
+    const w = createWorld(seeded(4));
+    w.mode = "select";
+    w.tab = "story";
+    w.profile.introSeen = true;
+    w.profile.cycle = 1;
+    w.profile.titles = ["keeper", "unwritten", "unstruck"];
+    w.profile.scenesSeen = ["town_intro", "sealed", "gatebreak", "emergency", "hidden", "tower", "clock", "rush", "margin", "margin_end"];
+    const replays = hubButtons(w).filter((b) => b.id.startsWith("scene:"));
+    expect(replays.length).toBeGreaterThan(9);
+    for (const b of replays) expect(b.rect.x + b.rect.w, b.id).toBeLessThanOrEqual(1240);
   });
 
   it("on the paper doll a weapon goes into the hand picked on the figure", () => {
@@ -464,5 +477,24 @@ describe("which way the hunter's body faces", () => {
     c.press("Mouse0");
     run(w, c, 0.3);
     expect(Math.cos(w.player.bodyFacing)).toBeGreaterThan(0.9);
+  });
+});
+
+describe("one announcement per special event", () => {
+  it("puts the details on the title card instead of a notice with the same title under it", () => {
+    const w = createWorld(seeded(3));
+    enterGate(w, "E", { sealed: true });
+    expect(w.sting?.title).toBe("SEALED GATE");
+    expect(w.sting?.sub).toContain("Double reward");
+    expect(w.notices.some((n) => n.title === "SEALED GATE")).toBe(false);
+  });
+
+  it("after a first-time scene, the details follow as a notice", () => {
+    const w = createWorld(seeded(3));
+    w.mode = "gate";
+    w.specialScenes = true;
+    playSpecial(w, "emergency", { body: "Kill every enemy within 30 seconds, or be punished.", life: 4 });
+    expect(w.cutscene).toBeTruthy();
+    expect(w.notices.at(-1)?.body).toContain("30 seconds");
   });
 });

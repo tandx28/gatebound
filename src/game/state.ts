@@ -775,6 +775,12 @@ export interface World {
    */
   hoverItem: string | null;
   /**
+   * The echo (by roster index) whose RELEASE was clicked once and now asks
+   * "SURE?": a second click releases it for good. -1 when none; any other
+   * board action, or closing the board, puts the question away.
+   */
+  releaseAsk: number;
+  /**
    * The ultimate showcase: a short scene in a room of targets where the
    * hunter uses a mythic's ultimate on their own. Which one, the real
    * cooldown to give back afterwards, seconds until the next phase (the

@@ -568,10 +568,25 @@ describe("echoes on the board", () => {
     expect(b.enabled).toBe(false);
   });
 
-  it("releasing removes it for good", () => {
+  it("releasing removes it for good, on the second click", () => {
     const w = roster();
     hubAction(w, "echo:release:1");
+    // The first click only asks: a misclick never loses an echo.
+    expect(w.profile.echoes.length).toBe(4);
+    expect(w.releaseAsk).toBe(1);
+    hubAction(w, "echo:release:1");
     expect(w.profile.echoes.map((e) => e.kind)).toEqual(["swarmer", "brute", "warden"]);
+    expect(w.releaseAsk).toBe(-1);
+  });
+
+  it("any other click puts the release question away", () => {
+    const w = roster();
+    hubAction(w, "echo:release:1");
+    hubAction(w, "echo:toggle:0");
+    hubAction(w, "echo:release:1");
+    expect(w.profile.echoes.length).toBe(4);
+    hubAction(w, "echo:release:2");
+    expect(w.releaseAsk).toBe(2);
   });
 
   it("a bad index does nothing", () => {

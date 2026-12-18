@@ -336,6 +336,17 @@ describe("an encounter across a reload", () => {
     const vd = parseSave(JSON.parse(JSON.stringify(toSave(v))))!;
     expect(vd.gate?.encounter && (vd.gate.encounter as { stage: string }).stage).toBe("waiting");
 
+    // Saved in the very step its room was cleared, before the altar offered itself:
+    // the offer still comes after the reload instead of the altar vanishing.
+    const a = at("altar", 13).w;
+    a.encounter!.stage = "active";
+    a.dungeon!.rooms.find((r) => r.id === a.encounter!.roomId)!.cleared = true;
+    const ad = parseSave(JSON.parse(JSON.stringify(toSave(a))))!;
+    const again = createWorld(seeded(9));
+    resumeGate(again, { ...ad.gate!, roomId: a.encounter!.roomId });
+    step(again, new FakeControls(), STEP);
+    expect(again.encounter?.stage).toBe("offer");
+
     // Junk never gets in.
     expect(parseSave({ ...JSON.parse(JSON.stringify(toSave(w))), gate: { ...JSON.parse(JSON.stringify(toSave(w))).gate, encounter: { kind: "__proto__" } } })?.gate?.encounter).toBeNull();
   });

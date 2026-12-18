@@ -77,7 +77,7 @@ function cosmetic(kind: "glow" | "aura" | "epithet", rng: () => number): Offer {
   const t = list[pick(rng, list.length)];
   return kind === "glow"
     ? { kind, id: `glow:${t.id}`, name: `Weapon glow: ${t.name}`, desc: "Your weapon in hand glows this colour, whatever it is. Change it at the Lodge.", price: MERCHANT.price.glow }
-    : { kind, id: `aura:${t.id}`, name: `Aura: ${t.name}`, desc: "Motes of this colour drift round you, in town and in gates. Change it at the Lodge.", price: MERCHANT.price.aura };
+    : { kind, id: `aura:${t.id}`, name: `Aura: ${t.name}`, desc: "Motes of this colour drift off your weapon, in town and in gates. Change it at the Lodge.", price: MERCHANT.price.aura };
 }
 
 const GOODS_TEXT: Record<Exclude<OfferKind, "glow" | "aura" | "epithet">, [string, string]> = {

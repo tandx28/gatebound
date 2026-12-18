@@ -204,6 +204,7 @@ export function createWorld(rng: () => number = Math.random): World {
     stillT: 0,
     attackLatched: false,
     hoverItem: null,
+    releaseAsk: -1,
     practice: null,
     erasure: null,
     sweeps: [],
@@ -440,8 +441,7 @@ export function enterGate(w: World, rank: Rank, opts: { sealed?: boolean; dungeo
   if (!opts.dungeon && encounterAllowed(w) && w.rng() < ENCOUNTER.chance) rollEncounter(w, w.rng);
   enterRoom(w, dungeon.startId, null);
   if (sealed) {
-    playSpecial(w, "sealed");
-    w.notices.push({ title: "SEALED GATE", body: "No way out. Its master is awake. Double reward, and a prize.", life: 6 });
+    playSpecial(w, "sealed", { body: "No way out. Its master is awake. Double reward, and a prize.", life: 6 });
     floatText(w, w.player.x, w.player.y, "SEALED", "#ff3355", true);
     sfx(w, "alarm");
     w.shake = Math.max(w.shake, 12);
@@ -754,8 +754,7 @@ export function enterBreak(w: World): void {
   beginArena(w, w.profile.hunterRank, "break", false);
   w.breakT = BREAK.time;
   w.breakSpawn = 0;
-  w.notices.push({ title: "GATE BREAK", body: `Hold for ${BREAK.time} seconds. They keep coming.`, life: 5 });
-  playSpecial(w, "gatebreak");
+  playSpecial(w, "gatebreak", { body: `Hold for ${BREAK.time} seconds. They keep coming.`, life: 5 });
 }
 
 /** The penalty zone: survive a set time against enemies that cannot be killed. */
@@ -930,8 +929,7 @@ export function enterRoom(w: World, id: number, from: Side | null): void {
     const t = EMERGENCY.base + EMERGENCY.perEnemy * room.spawns.length;
     w.emergency = { t, total: t, bonus: Math.round(reward * EMERGENCY.bonus) };
     sfx(w, "alarm");
-    w.notices.push({ title: "EMERGENCY QUEST", body: `Kill every enemy within ${t} seconds, or be punished.`, life: 4 });
-    playSpecial(w, "emergency");
+    playSpecial(w, "emergency", { body: `Kill every enemy within ${t} seconds, or be punished.`, life: 4 });
   }
 }
 
@@ -2407,8 +2405,7 @@ export function step(w: World, raw: Controls, dt: number): void {
     if (hidden) {
       w.bossDead = true;
       w.layoutRev += 1;
-      w.notices.push({ title: "A HIDDEN DOOR", body: "Something waits behind it. Enter, or press T to leave with what you have.", life: 6 });
-      playSpecial(w, "hidden");
+      playSpecial(w, "hidden", { body: "Something waits behind it. Enter, or press T to leave with what you have.", life: 6 });
     } else if (left.length > 0) {
       // Hold the gate open until the remnant is bound, lost, or left behind.
       w.remnantHold = true;

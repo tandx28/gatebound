@@ -397,16 +397,20 @@ export const SPECIALS: Record<string, { title: string; sub: string }> = {
   margin: { title: "THE MARGIN", sub: "Where struck lines go." },
 };
 
-export function playSpecial(w: World, id: string): void {
+export function playSpecial(w: World, id: string, detail?: { body: string; life: number }): void {
   const pr = w.profile;
   const def = SPECIALS[id];
   if (!def) return;
   if (w.specialScenes && !pr.scenesSeen.includes(id) && startCutscene(w, id)) {
     pr.scenesSeen.push(id);
     w.dirty = true;
+    // The scene has no room for the details (seconds, keys): they follow it as a notice.
+    if (detail) w.notices.push({ title: def.title, body: detail.body, life: detail.life });
     return;
   }
-  w.sting = { title: def.title, sub: def.sub, t: STING };
+  // One announcement per event: the title card carries the details itself, rather than
+  // a notice with the same title stacked under it.
+  w.sting = { title: def.title, sub: detail?.body ?? def.sub, t: STING };
 }
 
 /** Seconds a special gate's title card stays up. */
@@ -1189,8 +1193,11 @@ export function hubAction(w: World, id: string): Enter {
   const gold = pr.gold;
   const wasDirty = w.dirty;
   w.dirty = false;
+  const asked = w.releaseAsk;
+  // Releasing an echo asks first: anything but the same RELEASE again puts the question away.
+  if (!(verb === "echo" && arg === "release")) w.releaseAsk = -1;
   const result = hubActionInner(w, verb, arg, extra);
-  const worked = w.dirty || verb === "tab" || verb === "section" || verb === "heatpanel" || verb === "doll" || verb === "save" || result !== null;
+  const worked = w.releaseAsk !== asked || w.dirty || verb === "tab" || verb === "section" || verb === "heatpanel" || verb === "doll" || verb === "save" || result !== null;
   w.dirty = w.dirty || wasDirty;
   // A purchase or sale sounds like coins; anything else that worked, a click.
   if (verb !== "set") sfx(w, pr.gold !== gold ? "buy" : worked ? "click" : "deny");
@@ -1400,7 +1407,15 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       const i = Number(extra);
       const echo = pr.echoes[i];
       if (!echo) return null;
-      if (arg === "release") pr.echoes.splice(i, 1);
+      if (arg === "release") {
+        // An echo released is gone for good, so the first click only asks.
+        if (w.releaseAsk !== i) {
+          w.releaseAsk = i;
+          return null;
+        }
+        w.releaseAsk = -1;
+        pr.echoes.splice(i, 1);
+      }
       else if (arg === "toggle") {
         if (echo.active) echo.active = false;
         else if (canActivate(w, echo.kind)) echo.active = true;

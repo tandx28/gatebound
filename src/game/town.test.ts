@@ -7,7 +7,7 @@ import { BUILDINGS, PORTALS, TOWN, TOWN_PROPS, TOWN_SPAWN } from "./hub";
 import { applySave, parseSave, toSave } from "./save";
 import type { World } from "./state";
 import { CHAPTERS, TOWN_TALK } from "./story";
-import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, openBuilding, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
+import { besidePortal, chapterOf, closeBoard, enterTown, openBoard, openBuilding, talkTo, FOLK_PATHS, folkCount, townBadges, townRects, walkTo } from "./town";
 import { makeItem } from "./items";
 import { previewWeapon } from "./ui";
 import { createWorld, enterGate, step, toSelect } from "./world";
@@ -69,6 +69,16 @@ describe("the plaza between gates", () => {
     expect(Math.hypot(w.player.x - g.x, w.player.y - g.y)).toBeGreaterThan(g.r);
     enterGate(w, "E");
     expect(w.town).toBeNull();
+  });
+
+  it("in New Game+ Mara and Dov talk to the veteran, not to a new Rank E", () => {
+    const { w } = plaza();
+    w.profile.cycle = 2;
+    w.profile.quests.main = 0;
+    talkTo(w, "mara");
+    const said = w.dialogue!.lines[0].text;
+    expect(TOWN_TALK.mara.lines.at(-1)).toContain(said);
+    expect(said).not.toContain("Rank E. My advice");
   });
 
   it("a door this hunter cannot use yet says so, and never opens some other page", () => {

@@ -173,6 +173,7 @@ export function closeBoard(w: World): void {
   // Nothing drawn for the board alone outlives it: the item card, the preview, the heat picker.
   w.hoverItem = null;
   w.heatOpen = false;
+  w.releaseAsk = -1;
 }
 
 /**
@@ -312,7 +313,10 @@ export function talkTo(w: World, who: "mara" | "dov"): void {
   const t = w.town;
   if (!t) return;
   const talk = TOWN_TALK[who];
-  const lines = talk.lines[Math.min(chapterOf(w.profile), talk.lines.length - 1)];
+  // In New Game+ the story starts again but the hunter does not: Mara and Dov
+  // talk to the veteran (their last lines), never "your card says Rank E".
+  const chapter = w.profile.cycle > 0 ? talk.lines.length - 1 : chapterOf(w.profile);
+  const lines = talk.lines[Math.min(chapter, talk.lines.length - 1)];
   const text = lines[t.talks[who] % lines.length];
   t.talks[who] += 1;
   t.target = null;

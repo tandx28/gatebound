@@ -648,22 +648,20 @@ export class Effects {
   }
 
   /**
-   * Around the hunter: the aura of legendary and mythic gear by its perks, a
-   * mythic's ring underfoot, the bow's charge, dust when dashing and
-   * footprints when walking.
+   * Around the hunter: the aura of legendary and mythic gear by its perks (on
+   * the weapon, never the body: the perks come from the gear), the bow's
+   * charge, dust when dashing and footprints when walking.
    */
   private drawPlayer(w: World, dt: number, clock: number): void {
     const p = w.player;
     if (w.mode !== "gate" && w.mode !== "select") return;
     const pr = w.profile;
     const slots = [pr.activeWeapon === 1 ? "weapon2" : "weapon", "armour", "accessory"] as const;
-    let mythic = false;
     const perks: PerkId[] = [];
     for (const slot of slots) {
       const owned = pr.equipped[slot];
       const def = owned ? itemDef(owned) : undefined;
       if (!owned || !def || (def.rarity !== "legendary" && def.rarity !== "mythic")) continue;
-      if (def.rarity === "mythic") mythic = true;
       for (const perk of perksOf(owned)) if (!perks.includes(perk)) perks.push(perk);
     }
     this.stepClock += dt;
@@ -704,12 +702,6 @@ export class Effects {
     }
     // The Unstruck's title wears the margin's ink, in pale motes.
     if (pr.title === "unstruck" && Math.random() < 0.6) this.motes.add(p.x + (Math.random() - 0.5) * 30, 10 + Math.random() * 40, p.y + (Math.random() - 0.5) * 30, 0, 30, 0, 0.9, 0xb8b8c8);
-    if (mythic && w.mode === "gate") {
-      const ring = this.glowRing.next(0xff5a7a, 0.35 + 0.15 * Math.sin(clock * 3));
-      ring.scale.set(34, 1, 34);
-      ring.position.set(p.x, 1.5, p.y);
-      ring.rotation.y = clock * 0.6;
-    }
     if (w.mode !== "gate") return;
     // The bow's draw: a ring that closes in, gold when the shot is charged.
     if (p.drawT > 0) {

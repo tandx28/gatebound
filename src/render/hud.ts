@@ -706,16 +706,15 @@ function drawNotices(ctx: Ctx, w: World): void {
   const nw = 520;
   const x = VIEW_W / 2 - nw / 2;
   let y = w.mode === "select" ? 118 : Math.max(118, alertsBottom + 6);
-  // Over the open board they stand at the bottom, above the keys line, so the
-  // sections and the purse at the top are never covered.
+  // Over the open board one notice at a time takes the title's place above the purse:
+  // the board's rows run almost to the keys line, so a notice anywhere lower covered buttons.
   const overBoard = boardShowing(w);
+  if (overBoard) return drawBoardNotice(ctx, w, now);
   const heightOf = (body: string): number => {
     ctx.font = `${px(13)}px ${FONT}`;
     return px(44) + wrap(ctx, body, nw - PAD * 4).slice(0, 3).length * px(18);
   };
-  // One at a time over the board, so they never pile up over its rows.
-  const list = w.notices.slice(0, overBoard ? 1 : NOTICES_SHOWN);
-  if (overBoard) y = VIEW_H - 26 - list.reduce((n, x) => n + (heightOf(x.body) + 8) * Math.min(1, x.life * 2), 0);
+  const list = w.notices.slice(0, NOTICES_SHOWN);
   for (const n of list) {
     if (!noticeSeen.has(n)) noticeSeen.set(n, now);
     const age = (now - noticeSeen.get(n)!) / 1000;
@@ -741,6 +740,27 @@ function drawNotices(ctx: Ctx, w: World): void {
     ctx.restore();
     y += (h + 8) * Math.min(1, n.life * 2);
   }
+}
+
+/** The oldest notice, as one slim strip in the title's place over the open board. */
+function drawBoardNotice(ctx: Ctx, w: World, now: number): void {
+  const n = w.notices[0];
+  if (!n) return;
+  if (!noticeSeen.has(n)) noticeSeen.set(n, now);
+  const enter = clamp01((now - noticeSeen.get(n)!) / 1000 / 0.22);
+  const x = 320;
+  const nw = VIEW_W - 20 - x;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, n.life * 2) * enter;
+  panel(ctx, x, 22, nw, 64, GOLD);
+  ctx.textAlign = "center";
+  ctx.font = `bold ${px(15)}px ${FONT}`;
+  ctx.fillStyle = GOLD;
+  ctx.fillText(fit(ctx, n.title, nw - PAD * 2), x + nw / 2, 22 + Math.min(32, px(28)));
+  ctx.font = `${px(12)}px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  ctx.fillText(fit(ctx, n.body, nw - PAD * 2), x + nw / 2, 22 + Math.min(56, px(28) + px(22)));
+  ctx.restore();
 }
 
 function drawStatus(ctx: Ctx, w: World): void {
@@ -1334,7 +1354,8 @@ function drawHub(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `bold 26px ${FONT}`;
   ctx.fillStyle = TEXT;
-  ctx.fillText(GAME_NAME, VIEW_W / 2 + 140, 70);
+  // A notice over the board takes the title's place (see drawNotices).
+  if (w.notices.length === 0) ctx.fillText(GAME_NAME, VIEW_W / 2 + 140, 70);
   drawPurseStrip(ctx, w);
 
   tooltip = null;
@@ -1586,7 +1607,7 @@ function drawBestiary(ctx: Ctx, w: World): void {
     ctx.font = `12px ${FONT}`;
     ctx.fillStyle = tier > 0 ? GOLD : MUTED;
     const next = need.tiers.find((t) => n < t);
-    ctx.fillText(`${n} kills${tier > 0 ? `   ·   +${Math.round(huntBonus(pr, kind) * 100)}% damage` : ""}${next ? `   ·   next at ${next}` : "   ·   mastered"}`, x + BEAST.colW - 34, y + 20);
+    ctx.fillText(`${n} kill${n === 1 ? "" : "s"}${tier > 0 ? `   ·   +${Math.round(huntBonus(pr, kind) * 100)}% damage` : ""}${next ? `   ·   next at ${next}` : "   ·   mastered"}`, x + BEAST.colW - 34, y + 20);
     ctx.textAlign = "left";
     ctx.font = `11px ${FONT}`;
     ctx.fillStyle = n >= need.lore ? TEXT2 : DIM;
@@ -2150,7 +2171,8 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     drawTip(ctx, w);
     drawHelp(ctx, w);
   }
-  drawNotices(ctx, w);
+  // The end-of-gate panel says what matters; a notice left over from the last room would show through it.
+  if (w.mode !== "dead" && w.mode !== "cleared") drawNotices(ctx, w);
   drawHint(ctx, w, w.mode === "select" && !plaza);
   drawGateTip(ctx, w, mouseX, mouseY);
   if (w.sting && !w.cutscene) drawSting(ctx, w);

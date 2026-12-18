@@ -524,7 +524,7 @@ export function fileButtonAt(w: World, x: number, y: number): "export" | "import
 }
 
 /** Where the Story tab draws: chapters on the left, scenes on the right. */
-export const STORY = { chapterX: 150, sceneX: 660, top: TOP + 10, rowH: 58, sceneRow: 34, perColumn: 9, columnW: 310 };
+export const STORY = { chapterX: 150, sceneX: 660, top: TOP + 10, rowH: 58, sceneRow: 34, perColumn: 9, columnW: 290 };
 
 /** Where the struck lines are listed on the Story tab, under the scenes. */
 export const LINES_AT = { x: 660, y: 590 };
@@ -537,7 +537,8 @@ function storyButtons(w: World): Button[] {
     const col = Math.floor(i / STORY.perColumn);
     const x = STORY.sceneX + col * STORY.columnW;
     out.push({
-      rect: { x: x + 206, y: STORY.top + (i % STORY.perColumn) * STORY.sceneRow, w: 86, h: 26 },
+      // Two columns end inside the board's right edge (1240), level with the other pages.
+      rect: { x: x + 196, y: STORY.top + (i % STORY.perColumn) * STORY.sceneRow, w: 80, h: 26 },
       id: `scene:${id}`,
       label: "REPLAY",
       enabled: true,
@@ -840,7 +841,7 @@ export function hubButtons(w: World): Button[] {
       b.rect = { x: col + 330, y: TOP + r * ROW_H, w: 90, h: 28 };
       if (boss) b.rarity = "epic";
       out.push(b);
-      out.push({ rect: { x: col + 430, y: TOP + r * ROW_H, w: 90, h: 28 }, id: `echo:release:${i}`, label: "RELEASE", enabled: true, kind: "plain" });
+      out.push({ rect: { x: col + 430, y: TOP + r * ROW_H, w: 90, h: 28 }, id: `echo:release:${i}`, label: w.releaseAsk === i ? "SURE?" : "RELEASE", enabled: true, kind: "plain" });
     });
   } else if (w.tab === "story") {
     out.push(...storyButtons(w));

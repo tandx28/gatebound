@@ -30,6 +30,25 @@ function fit(ctx: Ctx, text: string, max: number): string {
   return `${t}…`;
 }
 
+/** The encounter prompt's room: between the status panel and the tracker. */
+const PROMPT_LEFT = 310;
+const PROMPT_RIGHT = 980;
+const PROMPT_W = 460;
+
+/** Words laid into at most two lines of `max` pixels; the second is cut by `fit` if still too long. */
+function wrapLines(ctx: Ctx, text: string, max: number): string[] {
+  if (ctx.measureText(text).width <= max) return [text];
+  const words = text.split(" ");
+  let first = "";
+  let i = 0;
+  for (; i < words.length; i++) {
+    const next = first ? `${first} ${words[i]}` : words[i];
+    if (ctx.measureText(next).width > max && first) break;
+    first = next;
+  }
+  return [first, words.slice(i).join(" ")];
+}
+
 function outlined(ctx: Ctx, text: string, x: number, y: number, color: string): void {
   ctx.lineWidth = 3;
   ctx.strokeStyle = "rgba(4,6,11,0.85)";
@@ -112,7 +131,12 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
     const s = project(prompt.x, prompt.y, 70);
     ctx.font = `bold ${prompt.near ? 13 : 11}px ${FONT}`;
     const text = prompt.near ? `[${promptKey(w, "KeyE")}] ${prompt.text}` : prompt.text;
-    outlined(ctx, fit(ctx, text, 620), s.x, s.y, prompt.near ? GOLD : TEXT2);
+    // Two lines at most, kept between the status panel (left) and the tracker
+    // (right): one long line ran under the tracker and lost its end.
+    const lines = wrapLines(ctx, text, PROMPT_W);
+    const half = Math.min(PROMPT_W, Math.max(...lines.map((l) => ctx.measureText(l).width))) / 2;
+    const x = Math.min(PROMPT_RIGHT - half, Math.max(PROMPT_LEFT + half, s.x));
+    lines.forEach((l, i) => outlined(ctx, fit(ctx, l, PROMPT_W), x, s.y - (lines.length - 1 - i) * 17, prompt.near ? GOLD : TEXT2));
   }
 
   // Timers, one line each under the other banners.

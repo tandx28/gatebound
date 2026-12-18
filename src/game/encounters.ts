@@ -543,7 +543,11 @@ export function resumeEncounter(raw: unknown, rooms: { id: number; cleared: bool
   const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
   const kind = r.kind as EncounterKind;
   const was = typeof r.stage === "string" ? r.stage : "done";
-  const stage: Encounter["stage"] = was === "done" ? "done" : was === "offer" ? "offer" : room.cleared ? "done" : "waiting";
+  // Saved in the step its room was cleared, an altar, cart, chest or vault had not yet
+  // turned to its offer: keep it active so the next step offers it, rather than losing it.
+  const offers = kind === "altar" || kind === "cart" || kind === "chest" || kind === "vault";
+  const stage: Encounter["stage"] =
+    was === "done" ? "done" : was === "offer" ? "offer" : room.cleared ? (was === "active" && offers ? "active" : "done") : "waiting";
   const pact = typeof r.pact === "string" && (PACT_IDS as string[]).includes(r.pact) ? (r.pact as PactId) : null;
   return {
     kind,
