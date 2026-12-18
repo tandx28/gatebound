@@ -449,7 +449,10 @@ export const PAUSE_ACTIONS = ["resume", "save", "exit"] as const;
 
 /** Buttons of the pause menu: actions on top, settings below. */
 export function pauseButtons(w: World): Button[] {
-  const labels: Record<(typeof PAUSE_ACTIONS)[number], string> = { resume: "RESUME", save: "SAVE GAME", exit: "SAVE AND EXIT" };
+  // The training ground saves nothing: its menu resets the dummies and leaves instead.
+  const labels: Record<(typeof PAUSE_ACTIONS)[number], string> = w.training
+    ? { resume: "RESUME", save: "RESET DUMMIES AND METER", exit: "LEAVE TRAINING" }
+    : { resume: "RESUME", save: "SAVE GAME", exit: "SAVE AND EXIT" };
   const actions: Button[] = PAUSE_ACTIONS.map((id, i) => ({
     rect: { x: VIEW_W / 2 - 150, y: 150 + i * 52, w: 300, h: 40 },
     id: `pause:${id}`,
@@ -685,6 +688,7 @@ function trialButtons(w: World): Button[] {
   const pr = w.profile;
   const rush = pr.rushBest > 0 ? `${Math.floor(pr.rushBest / 60)}:${String(pr.rushBest % 60).padStart(2, "0")}` : "none yet";
   const rows: [string, string, boolean, string, string, string, string][] = [
+    ["train:enter", "TRAINING GROUND", true, "", "Dummies that never fall: one stands, one walks, one strikes to dodge. A damage meter.", "Free cooldowns, potions put back, no death. Nothing earned, nothing lost.", "Always open"],
     ["gate:tower", "THE TOWER", towerOpen(pr), "RANK C", "Climb floor after floor until you fall or leave. Every fifth floor a master holds, and pays.", "Nothing is restocked on the way up. A Return Stone takes you out with what you found.", `Best floor ${pr.towerBest}`],
     ["gate:clock", "TIME TRIAL", towerOpen(pr), "RANK C", `The tower against a clock: ${CLOCK.start} s to start, +${CLOCK.perFloor} s a floor, +${CLOCK.perBoss} s a master's floor.`, "When the clock runs out the climb ends, and everything found is kept.", `Best floor ${pr.clockBest}   ·   floor ${CLOCK.title} earns a title`],
     riftRow(w),
@@ -693,8 +697,10 @@ function trialButtons(w: World): Button[] {
   if (pr.marginFound) {
     rows.push(["gate:margin", "THE MARGIN", true, "", "The Redactor waits where struck lines go. The hardest fight there is.", "Stand in the circles when the page is erased; cross the line before it crosses you.", pr.titles.includes("unstruck") ? "Struck out" : "Not yet beaten"]);
   }
+  // Rows close up when there are more of them, so the last still fits above the bottom.
+  const rowH = Math.min(TRIALS.rowH, Math.floor((VIEW_H - 40 - TRIALS.top) / rows.length));
   return rows.map(([id, name, open, need, sub, sub2, record], i) => ({
-    rect: { x: 980, y: TRIALS.top + i * TRIALS.rowH + 6, w: 150, h: 36 },
+    rect: { x: 980, y: TRIALS.top + i * rowH + 6, w: 150, h: 36 },
     id,
     label: open ? "ENTER" : need,
     enabled: open,

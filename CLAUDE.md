@@ -101,9 +101,16 @@ Conventions that everything relies on:
   is hidden while `w.cutscene` runs.
 - `GateKind` "practice" (`enterPractice`, `w.practice`) is the ultimate
   showcase: a scene in which the hunter uses the ultimate on its own (input
-  is replaced by `SHOWCASE_HANDS`), on inert targets, untouchable, never
-  settled, never saved as a resumable gate. `profile.ultPick` is which worn
+  is replaced by `showcaseHands`), staged per ultimate by `DEMOS` in
+  training.ts (foes, when it fires, blows at the hunter, the closing card),
+  never settled, never saved as a resumable gate. The scene's own shield is
+  off only while a `bare` plan shows the ultimate stopping blows, and those
+  blows go through the real `hurtPlayer`. `profile.ultPick` is which worn
   mythic's ultimate Y uses (`ultimateOf`).
+- `GateKind` "training" (`enterTraining`, `w.training`) is the training
+  ground: dummies labelled by `DUMMY_LABELS` that are refilled instead of
+  killed, a meter fed by `noteHit` (called from damageEnemy), hp floored at 1,
+  potions put back, the real ultimate cooldown given back by `endTraining`.
 - Pillars carry a `style` (view only, 0 to 3 per theme, or `WALL_STYLE`);
   `pillarFor` in decor.ts builds each shape. Ultimate names and text live in
   `ULTIMATES` (items.ts).
@@ -192,6 +199,8 @@ src/game/
                         cart, chest/mimic), elites on room entry, stepVariety
   affixes.ts            elite affixes (AFFIXES): makeElite, stepAffixes, affixDeath
   redactor.ts           the hidden boss: its moves and its hazards on the floor
+  training.ts           the training ground (dummies, damage meter) and the ultimate
+                        showcase's staged scenes and numbers (DEMOS, noteHit)
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
                         the struck lines, the margin and the Redactor
   balance/              bot.ts (scripted player), balance.test.ts (locked

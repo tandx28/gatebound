@@ -1,3 +1,4 @@
+import { newPractice } from "./training";
 import { describe, expect, it } from "vitest";
 import { seeded } from "../engine/rng";
 import { makeAlly } from "./allies";
@@ -310,7 +311,7 @@ describe("bounty progress", () => {
     const w = hub();
     enterGate(w, "E");
     const b = only(w, obj("slay_any"));
-    w.practice = { power: "ledgers_favour", cd: 0, t: 1, fired: false, age: 0 };
+    w.practice = newPractice("ledgers_favour", 0, 0);
     bountyEvent(w, { e: "kill", kind: "swarmer", boss: false });
     expect(b.have).toBe(0);
   });

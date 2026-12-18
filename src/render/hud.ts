@@ -20,6 +20,7 @@ import {
   STATUS,
   SKILLS,
   VIEW_H,
+  TRAIN,
   VIEW_W,
 } from "../game/config";
 import type { Rank } from "../game/config";
@@ -72,6 +73,7 @@ import {
 } from "../game/ui";
 import { version } from "../../package.json";
 import { drawTownHud } from "./hudTown";
+import { captionAt, commas, DEMOS, meterDps } from "../game/training";
 import { HINT_TIME } from "../game/hints";
 
 /** 2D overlay drawn on top of the 3D view: bars, labels, windows. */
@@ -1237,10 +1239,18 @@ function drawStory(ctx: Ctx, w: World): void {
   }
 }
 
-/** The ultimate showcase: between black bars, the ultimate's name and what it does. */
-function drawShowcase(ctx: Ctx, w: World): void {
+/**
+ * The ultimate showcase: between black bars, the ultimate's name, a caption
+ * saying what is happening, the live damage count and the hunter's health;
+ * at the end a card with the numbers (training.ts measures them).
+ */
+function drawShowcase(ctx: Ctx, w: World, project: Project): void {
   const show = w.practice!;
+  // The damage numbers first, under the bars: the point of the scene is to see them.
+  numbers.draw(ctx, project, FONT);
   const ult = ULTIMATES[show.power];
+  const plan = DEMOS[show.power];
+  const s = show.stats;
   const top = 64;
   const bottom = 130;
   ctx.fillStyle = "#000";
@@ -1253,18 +1263,114 @@ function drawShowcase(ctx: Ctx, w: World): void {
   ctx.textAlign = "right";
   ctx.font = `11px ${FONT}`;
   ctx.fillText(padSays(w, "SPACE / ENTER / click  back to the board", "{A}  back to the board"), VIEW_W - 40, 38);
-  // The name fades in, then the line under it.
+  // The live count in the top bar's middle: damage dealt, blows stopped.
+  ctx.textAlign = "center";
+  ctx.font = `bold 14px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  // Only what this ultimate does: a shield shows blows and damage taken, not "DAMAGE 0".
+  const parts: string[] = [];
+  if (s.damage > 0) parts.push(`DAMAGE ${commas(s.damage)}`, `FOES HIT ${s.struck.length}/${s.foes}`);
+  if (s.blows > 0) parts.push(`BLOWS ${s.blows}`, `TAKEN ${commas(s.landed)}`);
+  if (s.healed > 0) parts.push(`HEALED +${commas(s.healed)}`);
+  if (s.stunned > 0) parts.push(`STUNNED ${s.stunned}`);
+  if (s.held > 0) parts.push(`SWINGS HELD ${s.held}`);
+  if (s.echoes > 0) parts.push(`ECHOES ${s.echoes}`);
+  ctx.fillText(fit(ctx, parts.join("  ·  "), VIEW_W - 640), VIEW_W / 2, 39);
+  // The hunter's health, so a blow that does nothing is seen to do nothing.
+  const p = w.player;
+  const hx = 40;
+  const hy = VIEW_H - bottom + 104;
+  ctx.textAlign = "left";
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText(`HEALTH ${Math.round(p.hp)} / ${Math.round(p.d.maxHp)}`, hx, hy - 6);
+  bar(ctx, hx, hy, 220, 8, p.hp / p.d.maxHp, p.hp / p.d.maxHp < 0.3 ? "#ff5a60" : "#5ee6a0");
+  // The name fades in, then the caption under it.
   const k = Math.min(1, show.age / 0.6);
   ctx.textAlign = "center";
   ctx.font = `bold 26px ${FONT}`;
   ctx.fillStyle = `rgba(255,216,74,${k})`;
   ctx.shadowColor = GOLD;
-  ctx.shadowBlur = 14 * k;
-  ctx.fillText(ult.name.toUpperCase(), VIEW_W / 2, VIEW_H - bottom + 48);
+  ctx.shadowBlur = calm ? 0 : 14 * k;
+  ctx.fillText(ult.name.toUpperCase(), VIEW_W / 2, VIEW_H - bottom + 42);
   ctx.shadowBlur = 0;
-  ctx.font = `14px ${FONT}`;
+  ctx.font = `${px(14)}px ${FONT}`;
   ctx.fillStyle = `rgba(207,228,255,${Math.min(1, Math.max(0, (show.age - 0.4) / 0.6))})`;
-  ctx.fillText(ult.about, VIEW_W / 2, VIEW_H - bottom + 80);
+  ctx.fillText(fit(ctx, captionAt(plan, show.age) || ult.about, VIEW_W - 640), VIEW_W / 2, VIEW_H - bottom + 74);
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = DIM;
+  ctx.fillText(fit(ctx, ult.about, VIEW_W - 640), VIEW_W / 2, VIEW_H - bottom + 98);
+  if (show.card) drawShowcaseCard(ctx, ult.name, show.card);
+}
+
+/** The closing card: what the ultimate did, in numbers. */
+function drawShowcaseCard(ctx: Ctx, name: string, lines: string[]): void {
+  const pw = 760;
+  const ph = 70 + lines.length * 26;
+  const x = (VIEW_W - pw) / 2;
+  const y = 64 + (VIEW_H - 64 - 130 - ph) / 2;
+  panel(ctx, x, y, pw, ph, GOLD);
+  ctx.textAlign = "center";
+  ctx.font = `bold 15px ${FONT}`;
+  ctx.fillStyle = GOLD;
+  ctx.fillText(`${name.toUpperCase()}   ·   WHAT IT DID`, VIEW_W / 2, y + 32);
+  ctx.font = `${px(13)}px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  lines.forEach((line, i) => ctx.fillText(fit(ctx, line, pw - 40), VIEW_W / 2, y + 62 + i * 26));
+}
+
+/** The training ground's meter, where the quest tracker would be. */
+function drawTraining(ctx: Ctx, w: World): void {
+  const t = w.training!;
+  const m = t.meter;
+  const pw = 280;
+  const x = VIEW_W - 20 - pw;
+  const y = 20;
+  const ph = 268;
+  panel(ctx, x, y, pw, ph);
+  ctx.textAlign = "left";
+  ctx.font = `bold 13px ${FONT}`;
+  ctx.fillStyle = GOLD;
+  ctx.fillText("TRAINING GROUND", x + 14, y + 22);
+  ctx.textAlign = "right";
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = MUTED;
+  ctx.fillText(`DUMMIES RANK ${t.rank}`, x + pw - 14, y + 22);
+  ctx.textAlign = "left";
+  ctx.fillStyle = MUTED;
+  ctx.fillText(`DAMAGE A SECOND (last ${TRAIN.window} s)`, x + 14, y + 46);
+  ctx.font = `bold 24px ${FONT}`;
+  ctx.fillStyle = TEXT;
+  const dps = meterDps(m);
+  ctx.fillText(commas(dps), x + 14, y + 74);
+  const rows: [string, string][] = [
+    ["TOTAL", commas(m.total)],
+    ["HITS", String(m.hits)],
+    ["CRITS", m.hits > 0 ? `${m.crits}  (${Math.round((m.crits / m.hits) * 100)}%)` : "0"],
+    ["BIGGEST HIT", commas(m.biggest)],
+    ["STRIKER'S BLOWS DODGED", `${t.dodged} of ${t.blows}`],
+    ["DAMAGE TAKEN", commas(t.taken)],
+  ];
+  rows.forEach(([label, value], i) => {
+    const ry = y + 98 + i * 18;
+    ctx.textAlign = "left";
+    ctx.font = `11px ${FONT}`;
+    ctx.fillStyle = MUTED;
+    ctx.fillText(label, x + 14, ry);
+    ctx.textAlign = "right";
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.fillStyle = TEXT;
+    ctx.fillText(value, x + pw - 14, ry);
+  });
+  // What the number means: an ordinary foe of the dummies' rank, felled at this pace.
+  ctx.textAlign = "left";
+  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = TEXT2;
+  const fell = dps > 0 ? `${(t.foeHp / dps).toFixed(1)} s` : "-";
+  ctx.fillText(fit(ctx, `Rank ${t.rank} Colossus, ${commas(t.foeHp)} hp: ${fell}`, pw - 28), x + 14, y + 216);
+  ctx.fillStyle = DIM;
+  ctx.fillText(fit(ctx, padSays(w, `${promptKey(w, "KeyT")} leave  ·  K reset  ·  L rank`, "{Start}  menu: reset or leave"), pw - 28), x + 14, y + 240);
+  ctx.fillText(fit(ctx, "ESC menu  ·  no death, no rewards", pw - 28), x + 14, y + 256);
 }
 
 /** A cutscene: the stage between two black bars, with the line being spoken below. */
@@ -1802,7 +1908,7 @@ function drawPause(ctx: Ctx, w: World): void {
   ctx.font = `12px ${FONT}`;
   ctx.fillStyle = MUTED;
   const d = w.dungeon;
-  const where = d ? `RANK ${w.rank} GATE   ·   room ${d.rooms.filter((r) => r.cleared).length + 1} of ${d.rooms.length}` : `RANK ${w.rank} GATE`;
+  const where = w.training ? `TRAINING GROUND   ·   dummies rank ${w.training.rank}` : d ? `RANK ${w.rank} GATE   ·   room ${d.rooms.filter((r) => r.cleared).length + 1} of ${d.rooms.length}` : `RANK ${w.rank} GATE`;
   ctx.fillText(fit(ctx, `${where}   ·   level ${w.player.prog.level}`, p.w - 80), VIEW_W / 2, p.y + 68);
   for (const b of pauseButtons(w)) drawButton(ctx, w, b);
   // The keyboard's pick carries a pointer, so it reads without the colour.
@@ -1828,7 +1934,7 @@ function drawPause(ctx: Ctx, w: World): void {
   ctx.textAlign = "center";
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = MUTED;
-  ctx.fillText("A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 30);
+  ctx.fillText(w.training ? "Nothing in the training ground is earned, lost or saved." : "A saved gate resumes from the start of the current room.", VIEW_W / 2, p.y + p.h - 30);
   // The heat in force, in full (two lines at most): the gate's own chip shows only the total.
   const heat = w.mode === "gate" ? heatLine(w) : null;
   if (heat) {
@@ -2140,7 +2246,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     return drawFade(ctx);
   }
   if (w.cutscene) return drawCutscene(ctx, w);
-  if (w.practice && w.mode === "gate") return drawShowcase(ctx, w);
+  if (w.practice && w.mode === "gate") return drawShowcase(ctx, w, project);
 
   // Walking the plaza: the town's own overlay instead of the board.
   const plaza = w.mode === "select" && !!w.town && !w.town.boardOpen;
@@ -2164,7 +2270,8 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     drawAilments(ctx, w);
     drawPurse(ctx, w);
     drawSkills(ctx, w);
-    drawTracker(ctx, w, drawMinimap(ctx, w) + 10);
+    if (w.training) drawTraining(ctx, w);
+    else drawTracker(ctx, w, drawMinimap(ctx, w) + 10);
     drawBossBar(ctx, w);
     drawAlerts(ctx, w);
     drawGateVariety(ctx, w, project, Math.max(74, alertsBottom));

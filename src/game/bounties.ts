@@ -623,7 +623,7 @@ function countFor(w: World, obj: Objective, ev: LoopEvent): number {
 /** Count an event toward every open bounty whose twist holds. */
 export function bountyEvent(w: World, ev: LoopEvent): void {
   // The ultimate showcase is a scene, not a fight.
-  if (w.practice) return;
+  if (w.practice || w.training) return;
   const pr = w.profile;
   // One notice and one sound per event, however many bounties it finishes.
   let finished: Bounty | null = null;

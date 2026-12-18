@@ -1,3 +1,4 @@
+import type { Practice, Training } from "./training";
 import type { PadStyle } from "../engine/input";
 import type { Pillar, Trap } from "./rooms";
 import type { CutsceneState } from "./cutscenes";
@@ -653,7 +654,7 @@ export const BAG_KINDS: BagKind[] = ["all", "weapon", "armour", "accessory"];
 export const BAG_RARITIES = [0, 2, 3, 4];
 export const BAG_SORTS: BagSort[] = ["newest", "rarity", "name", "kind"];
 
-export type GateKind = "normal" | "key" | "penalty" | "rite" | "break" | "tower" | "clock" | "rush" | "margin" | "practice";
+export type GateKind = "normal" | "key" | "penalty" | "rite" | "break" | "tower" | "clock" | "rush" | "margin" | "practice" | "training";
 
 /** Enough of a gate in progress to resume it from the current room. */
 export interface GateSnapshot {
@@ -783,11 +784,16 @@ export interface World {
   /**
    * The ultimate showcase: a short scene in a room of targets where the
    * hunter uses a mythic's ultimate on their own. Which one, the real
-   * cooldown to give back afterwards, seconds until the next phase (the
-   * ultimate, then the end), whether it has been used, and how long the
-   * scene has run.
+   * cooldown to give back afterwards, how long the scene has run, what it
+   * has measured, and the closing card (training.ts, `Practice`).
    */
-  practice: { power: PowerId; cd: number; t: number; fired: boolean; age: number } | null;
+  practice: Practice | null;
+  /**
+   * The training ground (training.ts): its damage meter, the dummies' rank,
+   * the striking dummy's timing and what to give back on the way out. Null
+   * everywhere else.
+   */
+  training: Training | null;
   /** The Redactor's hazards: the floor about to be erased, walls sweeping across, bars about to fall. */
   erasure: Erasure | null;
   sweeps: Sweep[];
@@ -982,6 +988,8 @@ export function hurtPlayer(w: World, amount: number, status?: StatusId): boolean
       floatText(w, e.x, e.y, String(back), "#c8e060");
     }
   }
+  // Nobody dies in the training ground: the last point of health holds.
+  if (p.hp <= 0 && w.training) p.hp = 1;
   if (p.hp <= 0) w.mode = "dead";
   return true;
 }

@@ -79,8 +79,16 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
 - Every mythic has an ultimate on Y that recharges over 90 s, faster with kills.
   Wearing more than one mythic, choose which ultimate Y uses on the equipment page.
   Point at a mythic in the smithy or on the equipment page to read what its ultimate does;
-  SEE ULTIMATE plays it as a short scene on a ring of targets (Space, Enter or
-  a click returns to the board; nothing is won or lost, the cooldown is kept).
+  SEE ULTIMATE plays it as a short scene staged for that ultimate, with the
+  damage numbers on the foes, a running count, and a closing card of what it did
+  (foes and a boss strike an Untouchable hunter for 0; Breakwater is used at full
+  and at low health; Favour Called starts hurt). Space, Enter or a click returns
+  to the board; nothing is won or lost, the cooldown and flask are kept.
+- The Training Ground (Adventure > Trials): a still dummy, a walking dummy and
+  a striking dummy whose warned blows teach dodging. A meter shows damage a second,
+  total, hits, crits and the biggest hit. T leaves, K resets the meter and every
+  cooldown, L changes the dummies' rank; Esc's menu does both too. Short ultimate
+  cooldown, potions put back, no death, nothing earned.
 - Rooms vary: drums, broken columns, obelisks and statues; piers, chained and
   broken piers, pedestals; stalagmites, crystal spires and stacked boulders;
   low walls and groves of slender pillars; cracks, rugs, grave slabs, grates,
