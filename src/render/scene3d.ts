@@ -1337,7 +1337,7 @@ export class Scene3D {
     }
 
     this.composer.render();
-    this.preview.draw(this.renderer, previewWeapon(w), PREVIEW_VIEW, this.size.w, this.size.h, this.clock);
+    this.preview.draw(this.renderer, previewWeapon(w), PREVIEW_VIEW, this.size.w, this.size.h, this.clock, w.settings.reduceFlash);
     this.camera.position.copy(steady);
     this.camera.updateMatrixWorld();
   }

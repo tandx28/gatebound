@@ -96,7 +96,9 @@ Conventions that everything relies on:
   legendary, moving parts only on mythics. It also needs a model in
   `tools/blender/weapons.py` (mirror its FORMS entry there and run `npm run
   models -- weapons`): the game copies it and re-skins each part by its
-  material's role name; without one it falls back to the code-built form.
+  material's role name; without one it falls back to the code-built form. A mythic's moving
+  parts are nodes with a `mythic` extra (orbit, spin or bob props), dropped
+  below mythic; weapons.glb is quantized (`lib.quantize`) and kept under 2 MB.
 - Anything drawn only for play (auras, rings, aim line, footprints, marks)
   is hidden while `w.cutscene` runs.
 - `GateKind` "practice" (`enterPractice`, `w.practice`) is the ultimate
@@ -216,6 +218,9 @@ src/render/
                         the Blender model when there is one (fromModel)
   weaponModels.ts       loads weapons.glb after the figures; weapons.ts builds
                         from code until it arrives
+  weaponAura.ts         the aura on the weapon in hand and in the preview: flame
+                        tongues, arcs, motes and mist by element (Form.aura, auraOf),
+                        strength by rarity; hidden in cutscenes, calm with reduceFlash
   city.ts               Veyra's plaza at dusk, drawn instead of the room while w.town is
                         set: buildings, portals, houses round it, sky, smoke, townsfolk;
                         borrows the scene's lights and gives them back (city.test.ts)

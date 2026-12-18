@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { baseOf, itemDef, perksOf, type PerkId, type Rarity, type WeaponType } from "../game/items";
 import { flame } from "./fire";
+import type { AuraLook, AuraStyle } from "./weaponAura";
 import { weaponsReady, weaponTemplate } from "./weaponModels";
 
 /**
@@ -70,48 +71,50 @@ export interface Form {
   glow: number;
   pattern: Pattern;
   extra?: Extra;
+  /** The aura it carries from rare up when no element overrides it (weaponAura.ts). */
+  aura?: AuraStyle;
 }
 
 /** Each named weapon's form, by base id. */
 export const FORMS: Record<string, Form> = {
   // Daggers
   iron_fang: { blade: "straight", len: 12, width: 2.6, guard: "bar", pommel: "ball", glow: 0x7fb8ff, pattern: "steady" },
-  bone_shiv: { blade: "fang", len: 11, width: 2.8, guard: "none", pommel: "ring", stuff: "bone", grip: 0x4a3a2a, runes: 2, glow: 0xb8ffcf, pattern: "pulse" },
-  hunters_kris: { blade: "wave", len: 13, width: 2.6, guard: "crescent", pommel: "gem", grip: 0x3a2416, glow: 0xffb04a, pattern: "pulse" },
-  gale_knife: { blade: "leaf", len: 12, width: 2.8, guard: "wing", pommel: "feather", glow: 0x8affd8, pattern: "ripple" },
-  voltaic_edge: { blade: "serrate", len: 13, width: 2.6, guard: "bar", pommel: "spike", runes: 3, glow: 0xfff27a, pattern: "flicker" },
-  nightglass: { blade: "leaf", len: 14, width: 3, guard: "disc", pommel: "gem", stuff: "glass", glow: 0xb06aff, pattern: "pulse" },
-  kingfisher: { blade: "curved", len: 15, width: 2.6, guard: "wing", pommel: "feather", grip: 0x14505a, runes: 3, glow: 0x3ae0ff, pattern: "ripple" },
-  choir_baton: { blade: "needle", len: 16, width: 1.8, guard: "ring", pommel: "gem", stuff: "gold", grip: 0xf0ead8, runes: 4, glow: 0xd8a8ff, pattern: "runes" },
-  mirror_edge: { blade: "broad", len: 14, width: 2.8, guard: "crescent", pommel: "gem", stuff: "mirror", glow: 0xe8f4ff, pattern: "ripple" },
-  ashen_wake: { blade: "fang", len: 15, width: 3.2, guard: "crescent", pommel: "spike", stuff: "obsidian", runes: 4, glow: 0xff6a20, pattern: "flicker", extra: "ashes" },
+  bone_shiv: { blade: "fang", len: 11, width: 2.8, guard: "none", pommel: "ring", stuff: "bone", grip: 0x4a3a2a, runes: 2, glow: 0xb8ffcf, pattern: "pulse", aura: "venom" },
+  hunters_kris: { blade: "wave", len: 13, width: 2.6, guard: "crescent", pommel: "gem", grip: 0x3a2416, glow: 0xffb04a, pattern: "pulse", aura: "embers" },
+  gale_knife: { blade: "leaf", len: 12, width: 2.8, guard: "wing", pommel: "feather", glow: 0x8affd8, pattern: "ripple", aura: "wind" },
+  voltaic_edge: { blade: "serrate", len: 13, width: 2.6, guard: "bar", pommel: "spike", runes: 3, glow: 0xfff27a, pattern: "flicker", aura: "arcs" },
+  nightglass: { blade: "leaf", len: 14, width: 3, guard: "disc", pommel: "gem", stuff: "glass", glow: 0xb06aff, pattern: "pulse", aura: "shadow" },
+  kingfisher: { blade: "curved", len: 15, width: 2.6, guard: "wing", pommel: "feather", grip: 0x14505a, runes: 3, glow: 0x3ae0ff, pattern: "ripple", aura: "wind" },
+  choir_baton: { blade: "needle", len: 16, width: 1.8, guard: "ring", pommel: "gem", stuff: "gold", grip: 0xf0ead8, runes: 4, glow: 0xd8a8ff, pattern: "runes", aura: "radiant" },
+  mirror_edge: { blade: "broad", len: 14, width: 2.8, guard: "crescent", pommel: "gem", stuff: "mirror", glow: 0xe8f4ff, pattern: "ripple", aura: "frost" },
+  ashen_wake: { blade: "fang", len: 15, width: 3.2, guard: "crescent", pommel: "spike", stuff: "obsidian", runes: 4, glow: 0xff6a20, pattern: "flicker", aura: "embers", extra: "ashes" },
   // Swords
   militia_sword: { blade: "straight", len: 28, width: 3.2, guard: "bar", pommel: "ball", glow: 0x7fb8ff, pattern: "steady" },
-  falchion: { blade: "curved", len: 27, width: 3.8, guard: "bar", pommel: "ring", grip: 0x3a2416, glow: 0xffc46a, pattern: "steady" },
-  gatecleaver: { blade: "cleaver", len: 28, width: 4, guard: "disc", pommel: "spike", runes: 4, glow: 0x5ee6ff, pattern: "runes" },
-  dusk_blade: { blade: "leaf", len: 30, width: 3.6, guard: "crescent", pommel: "gem", grip: 0x2a1438, runes: 3, glow: 0xff7a4a, pattern: "pulse" },
-  oathkeeper: { blade: "broad", len: 32, width: 3.8, guard: "wing", pommel: "gem", stuff: "gold", grip: 0x5a1a1a, runes: 5, glow: 0xffd84a, pattern: "runes" },
-  twin_fang: { blade: "fang", len: 29, width: 2.8, guard: "wing", pommel: "spike", twin: true, runes: 4, glow: 0xff3a50, pattern: "pulse", extra: "fangs" },
+  falchion: { blade: "curved", len: 27, width: 3.8, guard: "bar", pommel: "ring", grip: 0x3a2416, glow: 0xffc46a, pattern: "steady", aura: "radiant" },
+  gatecleaver: { blade: "cleaver", len: 28, width: 4, guard: "disc", pommel: "spike", runes: 4, glow: 0x5ee6ff, pattern: "runes", aura: "radiant" },
+  dusk_blade: { blade: "leaf", len: 30, width: 3.6, guard: "crescent", pommel: "gem", grip: 0x2a1438, runes: 3, glow: 0xff7a4a, pattern: "pulse", aura: "shadow" },
+  oathkeeper: { blade: "broad", len: 32, width: 3.8, guard: "wing", pommel: "gem", stuff: "gold", grip: 0x5a1a1a, runes: 5, glow: 0xffd84a, pattern: "runes", aura: "radiant" },
+  twin_fang: { blade: "fang", len: 29, width: 2.8, guard: "wing", pommel: "spike", twin: true, runes: 4, glow: 0xff3a50, pattern: "pulse", aura: "shadow", extra: "fangs" },
   // Spears
   ash_spear: { spear: "leaf", grip: 0x7a5a3a, glow: 0x9fd8ff, pattern: "steady" },
-  pike: { spear: "pike", grip: 0x4a3424, glow: 0xffb04a, pattern: "steady" },
-  glaive: { spear: "glaive", grip: 0x2a2a34, runes: 3, glow: 0x6affc8, pattern: "pulse" },
-  stormlance: { spear: "fork", grip: 0x1e2a44, runes: 4, glow: 0xfff27a, pattern: "flicker" },
-  horizon: { spear: "crescent", grip: 0xe8d8b0, stuff: "gold", runes: 4, glow: 0xffa84a, pattern: "ripple" },
-  trials_end: { spear: "trident", grip: 0x1a1a24, runes: 5, glow: 0x7af0ff, pattern: "runes", extra: "rings" },
+  pike: { spear: "pike", grip: 0x4a3424, glow: 0xffb04a, pattern: "steady", aura: "embers" },
+  glaive: { spear: "glaive", grip: 0x2a2a34, runes: 3, glow: 0x6affc8, pattern: "pulse", aura: "wind" },
+  stormlance: { spear: "fork", grip: 0x1e2a44, runes: 4, glow: 0xfff27a, pattern: "flicker", aura: "arcs" },
+  horizon: { spear: "crescent", grip: 0xe8d8b0, stuff: "gold", runes: 4, glow: 0xffa84a, pattern: "ripple", aura: "radiant" },
+  trials_end: { spear: "trident", grip: 0x1a1a24, runes: 5, glow: 0x7af0ff, pattern: "runes", aura: "arcs", extra: "rings" },
   // Bows
   short_bow: { limb: "simple", grip: 0x7a5a3a, glow: 0x9fd8ff, pattern: "steady" },
-  hunters_bow: { limb: "long", grip: 0x5a3a22, glow: 0xffc46a, pattern: "steady" },
-  recurve: { limb: "recurve", grip: 0x2a2a34, runes: 2, glow: 0x5ee6ff, pattern: "pulse" },
-  gale_bow: { limb: "wing", grip: 0xd8e8f0, runes: 2, glow: 0x8affd8, pattern: "ripple" },
-  last_light: { limb: "sun", grip: 0xe9b84a, stuff: "gold", runes: 2, glow: 0xffe08a, pattern: "pulse" },
+  hunters_bow: { limb: "long", grip: 0x5a3a22, glow: 0xffc46a, pattern: "steady", aura: "radiant" },
+  recurve: { limb: "recurve", grip: 0x2a2a34, runes: 2, glow: 0x5ee6ff, pattern: "pulse", aura: "wind" },
+  gale_bow: { limb: "wing", grip: 0xd8e8f0, runes: 2, glow: 0x8affd8, pattern: "ripple", aura: "wind" },
+  last_light: { limb: "sun", grip: 0xe9b84a, stuff: "gold", runes: 2, glow: 0xffe08a, pattern: "pulse", aura: "radiant" },
   // Staves
-  oak_staff: { staff: "gnarl", grip: 0x6b4a2c, glow: 0x9aff7a, pattern: "pulse" },
-  acolyte_rod: { staff: "ring", grip: 0xe0d8c8, glow: 0x9fd8ff, pattern: "steady" },
-  ember_staff: { staff: "brazier", grip: 0x2a1a14, runes: 3, glow: 0xff6a20, pattern: "flicker" },
-  starwell: { staff: "crescent", grip: 0x1e2a50, runes: 3, glow: 0xc8e0ff, pattern: "ripple" },
-  veyra_lantern: { staff: "lantern", grip: 0x3a2c22, runes: 3, glow: 0x5ee6ff, pattern: "pulse" },
-  blank_quill: { staff: "quill", grip: 0xf0f0f4, runes: 4, glow: 0xe8e8ff, pattern: "runes", extra: "pages" },
+  oak_staff: { staff: "gnarl", grip: 0x6b4a2c, glow: 0x9aff7a, pattern: "pulse", aura: "venom" },
+  acolyte_rod: { staff: "ring", grip: 0xe0d8c8, glow: 0x9fd8ff, pattern: "steady", aura: "radiant" },
+  ember_staff: { staff: "brazier", grip: 0x2a1a14, runes: 3, glow: 0xff6a20, pattern: "flicker", aura: "embers" },
+  starwell: { staff: "crescent", grip: 0x1e2a50, runes: 3, glow: 0xc8e0ff, pattern: "ripple", aura: "frost" },
+  veyra_lantern: { staff: "lantern", grip: 0x3a2c22, runes: 3, glow: 0x5ee6ff, pattern: "pulse", aura: "radiant" },
+  blank_quill: { staff: "quill", grip: 0xcfd0d8, runes: 4, glow: 0xe8e8ff, pattern: "runes", aura: "ink", extra: "pages" },
 };
 
 /** The plain make of each type, for an unknown or missing base. */
@@ -127,6 +130,29 @@ const PLAIN: Record<WeaponType, Form> = {
 export function formOf(type: WeaponType, base: string | null | undefined): Form {
   const f = base ? FORMS[base] : undefined;
   return f && (type === "bow" ? !!f.limb : type === "spear" ? !!f.spear : type === "staff" ? !!f.staff : !!f.blade) ? f : PLAIN[type];
+}
+
+/** Which aura each elemental perk brings to a weapon, over the weapon's own. */
+const ELEMENT_AURA: Partial<Record<PerkId, AuraStyle>> = { burn: "embers", frost: "frost", poison: "venom", chain: "arcs", bleed: "blood", lifesteal: "blood" };
+/** How much of a weapon's aura shows at each rarity: none below rare, the most on a mythic. */
+const AURA_STRENGTH = [0, 0, 0.45, 0.65, 0.85, 1];
+/** An element shows a little of its aura on any weapon, however plain. */
+const ELEMENT_AURA_FLOOR = 0.3;
+
+/**
+ * The aura an owned weapon carries: its first element's, else its form's own,
+ * as strong as its rarity allows. Null for none (a plain weapon below rare).
+ */
+export function auraOf(owned: string | null | undefined): AuraLook | null {
+  if (!owned) return null;
+  const def = itemDef(owned);
+  if (!def?.weapon) return null;
+  const tier = TIER[def.rarity];
+  const element = perksOf(owned).find((perk) => ELEMENT_AURA[perk] !== undefined);
+  if (element) return { style: ELEMENT_AURA[element]!, color: ELEMENT[element] ?? 0xffffff, strength: Math.max(ELEMENT_AURA_FLOOR, AURA_STRENGTH[tier]) };
+  const form = formOf(def.weapon, baseOf(owned));
+  if (!form.aura || AURA_STRENGTH[tier] <= 0) return null;
+  return { style: form.aura, color: form.glow, strength: AURA_STRENGTH[tier] };
 }
 
 /** How strongly a weapon glows in the hand: held back, so the fight stays readable. */
@@ -570,7 +596,7 @@ function buildStaff(g: THREE.Group, k: Kit): { from: number; to: number } {
     return { from: end - 2, to: end - 12 };
   } else {
     // The Blank Quill: a great feather, and a nib of ink with a white slit of light.
-    const vane = new THREE.MeshStandardMaterial({ color: 0xf4f4f8, roughness: 0.6, side: THREE.DoubleSide });
+    const vane = new THREE.MeshStandardMaterial({ color: 0xc9cad2, roughness: 0.6, side: THREE.DoubleSide });
     for (const side of [-1, 1]) {
       const feather = new THREE.Mesh(slab(bladeShape("leaf", 24, 7, 0), 0.3, 0), vane);
       feather.position.set(0, end + 22, side * 2.2);
@@ -714,10 +740,23 @@ function fromModel(g: THREE.Group, k: Kit, type: WeaponType, src: THREE.Object3D
   const inlay = k.edgeLit ? null : darkInlay();
   const bands = 1 + Math.min(3, k.tier);
   const drop: THREE.Object3D[] = [];
+  let moving = false;
   body.traverse((o) => {
     // Named after the weapon, so a weapon whose own id ends the same way is not caught.
     if (o.name === `${src.name}_limbs`) o.userData.limbs = true;
     if (o.name === `${src.name}_lantern`) o.userData.swing = true;
+    // A mythic's showpieces: shown only at mythic rarity, and moved by animateWeapon.
+    const u = o.userData;
+    if (u.mythic !== undefined) {
+      if (k.tier < 5) {
+        drop.push(o);
+        return;
+      }
+      moving = true;
+      if (u.orbit_r !== undefined) u.orbit = { r: num(u.orbit_r, 4), speed: num(u.orbit_speed, 1), y: num(u.orbit_y, 0), phase: num(u.orbit_phase, 0) };
+      if (u.spin !== undefined) u.spin = num(u.spin, 1);
+      if (u.bob !== undefined) u.bob = { amp: num(u.bob, 0.3), speed: num(u.bob_speed, 2), phase: num(u.bob_phase, 0), y: o.position.y };
+    }
     // A spear has more bands down its shaft the finer its make.
     const band = /_band_(\d+)$/.exec(o.name);
     if (band && Number(band[1]) >= bands) drop.push(o);
@@ -748,6 +787,11 @@ function fromModel(g: THREE.Group, k: Kit, type: WeaponType, src: THREE.Object3D
         if (inlay) m.material = inlay;
         else lightUp(m, k.edge, k.pattern, (0.9 + 0.25 * k.tier) * k.bright);
         break;
+      case "hone":
+        // The honed edge: bright steel below rare, a fainter line of the edge's light from rare up.
+        if (inlay) m.material = k.metal;
+        else lightUp(m, k.edge, k.pattern, (0.45 + 0.12 * k.tier) * k.bright);
+        break;
       case "gem":
         lightUp(m, k.form.glow, k.pattern, (1.2 + k.tier * 0.15) * k.bright);
         break;
@@ -767,6 +811,8 @@ function fromModel(g: THREE.Group, k: Kit, type: WeaponType, src: THREE.Object3D
     }
   });
   for (const o of drop) o.removeFromParent();
+  // A model that brings its own moving parts needs none built for it.
+  if (moving) g.userData.ownExtras = true;
   g.add(body);
   const u = src.userData;
   if (type === "bow") addString(g, k, num(u.R, 11) * size);
@@ -805,7 +851,7 @@ function addExtra(g: THREE.Group, k: Kit, extra: Extra, from: number, to: number
     }
   } else {
     // Pages that drift round the nib, and drops of ink.
-    const paper = new THREE.MeshStandardMaterial({ color: 0xf6f2e8, emissive: glow, emissiveIntensity: 0.35 * k.bright, side: THREE.DoubleSide });
+    const paper = new THREE.MeshStandardMaterial({ color: 0xd9d2c2, emissive: glow, emissiveIntensity: 0.35 * k.bright, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const page = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), paper);
       page.userData.orbit = { r: 7, speed: 0.9, y: mid + (i % 2 ? 3 : -3), phase: (i * Math.PI) / 2 };
@@ -828,7 +874,8 @@ export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
   const element = look.element && ELEMENT[look.element] !== undefined ? ELEMENT[look.element]! : null;
   const metal = stuffMat(form.stuff ?? "steel", tier);
   // A blade of the finest make carries a little of its glow in the metal itself.
-  if (tier >= 3 && form.stuff !== "glass") {
+  // Not in glass or obsidian, whose dark is the point of them.
+  if (tier >= 3 && form.stuff !== "glass" && form.stuff !== "obsidian") {
     metal.emissive.setHex(element ?? form.glow);
     metal.emissiveIntensity = 0.04 * tier * (look.bright ?? 1);
   }
@@ -847,14 +894,15 @@ export function weaponModel(type: WeaponType, look: WeaponLook): THREE.Group {
   // The Blender model only for the weapon's own form: an unknown base keeps the plain built one.
   const model = look.base && own === FORMS[look.base] ? weaponTemplate(look.base) : null;
   const { from, to } = model ? fromModel(g, kit, type, model) : type === "spear" ? buildSpear(g, kit) : type === "staff" ? buildStaff(g, kit) : type === "bow" ? buildBow(g, kit) : buildBlade(g, kit, type);
-  if (tier >= 5 && form.extra) addExtra(g, kit, form.extra, from, to);
+  if (tier >= 5 && form.extra && !g.userData.ownExtras) addExtra(g, kit, form.extra, from, to);
 
   // The element itself, along the working part.
   const el = look.element;
   if (el === "burn") {
-    for (let i = 0; i < 4; i++) {
-      const f = flame(ELEMENT.burn!, 2.4, 9 + (i % 2) * 3);
-      f.position.y = from + ((to - from) * (i + 0.5)) / 4;
+    // Small tongues along the steel; the aura (weaponAura.ts) carries the rest of the fire.
+    for (let i = 0; i < 3; i++) {
+      const f = flame(ELEMENT.burn!, 1.1, 4 + (i % 2) * 1.5);
+      f.position.y = from + ((to - from) * (i + 0.5)) / 3;
       // Flames lick up the blade toward the hand, whichever way it is held.
       f.rotation.x = Math.PI;
       g.add(f);
@@ -944,5 +992,11 @@ export function animateWeapon(g: THREE.Object3D, t: number): void {
     }
     if (u.spin !== undefined) o.rotation.set(Math.PI / 2 + Math.sin(t) * (u.tilt ?? 0.4), 0, t * u.spin);
     if (u.swing) o.rotation.x = Math.sin(t * 1.7) * 0.22;
+    if (u.bob) {
+      // A fragment floating in place, rising and settling, turning a little.
+      const b = u.bob as { amp: number; speed: number; phase: number; y: number };
+      o.position.y = b.y + Math.sin(t * b.speed + b.phase) * b.amp;
+      o.rotation.y = Math.sin(t * b.speed * 0.5 + b.phase) * 0.4;
+    }
   });
 }

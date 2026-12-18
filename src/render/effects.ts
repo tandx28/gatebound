@@ -7,6 +7,8 @@ import { SHOT_HUE } from "../game/allies";
 import { auraTint } from "../game/merchant";
 import type { Theme } from "../game/rooms";
 import { THEME_AIR, type Impact } from "./feel";
+import { WeaponAura } from "./weaponAura";
+import { auraOf, ELEMENT } from "./weapons";
 
 /**
  * The 3D effects that go beyond marks on the floor: falling stars, rock
@@ -250,12 +252,14 @@ export class Effects {
   private stepClock = 0;
   /** The weapon in the hunter's hand, hilt to tip, or null when none is drawn this frame. */
   private blade: { a: THREE.Vector3; b: THREE.Vector3 } | null = null;
+  /** The aura on the weapon in hand, by its element or its own nature, as strong as its rarity. */
+  private aura = new WeaponAura();
   private lastPrint = { x: 0, y: 0 };
   private prints: { x: number; y: number; a: number; t: number }[] = [];
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
-    this.group.add(this.motes.points);
+    this.group.add(this.motes.points, this.aura.group);
     this.glowSphere = new Pool(this.group, new THREE.SphereGeometry(1, 14, 10));
     this.glowCone = new Pool(this.group, new THREE.ConeGeometry(1, 1, 6));
     this.glowBox = new Pool(this.group, new THREE.BoxGeometry(1, 1, 1));
@@ -302,6 +306,7 @@ export class Effects {
   dispose(): void {
     for (const p of this.pools()) p.dispose();
     this.motes.dispose();
+    this.aura.dispose();
     this.group.parent?.remove(this.group);
   }
 
@@ -327,6 +332,7 @@ export class Effects {
     if (!scene) this.drawMarks(w, clock);
     if (scene) this.prints = [];
     else this.drawPlayer(w, dt, clock);
+    this.drawWeaponAura(w, dt, scene);
     this.drawCorpses(w);
     // A trail of sparks behind staff bolts and charged arrows.
     for (const s of w.allyShots) {
@@ -648,6 +654,18 @@ export class Effects {
   }
 
   /**
+   * The aura on the weapon in the hunter's hand: hidden in a cutscene, off
+   * the board's other screens, and whenever no weapon is drawn.
+   */
+  private drawWeaponAura(w: World, dt: number, scene: boolean): void {
+    const shown = !scene && (w.mode === "gate" || w.mode === "select") && this.blade !== null;
+    const pr = w.profile;
+    const owned = pr.equipped[pr.activeWeapon === 1 ? "weapon2" : "weapon"];
+    const b = this.blade;
+    this.aura.update(shown && b ? b.a : null, b ? b.b : AURA_AT, shown ? auraOf(owned) : null, dt, w.settings.reduceFlash);
+  }
+
+  /**
    * Around the hunter: the aura of legendary and mythic gear by its perks (on
    * the weapon, never the body: the perks come from the gear), the bow's
    * charge, dust when dashing and footprints when walking.
@@ -662,7 +680,8 @@ export class Effects {
       const owned = pr.equipped[slot];
       const def = owned ? itemDef(owned) : undefined;
       if (!owned || !def || (def.rarity !== "legendary" && def.rarity !== "mythic")) continue;
-      for (const perk of perksOf(owned)) if (!perks.includes(perk)) perks.push(perk);
+      // The weapon in hand shows its element in its own aura (weaponAura.ts), not as loose motes.
+      for (const perk of perksOf(owned)) if (!perks.includes(perk) && !(slot !== "armour" && slot !== "accessory" && ELEMENT[perk] !== undefined)) perks.push(perk);
     }
     this.stepClock += dt;
     // The gear's aura clings to the weapon in hand, not the body: the perks

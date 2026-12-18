@@ -9,7 +9,7 @@ import { ALL_RARITIES, ITEMS, PERK_IDS, type WeaponType } from "../game/items";
 import { roomTheme, THEMES } from "../game/rooms";
 import { dress, pillarFor } from "./decor";
 import { setWeaponTemplates, weaponsReady } from "./weaponModels";
-import { animateWeapon, ELEMENT, FORMS, formOf, lookKey, weaponModel } from "./weapons";
+import { animateWeapon, auraOf, ELEMENT, FORMS, formOf, lookKey, weaponModel } from "./weapons";
 
 const TYPES: WeaponType[] = ["dagger", "sword", "spear", "bow", "staff"];
 
@@ -76,6 +76,21 @@ describe("weapons in the hand", () => {
       expect(moving(weaponModel(type, { base: id, rarity: "mythic", element: null })), id).toBeGreaterThan(0);
       expect(moving(weaponModel(type, { base: id, rarity: "common", element: null })), id).toBe(0);
     }
+  });
+
+  it("a weapon's aura: none below rare without an element, its element's over its own, stronger with rarity", () => {
+    expect(auraOf("militia_sword")).toBeNull();
+    expect(auraOf("hunters_kris")).toBeNull();
+    expect(auraOf("iron_fang+burn")?.style).toBe("embers");
+    expect(auraOf("iron_fang+burn")!.strength).toBeGreaterThan(0);
+    expect(auraOf("nightglass")?.style).toBe("shadow");
+    expect(auraOf("nightglass+frost")?.style).toBe("frost");
+    expect(auraOf("voltaic_edge")!.strength).toBeLessThan(auraOf("ashen_wake")!.strength);
+    expect(auraOf("oathkeeper")!.strength).toBeLessThan(auraOf("twin_fang")!.strength);
+    // A perk that is not an element leaves the weapon its own aura.
+    expect(auraOf("stormlance+thorns")?.style).toBe("arcs");
+    expect(auraOf("wardens_knuckle")).toBeNull();
+    expect(auraOf(null)).toBeNull();
   });
 
   it("the weapon is rebuilt only when its type, rarity or element changes", () => {
@@ -164,6 +179,40 @@ describe("weapons from their Blender models", () => {
     };
     expect(bands("common")).toBe(1);
     expect(bands("legendary")).toBe(4);
+  });
+
+  it("a mythic's own modelled showpieces move, and none are built from code beside them", () => {
+    for (const [id, type] of [["ashen_wake", "dagger"], ["twin_fang", "sword"], ["trials_end", "spear"], ["blank_quill", "staff"]] as const) {
+      const g = weaponModel(type, { base: id, rarity: "mythic", element: null });
+      let modelled = 0;
+      let built = 0;
+      g.traverse((o) => {
+        if (!(o.userData.orbit || o.userData.spin !== undefined || o.userData.bob)) return;
+        // Parts built from code are meshes added straight to the weapon; the model's are its own nodes.
+        if (o.name.startsWith(id)) modelled += 1;
+        else built += 1;
+      });
+      expect(modelled, id).toBeGreaterThan(2);
+      expect(built, id).toBe(0);
+      // They move: a floating or circling node is somewhere else a moment later.
+      const before = new Map<THREE.Object3D, string>();
+      animateWeapon(g, 0.2);
+      g.traverse((o) => (o.name.startsWith(id) && (o.userData.orbit || o.userData.bob || o.userData.spin !== undefined) ? before.set(o, `${o.position.toArray()}${o.rotation.toArray()}`) : 0));
+      animateWeapon(g, 0.9);
+      for (const [o, was] of before) expect(`${o.position.toArray()}${o.rotation.toArray()}`, o.name).not.toBe(was);
+    }
+  });
+
+  it("the honed edge is bright steel below rare and lit from rare up", () => {
+    const lit = (rarity: "common" | "rare") => {
+      let on = false;
+      weaponModel("sword", { base: "militia_sword", rarity, element: null }).traverse((o) => {
+        if ((o as THREE.Mesh).isMesh && o.name.endsWith("_hone")) on = !!o.userData.glow;
+      });
+      return on;
+    };
+    expect(lit("common")).toBe(false);
+    expect(lit("rare")).toBe(true);
   });
 
   it("an element adds its own parts to a modelled weapon", () => {

@@ -434,3 +434,109 @@ def tube(points, radii, sides=6):
         obj = link(bpy.data.objects.new("tube", me))
         select_only(obj)
     return make
+
+
+def quantize(path, keep=()):
+    """
+    Shrink a static .glb in place with KHR_mesh_quantization (three.js reads it
+    as it is): each mesh's positions become 16-bit integers spanning its own
+    bounds and its normals 8-bit, with the node's translation and scale
+    taking up the difference. Halves the file for no visible change.
+
+    Meshes whose material is named in `keep` stay as they are: the game sets
+    those nodes' scale itself (a staff's swelling core), which would undo
+    the node's share of the decoding.
+    """
+    import json
+    import struct
+
+    with open(path, "rb") as fh:
+        data = fh.read()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    gl = json.loads(data[20:20 + jlen])
+    bin_start = 20 + jlen + 8
+    blob = data[bin_start:bin_start + struct.unpack_from("<I", data, 20 + jlen)[0]]
+    acc, views = gl["accessors"], gl["bufferViews"]
+    mats = gl.get("materials", [])
+
+    def read(i):
+        a = acc[i]
+        v = views[a["bufferView"]]
+        n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+        fmt = {5126: "f", 5123: "H", 5125: "I", 5122: "h", 5120: "b", 5121: "B"}[a["componentType"]]
+        size = struct.calcsize(fmt)
+        stride = v.get("byteStride", n * size)
+        off = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        return [struct.unpack_from("<" + fmt * n, blob, off + k * stride) for k in range(a["count"])]
+
+    # New contents per accessor: (bytes, componentType, normalized, stride, min, max, target).
+    out = {}
+    users = {}
+    for ni, node in enumerate(gl["nodes"]):
+        if "mesh" in node:
+            users.setdefault(node["mesh"], []).append(ni)
+    for mi, mesh in enumerate(gl["meshes"]):
+        nodes = users.get(mi, [])
+        if len(nodes) != 1 or gl["nodes"][nodes[0]].get("children") or gl["nodes"][nodes[0]].get("rotation"):
+            continue
+        if any(mats[p.get("material", 0)].get("name") in keep for p in mesh["primitives"] if "material" in p):
+            continue
+        pos = [read(p["attributes"]["POSITION"]) for p in mesh["primitives"]]
+        pts = [q for ps in pos for q in ps]
+        lo = [min(q[k] for q in pts) for k in range(3)]
+        hi = [max(q[k] for q in pts) for k in range(3)]
+        c = [(lo[k] + hi[k]) / 2 for k in range(3)]
+        s = max(max(hi[k] - lo[k] for k in range(3)) / 2, 1e-6)
+        for p, ps in zip(mesh["primitives"], pos):
+            qs = [tuple(max(-32767, min(32767, round((q[k] - c[k]) / s * 32767))) for k in range(3)) for q in ps]
+            raw = b"".join(struct.pack("<hhhh", *q, 0) for q in qs)
+            out[p["attributes"]["POSITION"]] = (raw, 5122, True, 8, [min(q[k] for q in qs) for k in range(3)], [max(q[k] for q in qs) for k in range(3)])
+            if "NORMAL" in p["attributes"]:
+                ns = read(p["attributes"]["NORMAL"])
+                raw = b"".join(struct.pack("<bbbb", *(max(-127, min(127, round(x * 127))) for x in q), 0) for q in ns)
+                out[p["attributes"]["NORMAL"]] = (raw, 5120, True, 4, None, None)
+        node = gl["nodes"][nodes[0]]
+        sc = node.get("scale", [1, 1, 1])
+        t = node.get("translation", [0, 0, 0])
+        node["translation"] = [t[k] + sc[k] * c[k] for k in range(3)]
+        node["scale"] = [sc[k] * s for k in range(3)]
+    # Write every accessor's data afresh into one buffer, four-byte aligned.
+    new_blob = bytearray()
+    new_views = []
+    for i, a in enumerate(acc):
+        if i in out:
+            raw, ctype, norm, stride, mn, mx = out[i]
+            a["componentType"] = ctype
+            a["normalized"] = norm
+            if mn is not None:
+                a["min"], a["max"] = mn, mx
+            else:
+                a.pop("min", None)
+                a.pop("max", None)
+            view = {"buffer": 0, "byteOffset": len(new_blob), "byteLength": len(raw), "byteStride": stride, "target": 34962}
+        else:
+            v = views[a["bufferView"]]
+            n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+            size = {5126: 4, 5123: 2, 5125: 4, 5122: 2, 5120: 1, 5121: 1}[a["componentType"]]
+            off = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+            stride = v.get("byteStride", n * size)
+            raw = b"".join(blob[off + k * stride:off + k * stride + n * size] for k in range(a["count"]))
+            view = {"buffer": 0, "byteOffset": len(new_blob), "byteLength": len(raw)}
+            if "target" in v:
+                view["target"] = v["target"]
+        new_blob += raw
+        new_blob += b"\0" * (-len(new_blob) % 4)
+        a["bufferView"] = len(new_views)
+        a.pop("byteOffset", None)
+        new_views.append(view)
+    gl["bufferViews"] = new_views
+    gl["buffers"] = [{"byteLength": len(new_blob)}]
+    for key in ("extensionsUsed", "extensionsRequired"):
+        gl[key] = sorted(set(gl.get(key, [])) | {"KHR_mesh_quantization"})
+    js = json.dumps(gl, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    total = 12 + 8 + len(js) + 8 + len(new_blob)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<4sII", b"glTF", 2, total))
+        fh.write(struct.pack("<I4s", len(js), b"JSON") + js)
+        fh.write(struct.pack("<I4s", len(new_blob), b"BIN\0") + bytes(new_blob))

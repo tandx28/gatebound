@@ -3,7 +3,11 @@ import { VIEW_H, VIEW_W } from "../game/config";
 import { itemDef } from "../game/items";
 import type { Rect } from "../game/ui";
 import { weaponsReady } from "./weaponModels";
-import { animateWeapon, lookOf, weaponModel } from "./weapons";
+import { WeaponAura } from "./weaponAura";
+import { animateWeapon, auraOf, lookOf, weaponModel, weaponSpan } from "./weapons";
+
+/** The preview shows a weapon's aura a little stronger than the hand does, so it can be judged. */
+const PREVIEW_AURA = 1.35;
 
 /**
  * The turning weapon on the board's shop and gear tabs. It has its own small
@@ -17,6 +21,11 @@ export class WeaponPreview {
   private pivot = new THREE.Group();
   private model: THREE.Group | null = null;
   private made = "";
+  private aura = new WeaponAura(PREVIEW_AURA);
+  private owned: string | null = null;
+  private last = 0;
+  private hilt = new THREE.Vector3();
+  private tip = new THREE.Vector3();
 
   constructor() {
     this.scene.background = new THREE.Color(0x070b14);
@@ -25,7 +34,7 @@ export class WeaponPreview {
     key.position.set(30, 40, 50);
     const rim = new THREE.DirectionalLight(0x5ee6ff, 1.6);
     rim.position.set(-40, 10, -30);
-    this.scene.add(key, rim, this.pivot);
+    this.scene.add(key, rim, this.pivot, this.aura.group);
     this.camera.position.set(0, 0, 90);
     this.camera.lookAt(0, 0, 0);
   }
@@ -37,6 +46,8 @@ export class WeaponPreview {
     if (key === this.made) return;
     this.made = key;
     this.clear();
+    this.owned = owned;
+    this.aura.reset();
     const type = itemDef(owned)?.weapon;
     if (!type) return;
     const model = weaponModel(type, lookOf(owned, 0.8));
@@ -70,7 +81,9 @@ export class WeaponPreview {
    * Draw the weapon, turning, into `rect` (view coordinates) on a canvas
    * `cssW` wide. Nothing to show draws nothing.
    */
-  draw(renderer: THREE.WebGLRenderer, owned: string | null, rect: Rect, cssW: number, cssH: number, clock: number): void {
+  draw(renderer: THREE.WebGLRenderer, owned: string | null, rect: Rect, cssW: number, cssH: number, clock: number, calm = false): void {
+    const dt = Math.min(0.1, Math.max(0, clock - this.last));
+    this.last = clock;
     if (!owned) {
       this.made = "";
       this.clear();
@@ -80,6 +93,10 @@ export class WeaponPreview {
     if (!this.model) return;
     this.pivot.rotation.y = clock * 0.8;
     animateWeapon(this.model, clock);
+    this.pivot.updateMatrixWorld(true);
+    const held = weaponSpan(this.model, this.hilt, this.tip);
+    this.aura.pointScale = rect.h / VIEW_H;
+    this.aura.update(held ? this.hilt : null, this.tip, auraOf(this.owned), dt, calm);
     const sx = cssW / VIEW_W;
     const sy = cssH / VIEW_H;
     const x = rect.x * sx;
@@ -99,5 +116,6 @@ export class WeaponPreview {
 
   dispose(): void {
     this.clear();
+    this.aura.dispose();
   }
 }

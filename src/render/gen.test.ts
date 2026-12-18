@@ -75,6 +75,8 @@ describe("the Blender-made models", () => {
       if (d.weapon === "dagger" || d.weapon === "sword" || d.weapon === "spear") expect(has.has("edge"), d.id).toBe(true);
     }
     expect(byName.has("veyra_lantern_lantern")).toBe(true);
+    // Stored quantized (lib.quantize), and kept small: the whole site stays well under its limit.
+    expect(statSync("public/models/gen/weapons.glb").size).toBeLessThan(2 * 1024 * 1024);
   });
 
   it("props.glb holds the walls, doorways, floor trims and every prop the rooms dress with", () => {
