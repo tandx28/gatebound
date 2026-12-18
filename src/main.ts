@@ -1,5 +1,7 @@
 import { Ambience, ambienceTargets, Footsteps } from "./audio/ambience";
 import { musicState } from "./audio/director";
+import { GateAmbience, gateAmbienceTargets } from "./audio/gateAmbience";
+import { CombatVoices } from "./audio/voices";
 import { Music } from "./audio/music";
 import { Sfx } from "./audio/sfx";
 import { Gamepads } from "./engine/gamepad";
@@ -79,6 +81,8 @@ const SETTINGS_KEY = "gatebound.settings";
 const audio = new Sfx();
 const music = new Music();
 const ambience = new Ambience();
+const gateAmbience = new GateAmbience();
+const voices = new CombatVoices();
 const footsteps = new Footsteps();
 // Audio may only start from a user gesture.
 window.addEventListener("keydown", () => audio.unlock());
@@ -229,11 +233,13 @@ function serviceWorld(): void {
     }
   }
   audio.setLevels(world.settings.sfx, world.settings.music);
-  for (const id of world.sounds.splice(0)) audio.play(id);
+  // Enemy deaths and wind-ups get their kind's voice, read from the world (voices.ts).
+  for (const id of voices.sounds(world, world.sounds.splice(0))) audio.play(id);
   music.update(audio.mixer(), musicState(world));
   // The town's bed and footsteps are read from the world here, so the simulation never changes for them.
   if (footsteps.update(world)) audio.play("step_town");
   ambience.update(audio.mixer(), ambienceTargets(world));
+  gateAmbience.update(audio.mixer(), gateAmbienceTargets(world));
 }
 
 /** Fit the fixed 16:9 view inside the window, sharp on high-density screens. */
@@ -449,6 +455,7 @@ if (import.meta.env.DEV) {
     __audio: audio,
     __music: music,
     __ambience: ambience,
+    __gateAmbience: gateAmbience,
     __advance: (seconds: number) => {
       readPads(Math.min(0.1, seconds));
       if (input.pad.active && world.mode === "gate") {

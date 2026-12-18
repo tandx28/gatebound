@@ -104,6 +104,23 @@ interface Recipe {
   duck?: [depth: number, hold: number];
   /** Plays even when the voice budget is full. */
   urgent?: boolean;
+  /**
+   * Other takes of the same sound, built differently (another transient,
+   * another body), played in turn with `play` so a fight never hits the
+   * same sound twice running. Pitch and level variation apply on top.
+   */
+  variants?: ((v: Voice) => void)[];
+}
+
+/**
+ * Which take of a sound to play next, out of `n`: any but the one played
+ * last, so the same take never sounds twice in a row. `rand` gives 0 to 1.
+ */
+export function pickVariant(n: number, last: number, rand: () => number): number {
+  if (n <= 1) return 0;
+  if (last < 0 || last >= n) return Math.min(n - 1, Math.floor(rand() * n));
+  const k = Math.min(n - 2, Math.floor(rand() * (n - 1)));
+  return k >= last ? k + 1 : k;
 }
 
 /** Defaults: busy combat sounds vary; anything with a tune stays in tune. */
@@ -120,6 +137,24 @@ export const RECIPES: Record<string, Recipe> = {
       noise(v, "bandpass", 700, 2600, 0.07, 0.13, 0, 0.02, 2);
       noise(v, "bandpass", 2600, 900, 0.09, 0.1, 0.06, 0.005, 2);
     },
+    variants: [
+      // A heavier cut: lower band, a breath of weight behind it.
+      (v) => {
+        noise(v, "bandpass", 500, 1900, 0.08, 0.14, 0, 0.025, 1.6);
+        noise(v, "bandpass", 1900, 600, 0.1, 0.09, 0.07, 0.005, 1.6);
+        thump(v, 80, 55, 0.06, 0.04, 0.04);
+      },
+      // A thin, quick flick: high and short.
+      (v) => {
+        noise(v, "bandpass", 1500, 4200, 0.05, 0.12, 0, 0.012, 2.6);
+        noise(v, "highpass", 3500, 2200, 0.07, 0.06, 0.045, 0.004);
+      },
+      // A falling arc: starts high and drops through the swing.
+      (v) => {
+        noise(v, "bandpass", 3200, 800, 0.13, 0.13, 0, 0.015, 1.8);
+        noise(v, "lowpass", 1200, 500, 0.08, 0.05, 0.05);
+      },
+    ],
   },
   hit: {
     dur: 0.14,
@@ -132,6 +167,28 @@ export const RECIPES: Record<string, Recipe> = {
       noise(v, "bandpass", 1200, 500, 0.07, 0.16);
       tone(v, "square", 240, 110, 0.06, 0.06);
     },
+    variants: [
+      // Into flesh: a softer transient, a wetter body.
+      (v) => {
+        noise(v, "highpass", 3000, 3000, 0.012, 0.16, 0, 0.001);
+        thump(v, 160, 60, 0.12, 0.32);
+        noise(v, "lowpass", 1400, 300, 0.09, 0.2);
+        tone(v, "triangle", 200, 90, 0.07, 0.05);
+      },
+      // Into armour: a sharp click and a short metallic ring.
+      (v) => {
+        noise(v, "highpass", 5000, 5000, 0.012, 0.2, 0, 0.001);
+        thump(v, 210, 85, 0.09, 0.26);
+        tone(v, "square", 640, 380, 0.05, 0.05);
+        ring(v, 1200 + Math.random() * 300, 0.12, 0.05);
+      },
+      // A blunt knock: more low end, less snap.
+      (v) => {
+        noise(v, "bandpass", 2400, 2400, 0.015, 0.14, 0, 0.001, 1);
+        thump(v, 140, 55, 0.13, 0.36);
+        noise(v, "bandpass", 700, 350, 0.08, 0.14);
+      },
+    ],
   },
   crit: {
     dur: 0.32,
@@ -144,6 +201,22 @@ export const RECIPES: Record<string, Recipe> = {
       tone(v, "triangle", 880, 1480, 0.16, 0.14, 0.015);
       tone(v, "sine", 1760, 2960, 0.28, 0.06, 0.03);
     },
+    variants: [
+      // A ringing crit: the strike, then a bright bell overtone.
+      (v) => {
+        noise(v, "highpass", 4500, 4500, 0.02, 0.24, 0, 0.001);
+        thump(v, 240, 55, 0.2, 0.36);
+        noise(v, "bandpass", 1300, 500, 0.12, 0.18);
+        ring(v, 1320, 0.3, 0.07, 0.01);
+      },
+      // A crushing crit: a deeper body and a sliding whine.
+      (v) => {
+        noise(v, "highpass", 5000, 5000, 0.02, 0.24, 0, 0.001);
+        thump(v, 180, 40, 0.24, 0.4);
+        noise(v, "lowpass", 2000, 300, 0.16, 0.2);
+        tone(v, "sawtooth", 660, 1320, 0.14, 0.06, 0.01);
+      },
+    ],
   },
   block: {
     dur: 0.45,
@@ -154,6 +227,20 @@ export const RECIPES: Record<string, Recipe> = {
       ring(v, 820, 0.45, 0.13);
       thump(v, 160, 90, 0.06, 0.14);
     },
+    variants: [
+      // A glancing parry: higher ring, shorter.
+      (v) => {
+        noise(v, "highpass", 3800, 3800, 0.015, 0.16, 0, 0.001);
+        ring(v, 1050, 0.35, 0.12);
+        thump(v, 180, 100, 0.05, 0.1);
+      },
+      // A dead block: more thud, a duller ring.
+      (v) => {
+        noise(v, "bandpass", 2200, 2200, 0.02, 0.16, 0, 0.001, 1);
+        ring(v, 640, 0.4, 0.1);
+        thump(v, 140, 80, 0.08, 0.18);
+      },
+    ],
   },
   kill: {
     dur: 0.35,
@@ -165,6 +252,21 @@ export const RECIPES: Record<string, Recipe> = {
       noise(v, "bandpass", 3000, 800, 0.12, 0.08, 0.04);
       tone(v, "sine", 320, 60, 0.2, 0.12);
     },
+    variants: [
+      // A collapse: a heavier fall and dust.
+      (v) => {
+        thump(v, 120, 35, 0.3, 0.36);
+        noise(v, "lowpass", 1200, 150, 0.32, 0.22);
+        noise(v, "bandpass", 2200, 700, 0.1, 0.06, 0.08);
+      },
+      // A burst: a quick bright crack and a short sigh.
+      (v) => {
+        noise(v, "highpass", 3000, 3000, 0.02, 0.16, 0, 0.001);
+        thump(v, 160, 45, 0.22, 0.3);
+        noise(v, "lowpass", 2200, 250, 0.24, 0.18);
+        tone(v, "triangle", 420, 90, 0.22, 0.08, 0.02);
+      },
+    ],
   },
   hurt: {
     dur: 0.3,
@@ -176,6 +278,15 @@ export const RECIPES: Record<string, Recipe> = {
       tone(v, "sawtooth", 170, 70, 0.22, 0.16);
       noise(v, "lowpass", 900, 300, 0.16, 0.2);
     },
+    variants: [
+      // A winded blow: lower, with a breath.
+      (v) => {
+        noise(v, "highpass", 2000, 2000, 0.02, 0.16, 0, 0.001);
+        thump(v, 105, 40, 0.22, 0.36);
+        tone(v, "triangle", 150, 65, 0.24, 0.16);
+        noise(v, "bandpass", 900, 500, 0.18, 0.12, 0.03, 0.02);
+      },
+    ],
   },
   dash: {
     dur: 0.26,
@@ -186,6 +297,14 @@ export const RECIPES: Record<string, Recipe> = {
       noise(v, "bandpass", 3800, 1200, 0.16, 0.09, 0.08, 0.005, 1.1);
       thump(v, 90, 60, 0.08, 0.08);
     },
+    variants: [
+      // A shorter, airier dash.
+      (v) => {
+        noise(v, "bandpass", 700, 4400, 0.08, 0.14, 0, 0.015, 1.4);
+        noise(v, "highpass", 3000, 1500, 0.13, 0.07, 0.06, 0.005);
+        thump(v, 80, 55, 0.06, 0.06);
+      },
+    ],
   },
   shot: {
     dur: 0.12,
@@ -195,6 +314,12 @@ export const RECIPES: Record<string, Recipe> = {
       tone(v, "square", 920, 480, 0.08, 0.06);
       noise(v, "bandpass", 2400, 1200, 0.06, 0.08, 0, 0.002, 3);
     },
+    variants: [
+      (v) => {
+        tone(v, "triangle", 1100, 520, 0.09, 0.08);
+        noise(v, "bandpass", 3000, 1400, 0.05, 0.07, 0, 0.002, 2.5);
+      },
+    ],
   },
   pierce: {
     dur: 0.24,
@@ -585,6 +710,169 @@ export const RECIPES: Record<string, Recipe> = {
       noise(v, "bandpass", 3800, 2500, 0.03, 0.018, 0.012, 0.002, 1.6);
     },
   },
+
+  // ---- Kind voices: a death per family of enemy, and a growl as one winds up an attack.
+  // Played in place of "kill" (voices.ts swaps them), so one death is still one sound.
+  kill_beast: {
+    dur: 0.4,
+    cents: 120,
+    max: 3,
+    play: (v) => {
+      // A yelp cut short, then the body falling.
+      tone(v, "sawtooth", 620, 240, 0.16, 0.07, 0, 0.01);
+      thump(v, 130, 40, 0.24, 0.32, 0.05);
+      noise(v, "lowpass", 1600, 200, 0.26, 0.18, 0.04);
+    },
+    variants: [
+      (v) => {
+        tone(v, "sawtooth", 480, 180, 0.2, 0.07, 0, 0.01);
+        noise(v, "bandpass", 1200, 500, 0.14, 0.08, 0.01);
+        thump(v, 120, 38, 0.26, 0.32, 0.06);
+      },
+      (v) => {
+        tone(v, "triangle", 760, 300, 0.12, 0.08, 0, 0.006);
+        thump(v, 150, 45, 0.2, 0.3, 0.03);
+        noise(v, "lowpass", 1900, 250, 0.22, 0.16, 0.03);
+      },
+    ],
+  },
+  kill_brute: {
+    dur: 0.6,
+    cents: 80,
+    max: 2,
+    play: (v) => {
+      // A low groan and a heavy fall that shakes a little dust.
+      tone(v, "sawtooth", 140, 70, 0.4, 0.09, 0, 0.04);
+      thump(v, 90, 28, 0.5, 0.44, 0.08);
+      noise(v, "lowpass", 900, 90, 0.5, 0.26, 0.08);
+    },
+    variants: [
+      (v) => {
+        tone(v, "sawtooth", 120, 60, 0.45, 0.08, 0, 0.05);
+        ring(v, 420, 0.4, 0.05, 0.1);
+        thump(v, 80, 26, 0.5, 0.42, 0.1);
+        noise(v, "lowpass", 700, 80, 0.45, 0.22, 0.1);
+      },
+    ],
+  },
+  kill_caster: {
+    dur: 0.55,
+    cents: 70,
+    max: 2,
+    play: (v) => {
+      // The spell coming apart: a falling glassy tone and a hiss of released air.
+      tone(v, "sine", 1400, 300, 0.4, 0.08, 0, 0.01);
+      tone(v, "triangle", 700, 180, 0.35, 0.06, 0.03);
+      noise(v, "highpass", 3000, 1200, 0.4, 0.08, 0, 0.03);
+      thump(v, 140, 50, 0.18, 0.22, 0.05);
+    },
+    variants: [
+      (v) => {
+        tone(v, "sine", 900, 1800, 0.18, 0.06, 0, 0.01);
+        tone(v, "sine", 1800, 220, 0.3, 0.07, 0.15);
+        noise(v, "bandpass", 2400, 600, 0.35, 0.09, 0.05, 0.04);
+        thump(v, 130, 48, 0.18, 0.22, 0.12);
+      },
+    ],
+  },
+  kill_brood: {
+    dur: 0.4,
+    cents: 140,
+    max: 3,
+    play: (v) => {
+      // A wet pop and a chittering hiss.
+      thump(v, 220, 60, 0.12, 0.3);
+      noise(v, "bandpass", 2600, 900, 0.2, 0.14, 0.01, 0.003, 3);
+      for (let i = 0; i < 3; i++) tone(v, "square", 1800 + Math.random() * 900, 1200, 0.03, 0.025, 0.04 + i * 0.05, 0.002);
+    },
+    variants: [
+      (v) => {
+        thump(v, 260, 70, 0.1, 0.28);
+        noise(v, "lowpass", 2200, 300, 0.24, 0.18);
+        tone(v, "square", 2400, 900, 0.12, 0.03, 0.03, 0.002);
+      },
+    ],
+  },
+  kill_construct: {
+    dur: 0.7,
+    cents: 60,
+    max: 2,
+    play: (v) => {
+      // Stone cracking: a sharp split, a ring, rubble.
+      noise(v, "highpass", 2500, 2500, 0.02, 0.22, 0, 0.001);
+      ring(v, 360, 0.6, 0.08);
+      noise(v, "bandpass", 1200, 300, 0.5, 0.16, 0.05);
+      thump(v, 100, 32, 0.4, 0.34, 0.03);
+    },
+  },
+  growl_beast: {
+    dur: 0.3,
+    cents: 140,
+    spread: 0.2,
+    max: 2,
+    gap: 0.25,
+    play: (v) => {
+      // A short snarl: a rough low tone through a closing band.
+      tone(v, "sawtooth", 190, 150, 0.24, 0.035, 0, 0.03);
+      noise(v, "bandpass", 700, 450, 0.24, 0.035, 0, 0.03, 2.2);
+    },
+    variants: [
+      (v) => {
+        tone(v, "sawtooth", 240, 170, 0.2, 0.03, 0, 0.02);
+        tone(v, "sawtooth", 247, 175, 0.2, 0.02, 0, 0.02);
+        noise(v, "bandpass", 900, 500, 0.2, 0.03, 0, 0.02, 2);
+      },
+    ],
+  },
+  growl_brute: {
+    dur: 0.5,
+    cents: 100,
+    spread: 0.2,
+    max: 1,
+    gap: 0.4,
+    play: (v) => {
+      // A deep grunt as it heaves the blow up.
+      tone(v, "sawtooth", 95, 80, 0.4, 0.05, 0, 0.06);
+      noise(v, "lowpass", 500, 260, 0.4, 0.04, 0, 0.08);
+    },
+    variants: [
+      (v) => {
+        tone(v, "sawtooth", 85, 105, 0.42, 0.045, 0, 0.1);
+        tone(v, "triangle", 170, 200, 0.4, 0.03, 0, 0.1);
+      },
+    ],
+  },
+  growl_caster: {
+    dur: 0.45,
+    cents: 60,
+    spread: 0.15,
+    max: 2,
+    gap: 0.3,
+    play: (v) => {
+      // A murmur gathering power: a rising hollow tone and a breath.
+      tone(v, "sine", 330, 660, 0.4, 0.035, 0, 0.15);
+      tone(v, "sine", 495, 990, 0.4, 0.02, 0, 0.15);
+      noise(v, "bandpass", 1200, 2600, 0.4, 0.025, 0, 0.15, 2);
+    },
+    variants: [
+      (v) => {
+        tone(v, "triangle", 440, 880, 0.35, 0.03, 0, 0.12);
+        noise(v, "highpass", 2000, 5000, 0.35, 0.025, 0, 0.12);
+      },
+    ],
+  },
+  growl_brood: {
+    dur: 0.3,
+    cents: 150,
+    spread: 0.2,
+    max: 2,
+    gap: 0.25,
+    play: (v) => {
+      // A dry chitter.
+      for (let i = 0; i < 4; i++) tone(v, "square", 1300 + Math.random() * 700, 900, 0.025, 0.018, i * 0.045, 0.002);
+      noise(v, "bandpass", 3000, 2000, 0.2, 0.02, 0, 0.01, 3);
+    },
+  },
 };
 
 export const SOUND_IDS = Object.keys(RECIPES);
@@ -611,6 +899,8 @@ export class Sfx {
   played = 0;
   /** Sounds refused by the voice limits since load, for checks. */
   dropped = 0;
+  /** The take each id played last, so the next one is another. */
+  private lastTake = new Map<string, number>();
 
   /**
    * Browsers only allow audio after a user gesture, so the context is made
@@ -680,7 +970,10 @@ export class Sfx {
       const out = ctx.createGain();
       out.gain.value = vary.gain;
       out.connect(this.mix.sfx);
-      recipe.play({ ctx, out, t: now + 0.005, noise: this.noiseBuf, p: vary.pitch });
+      const takes = recipe.variants ? [recipe.play, ...recipe.variants] : [recipe.play];
+      const take = pickVariant(takes.length, this.lastTake.get(id) ?? -1, Math.random);
+      this.lastTake.set(id, take);
+      takes[take]({ ctx, out, t: now + 0.005, noise: this.noiseBuf, p: vary.pitch });
       if (recipe.duck) this.mix.duckMusic(recipe.duck[0], recipe.duck[1]);
       this.played += 1;
     } catch {

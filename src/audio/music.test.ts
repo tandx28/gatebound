@@ -136,9 +136,10 @@ describe("musicState", () => {
     expect(musicState(w).scene).toBe("title");
   });
 
-  it("an empty room in a gate is the gate scene at zero intensity", () => {
+  it("an empty room in a gate is the calm exploration scene at zero intensity", () => {
+    // Changed on purpose: an empty room now plays the piece's calm bed ("explore"), not the thinned fight.
     const m = musicState(inGate());
-    expect(m.scene).toBe("gate");
+    expect(m.scene).toBe("explore");
     expect(m.intensity).toBe(0);
     expect(m.kind).toBe("gate");
   });
@@ -210,7 +211,7 @@ describe("musicState", () => {
     const w = inGate();
     const seed = musicState(w).seed;
     w.mode = "dead";
-    expect(musicState(w)).toEqual({ scene: "rest", intensity: 0, seed, kind: "gate" });
+    expect(musicState(w)).toMatchObject({ scene: "rest", intensity: 0, seed, kind: "gate" });
   });
 
   it("the penalty zone is always at full intensity", () => {
@@ -397,5 +398,34 @@ describe("the town theme", () => {
     expect(plans.some((p) => p.fill)).toBe(false);
     expect(plans.some((p) => p.breakdown)).toBe(true);
     expect(new Set(plans.map((p) => JSON.stringify(p))).size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("boss music phases", () => {
+  it("follow the boss's phase or stage, whichever is further, up to three", () => {
+    const w = createWorld(seeded(11));
+    w.hiddenChance = 0;
+    enterGate(w, "E", { sealed: false });
+    enterRoom(w, w.dungeon!.bossId, null);
+    const boss = w.enemies.find((e) => e.boss)!;
+    expect(musicState(w).phase).toBe(1);
+    boss.stage = 1;
+    expect(musicState(w).phase).toBe(2);
+    boss.phase = 2;
+    boss.stage = 2;
+    expect(musicState(w).phase).toBe(3);
+    boss.phase = 3;
+    expect(musicState(w).phase).toBe(3);
+  });
+
+  it("a room with nothing left to fight is the calm scene; a fight is not", () => {
+    const w = createWorld(() => 0.5);
+    enterArena(w);
+    expect(musicState(w).scene).toBe("explore");
+    w.enemies.push(makeEnemy("swarmer", 100, 100, "E"));
+    expect(musicState(w).scene).toBe("gate");
+    const g = layerGains("explore", 0);
+    expect(g.drums + g.snare + g.boss).toBe(0);
+    expect(g.lead).toBeGreaterThan(0);
   });
 });

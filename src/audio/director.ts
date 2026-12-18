@@ -1,13 +1,16 @@
 import type { Dungeon } from "../game/dungeon";
+import { roomTheme } from "../game/rooms";
 import type { World } from "../game/state";
 import type { SongKind } from "./compose";
+import { tierOf, type PieceTheme } from "./score";
 
 /**
  * Decides what the music should be doing from the state of the game:
  * which scene, how intense, and which song. Pure, so it can be tested.
  */
 
-export type Scene = "title" | "board" | "gate" | "boss" | "penalty" | "rest" | "town" | "townboard";
+/** "explore" is a gate room with nothing left to fight: the calm bed between fights. */
+export type Scene = "title" | "board" | "gate" | "explore" | "boss" | "penalty" | "rest" | "town" | "townboard";
 export type Layer = "pad" | "bass" | "drums" | "arp" | "snare" | "lead" | "boss";
 export const LAYERS: Layer[] = ["pad", "bass", "drums", "arp", "snare", "lead", "boss"];
 
@@ -18,6 +21,14 @@ export interface MusicState {
   /** Which song to play. The same gate always gives the same number. */
   seed: number;
   kind: SongKind;
+  /** In a gate: the room's theme, which picks the piece (absent elsewhere). */
+  theme?: PieceTheme;
+  /** In a gate: 0 to 2 by rank, for the piece's tempo and darkness. */
+  tier?: number;
+  /** In a gate: the room the hunter is in; a new room moves the music to a new section. */
+  room?: number;
+  /** In a boss fight: the boss's phase (1 fresh), which tightens the boss song. */
+  phase?: number;
 }
 
 /** A number that identifies a dungeon's layout, so each gate has its own song. */
@@ -42,8 +53,12 @@ export function musicState(w: World): MusicState {
   if (w.mode === "select") return { scene: "board", intensity: 0, seed: 2, kind: "calm" };
 
   const seed = w.dungeon ? dungeonSeed(w.dungeon) : 3;
+  // The room's theme picks the piece, the rank its tier; the room itself its section.
+  const node = w.dungeon?.rooms.find((r) => r.id === w.roomId) ?? null;
+  const theme = roomTheme(w.rank, w.gateKind === "normal" || w.gateKind === "key" ? node : null);
+  const where = { theme, tier: tierOf(w.rank), room: w.roomId };
   // After a death or a clear the gate's own song thins out to its pad.
-  if (w.mode !== "gate") return { scene: "rest", intensity: 0, seed, kind: "gate" };
+  if (w.mode !== "gate") return { scene: "rest", intensity: 0, seed, kind: "gate", ...where };
   if (w.gateKind === "penalty") return { scene: "penalty", intensity: 1, seed: 4242, kind: "boss" };
   // The rite is one long boss fight.
   if (w.gateKind === "rite") return { scene: "boss", intensity: 1, seed: 5151, kind: "boss" };
@@ -58,8 +73,13 @@ export function musicState(w: World): MusicState {
   if (w.sealed) intensity += 0.1;
   intensity = Math.max(0, Math.min(1, intensity));
 
-  if (boss) return { scene: "boss", intensity: Math.max(0.6, intensity), seed: seed + 7919, kind: "boss" };
-  return { scene: "gate", intensity, seed, kind: "gate" };
+  if (boss) {
+    // The song tightens with the boss's phase, or its stage (hurt, nearly dead) where that is further on.
+    const phase = Math.min(3, w.enemies.reduce((m, e) => (e.boss ? Math.max(m, e.phase, 1 + e.stage) : m), 1));
+    return { scene: "boss", intensity: Math.max(0.6, intensity), seed: seed + 7919, kind: "boss", phase };
+  }
+  // Nothing left to fight: the calm bed, until the next wave or room.
+  return { scene: threat === 0 ? "explore" : "gate", intensity, seed, kind: "gate", ...where };
 }
 
 /** 0 below `lo`, 1 above `hi`, a straight line between. */
@@ -80,6 +100,9 @@ export function layerGains(scene: Scene, intensity: number): Record<Layer, numbe
       return { ...off, pad: 0.7, arp: 0.4, bass: 0.3 };
     case "rest":
       return { ...off, pad: 0.5 };
+    case "explore":
+      // A cleared room: no drums, the bass and a soft line over the pad.
+      return { ...off, pad: 0.7, bass: 0.35, arp: 0.45, lead: 0.4 };
     case "town":
       return { ...off, pad: 0.6, bass: 0.6, arp: 0.55, drums: 0.6, lead: 0.9 };
     case "townboard":
