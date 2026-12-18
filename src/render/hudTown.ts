@@ -25,13 +25,14 @@ const GLYPH: Record<BuildingId, string> = {
 };
 
 /**
- * Each portal's colour on the map and its ring in the prompt. Written out,
- * not taken from hud.ts's names: this module loads before hud.ts finishes.
+ * The portal's colour on the map and its ring in the prompt: the Ledger's
+ * blue, as it is drawn in the plaza. Written out, not taken from hud.ts's
+ * names: this module loads before hud.ts finishes.
  */
-const PORTAL_CSS: Record<PortalId, string> = { gate: "#ffd84a", rift: "#5ee6ff", tower: "#b070ff", trials: "#ff9a3c" };
+const PORTAL_CSS: Record<PortalId, string> = { gate: "#5ee6ff" };
 
-/** What a portal leads to, under its name in the prompt. */
-const PORTAL_SUB: Record<PortalId, string> = { gate: "choose a gate", rift: "today's rift", tower: "climb the tower", trials: "the trials" };
+/** What the portal leads to, under its name in the prompt: every adventure, picked on the board. */
+const PORTAL_SUB: Record<PortalId, string> = { gate: "adventure · gates, trials, tower, rift" };
 
 /** Plaza map size on screen: the plaza scaled down, with room for its heading. */
 const MAP_SCALE = 0.09;

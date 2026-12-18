@@ -131,7 +131,7 @@ import {
   trialReward,
   usePotion,
 } from "./profile";
-import { addXp, allocate, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
+import { addXp, allocate, capSpeed, derive, newProgress, POINTS_PER_LEVEL, STAT_KEYS } from "./stats";
 import { besidePortal, enterTown, markStoryRead, openBoard, rememberGate, stepTown, stepTownLife } from "./town";
 import { boardShowing, hoveredItem, keysButtons, hubButtons, PAUSE_ACTIONS, pauseButtons, pointIn, statButton, titleButton } from "./ui";
 import { affixPace, stepAffixes } from "./affixes";
@@ -966,7 +966,8 @@ export function effective(p: Player): { damage: number; moveSpeed: number; attac
   const desperate = p.powers.includes("breakwater") && p.hp / p.d.maxHp < 0.3 ? 2 : 1;
   return {
     damage: p.d.damage * (on ? SURGE.damage : 1) * (p.furyT > 0 ? FURY.damage : 1) * desperate * (p.bulwarkT > 0 ? VANGUARD.damage : 1),
-    moveSpeed: p.d.moveSpeed * (on ? SURGE.speed : 1),
+    // Surge still quickens, but never past the hard ceiling.
+    moveSpeed: capSpeed(p.d.moveSpeed * (on ? SURGE.speed : 1)),
     attackCooldown: p.d.attackCooldown / (on ? SURGE.speed : 1),
   };
 }

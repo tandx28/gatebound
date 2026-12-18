@@ -70,7 +70,9 @@ export function gateCard(i: number): Rect {
 
 /** The board's two navigation rows: the sections, and under them the pages of the one on show. */
 export const SECTION_BAR = { y: 166, h: 28, maxW: 168, gap: 6 };
-export const PAGE_ROW = { y: 200, h: 22, w: 132, gap: 6 };
+// The pages are real tabs, big enough to find at a glance (the owner missed GATES / TRIALS when
+// they were small grey words); the section bar above stays the louder of the two.
+export const PAGE_ROW = { y: 200, h: 26, w: 156, gap: 8 };
 
 /** The section buttons, then the page buttons of the section on show (none when it has only one page). */
 function navButtons(w: World): Button[] {
@@ -466,7 +468,8 @@ export function pauseButtons(w: World): Button[] {
 
 /** Section headings on the current tab, positioned to match the rows. */
 export function hubHeadings(w: World): { x: number; y: number; text: string }[] {
-  const y = TOP - 14;
+  // Low enough to stand clear of the page tabs above, high enough to clear the rows below.
+  const y = TOP - 10;
   const view = bagPage(w);
   const total = w.profile.inventory.length;
   const count = view.shown === total ? `${total} items` : `${view.shown} of ${total} items`;
@@ -491,7 +494,7 @@ export function hubHeadings(w: World): { x: number; y: number; text: string }[] 
   if (w.tab === "skills") {
     const open = SKILL_SLOTS.filter((_, i) => slotOpen(w.profile, i)).length;
     return [
-      { x: SLOT_X0, y: y + 4, text: `SKILL SLOTS   ·   ${open} of ${SKILL_SLOTS.length} open   ·   pick a slot, then click a skill below to put it there` },
+      { x: SLOT_X0, y, text: `SKILL SLOTS   ·   ${open} of ${SKILL_SLOTS.length} open   ·   pick a slot, then click a skill below to put it there` },
       { x: GROUP_X + SKILL_GROUPS.length * (GROUP_W + 10) + 10, y: GROUP_Y + 19, text: SKILL_GROUPS[w.skillPage]?.about.toUpperCase() ?? "" },
     ];
   }
