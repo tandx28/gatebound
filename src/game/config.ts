@@ -35,6 +35,24 @@ export const PLAYER = {
   turn: 14,
 };
 
+/**
+ * How fast the hunter may ever run. Agility and gear used to add speed
+ * without end (AGI 182 ran three times the base pace), which made dodging
+ * meaningless and outran every telegraph. Action RPGs bound it the same way:
+ * Diablo III caps item and Paragon move speed at +25%, Grim Dawn at 135%
+ * of base. We allow a little more, since dodging is the whole game here.
+ */
+export const SPEED_LIMIT = {
+  /** Move speed each Agility point over the base adds (1.2%). */
+  perAgi: 0.012,
+  /** Agility points over the base that still add speed: AGI 40 gives +42%, and more Agility only quickens attacks. */
+  agiPoints: 35,
+  /** The most stats, gear and titles together can raise the pace: +50% (345). */
+  lasting: 1.5,
+  /** The hard ceiling with running effects (Surge) on top: +60% (368), never more. */
+  ceiling: 1.6,
+};
+
 export type SkillId =
   | "pierce"
   | "whirl"

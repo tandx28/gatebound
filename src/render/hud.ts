@@ -820,7 +820,17 @@ function drawStatus(ctx: Ctx, w: World): void {
     ctx.fillText(String(p.prog.stats[key]), s.x + 280, y);
     ctx.font = `13px ${FONT}`;
     ctx.fillStyle = MUTED;
-    ctx.fillText(readouts[key], right, y);
+    // Speed has a limit (SPEED_LIMIT): say so in gold, and what more Agility still does.
+    const capped = key === "agi" && (p.d.agiSpeedFull || p.d.speedMax);
+    const tag = capped ? "  MAX" : "";
+    ctx.fillText(readouts[key], right - ctx.measureText(tag).width, y);
+    if (capped) {
+      ctx.fillStyle = GOLD;
+      ctx.fillText(tag, right, y);
+      ctx.font = `10px ${FONT}`;
+      ctx.fillStyle = MUTED;
+      ctx.fillText(fit(ctx, p.d.agiSpeedFull ? "more AGI quickens attacks only" : "speed at its limit", 190), right, y + 14);
+    }
 
     if (p.prog.points > 0) {
       const b = statButton(i);

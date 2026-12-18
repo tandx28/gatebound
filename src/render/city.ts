@@ -9,7 +9,7 @@ import { roomStaged } from "../game/cutscenes";
 import { cityCopy, cityReady, citySource } from "./cityModels";
 import { flame } from "./fire";
 import { modelRig, modelsReady, townRig } from "./models";
-import { buildRig, type Rig } from "./rigs";
+import { buildRig, groundSpeed, type Rig } from "./rigs";
 import { lookOf, weaponModel } from "./weapons";
 
 /**
@@ -1169,7 +1169,7 @@ export class TownView {
       const cast = w.cutscene?.actors ?? [];
       const inTheWay = cast.some((c) => Math.hypot(c.x - x, c.y - y) < CAST_CLEARANCE);
       p.rig.root.visible = !(w.cutscene && (f.path < 0 || inTheWay));
-      p.rig.animate({ time: clock + i * 0.37, moving: f.moving, pose: "idle", swing: 0, flash: false, glow: 0.3, phase: 1 });
+      p.rig.animate({ time: clock + i * 0.37, moving: f.moving, speed: groundSpeed(f), pose: "idle", swing: 0, flash: false, glow: 0.3, phase: 1 });
     });
   }
 

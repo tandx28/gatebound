@@ -133,6 +133,28 @@ const NATIVE_HEIGHT = 2.2;
 const TALL = 3.5;
 /** The game's own weapons are built for a figure 46 units tall. */
 const PROP_SCALE = NATIVE_HEIGHT / 46;
+/**
+ * Moving on foot. The walk plays below `runFrom` body heights a second and
+ * the run above it; each plays at the rate that sets the planted foot
+ * moving back exactly as fast as the body moves forward, so nothing slides.
+ * The rate is held between `slowest` and `fastest` times the clip's own,
+ * so a dawdle never freezes the legs and a sprint never blurs them.
+ */
+const GAIT = {
+  walk: "Walking_A",
+  run: "Running_A",
+  runFrom: 1.9,
+  slowest: 0.55,
+  fastest: 2.6,
+  /** The run clip pitches the whole body forward and down, which reads as a crouch from above: this much of it is taken back at the spine (radians). */
+  upright: 0.26,
+  /** And this much at the neck, so the face looks ahead, not at the floor. */
+  chin: 0.14,
+};
+
+/** How fast a figure's planted foot travels in each gait clip, in body heights a second at rate 1, by model and build. */
+const strides = new Map<string, { walk: number; run: number }>();
+
 /** Where in a strike clip the weapon is drawn back, and where the blow has landed. */
 const DRAWN = 0.18;
 const LANDED = 0.62;
@@ -657,6 +679,16 @@ function build(spec: ModelSpec, radius: number, hunter: boolean): Rig | null {
     return a;
   };
 
+  // How fast the planted foot moves in the walk and the run, measured once per model and build.
+  const strideKey = `${spec.file}:${spec.lean ? "lean" : ""}`;
+  let stride = strides.get(strideKey);
+  if (!stride) {
+    stride = { walk: footSpeed(root, body, mixer, clips.get(GAIT.walk), reshape) / height, run: footSpeed(root, body, mixer, clips.get(GAIT.run), reshape) / height };
+    strides.set(strideKey, stride);
+  }
+  const spine = bone(body, "spine");
+  const neck = bone(body, "head");
+
   let current: THREE.AnimationAction | null = null;
   let currentKey = "";
   let last = Number.NaN;
@@ -671,8 +703,11 @@ function build(spec: ModelSpec, radius: number, hunter: boolean): Rig | null {
 
       const strike = hunter && a.weapon ? HUNTER_STRIKE[a.weapon] : hunter ? "Unarmed_Melee_Attack_Punch_A" : spec.strike;
       const thrust = hunter && a.weapon === "spear" ? "2H_Melee_Attack_Stab" : (spec.thrust ?? strike);
+      // Walk or run by how fast the figure really goes; with no speed given, run as before.
+      const pace = a.speed === undefined ? -1 : a.speed / height;
+      const gait = pace >= 0 && pace < GAIT.runFrom && stride.walk > 0 ? GAIT.walk : GAIT.run;
       const clipFor: Record<Pose, string> = {
-        idle: a.moving ? "Running_A" : (spec.idle ?? "Idle"),
+        idle: a.moving ? gait : (spec.idle ?? "Idle"),
         windup: strike,
         attack: strike,
         thrust,
@@ -714,10 +749,17 @@ function build(spec: ModelSpec, radius: number, hunter: boolean): Rig | null {
         }
       } else if (current) {
         current.paused = false;
-        current.timeScale = name === "Running_A" ? 1.25 : 1;
+        const own = name === GAIT.walk ? stride.walk : name === GAIT.run ? stride.run : 0;
+        // Feet keep pace with the ground: the clip's rate is the speed over the clip's own foot speed.
+        current.timeScale = own > 0 && pace >= 0 ? Math.min(GAIT.fastest, Math.max(GAIT.slowest, pace / own)) : name === GAIT.run ? 1.25 : 1;
       }
       mixer.update(dt);
       reshape();
+      if (name === GAIT.run) {
+        // Stand the run up: the clip's forward pitch, taken back at the spine and the neck.
+        if (spine) spine.rotation.x -= GAIT.upright;
+        if (neck) neck.rotation.x -= GAIT.chin;
+      }
 
       if (spec.hover) inner.position.y = spec.hover + Math.sin(a.time * 2.4) * 2;
 
@@ -760,6 +802,43 @@ function build(spec: ModelSpec, radius: number, hunter: boolean): Rig | null {
       }
     },
   };
+}
+
+/**
+ * How fast the planted foot moves back in a looping gait clip at rate 1, in
+ * the figure's own units a second: sampled once, over the lowest part of the
+ * foot's path, with the figure facing +X. Zero if there is no such clip.
+ */
+function footSpeed(root: THREE.Object3D, body: THREE.Object3D, mixer: THREE.AnimationMixer, clip: THREE.AnimationClip | undefined, reshape: () => void): number {
+  const foot = bone(body, "foot.l");
+  if (!clip || !foot) return 0;
+  const act = mixer.clipAction(clip);
+  act.reset().play();
+  const at = new THREE.Vector3();
+  const steps = 48;
+  const path: { x: number; y: number }[] = [];
+  for (let i = 0; i <= steps; i++) {
+    act.time = (clip.duration * i) / steps;
+    mixer.update(0);
+    reshape();
+    root.updateMatrixWorld(true);
+    root.worldToLocal(foot.getWorldPosition(at));
+    path.push({ x: at.x, y: at.y });
+  }
+  act.stop();
+  mixer.uncacheAction(clip);
+  const low = Math.min(...path.map((p) => p.y));
+  const high = Math.max(...path.map((p) => p.y));
+  const planted = low + (high - low) * 0.2;
+  const dt = clip.duration / steps;
+  let sum = 0;
+  let n = 0;
+  for (let i = 1; i < path.length; i++) {
+    if (path[i].y > planted || path[i - 1].y > planted) continue;
+    sum += (path[i - 1].x - path[i].x) / dt;
+    n++;
+  }
+  return n > 0 ? Math.max(0, sum / n) : 0;
 }
 
 /**
