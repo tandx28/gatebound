@@ -59,7 +59,7 @@ export const HINTS: HintDef[] = [
     id: "points",
     old: true,
     when: (w) => w.player.prog.points > 0,
-    text: (w) => `You have stat points to spend. Press ${key(w, "KeyC")}: STR hits harder, AGI moves faster, VIT lasts longer, SEN crits, INT casts more.`,
+    text: (w) => `You have stat points to spend. Press ${key(w, "KeyC")}: STR hits harder, AGI moves and strikes faster, VIT lasts longer, SEN crits, INT casts more.`,
   },
   {
     id: "skill",
