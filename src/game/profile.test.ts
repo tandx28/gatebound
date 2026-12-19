@@ -546,7 +546,16 @@ describe("save", () => {
     expect(MAIN[data.profile.quests.main].id).toBe("m10");
     expect(data.profile.quests.done).toEqual(["s1"]);
     expect(data.profile.quests.progress).toEqual({ s1: 12 });
-    expect(data.profile.introSeen).toBe(false);
+    // "yes" is not trusted, but a level 60 hunter has played past the opening (catch-up).
+    expect(data.profile.introSeen).toBe(true);
+    expect(parseSave({ v: 1, prog: { level: 1 }, profile: { introSeen: "yes" } })!.profile.introSeen).toBe(false);
+  });
+
+  it("an old save with progress but no record of the opening counts it seen, so the title says CONTINUE", () => {
+    const old = { v: 1, prog: { level: 7, xp: 30, points: 0, stats: {} }, profile: { gold: 120, gatesCleared: 4 } };
+    expect(parseSave(old)!.profile.introSeen).toBe(true);
+    const fresh = { v: 1, prog: { level: 1, xp: 0, points: 0, stats: {} }, profile: { gold: 0 } };
+    expect(parseSave(fresh)!.profile.introSeen).toBe(false);
   });
 
   it("every item id in a valid save is a known item", () => {

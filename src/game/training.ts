@@ -191,6 +191,11 @@ export function stepDummies(w: World, dt: number): void {
     t.swingT = PRACTICE.swing;
     return;
   }
+  // Only a hunter who has come to it is struck: the other dummies are left in peace.
+  if (Math.hypot(p.x - striker.x, p.y - striker.y) > TRAIN.reach) {
+    t.attackT = Math.max(t.attackT, TRAIN.warn);
+    return;
+  }
   t.attackT -= dt;
   if (t.attackT > 0) return;
   t.attackT = TRAIN.every;
@@ -474,7 +479,7 @@ export const DEMOS: Record<PowerId, DemoPlan> = {
     captions: [
       { at: 0, text: "First at full health." },
       { at: PRACTICE.lead, text: "The wave hits every foe in the room." },
-      { at: 2.6, text: "Now again at 20% health: the lower your health, the harder it hits." },
+      { at: 2.6, text: "Again at 20% health: the lower your health, the harder." },
     ],
     card: (s) => {
       const a = s.perFire[0] ?? 0;
@@ -495,7 +500,7 @@ export const DEMOS: Record<PowerId, DemoPlan> = {
     probes: [0.6, 2.3],
     end: 3.6,
     captions: [
-      { at: 0, text: "The hunter is hurt, drained, with an empty flask. A test blow first." },
+      { at: 0, text: "Hurt, drained, flask empty. A test blow first." },
       { at: PRACTICE.lead, text: "Full health, mana and flask; every foe marked." },
       { at: 2.2, text: `The same blow on a marked foe: ${MARK.vulnerable} times the damage.` },
     ],

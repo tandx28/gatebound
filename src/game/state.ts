@@ -988,8 +988,16 @@ export function hurtPlayer(w: World, amount: number, status?: StatusId): boolean
       floatText(w, e.x, e.y, String(back), "#c8e060");
     }
   }
-  // Nobody dies in the training ground: the last point of health holds.
-  if (p.hp <= 0 && w.training) p.hp = 1;
+  // Nobody dies in the training ground: a blow that would fell the hunter
+  // counts in full, then they are back on their feet at full health (held at
+  // one point they would only take nothing from every blow after).
+  const t = w.training;
+  if (p.hp <= 0 && t) {
+    t.taken += t.lastHp - p.hp;
+    p.hp = p.d.maxHp;
+    t.lastHp = p.hp;
+    floatText(w, p.x, p.y - 30, "BACK ON YOUR FEET", "#cfe4ff", true);
+  }
   if (p.hp <= 0) w.mode = "dead";
   return true;
 }

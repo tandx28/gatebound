@@ -3,7 +3,7 @@ import { seeded } from "../engine/rng";
 import { makeEnemy } from "../game/enemies";
 import type { FloatText } from "../game/state";
 import { createWorld, enterGate } from "../game/world";
-import { Feel, FEEL, numberSize, Numbers, popScale } from "./feel";
+import { Feel, FEEL, numberSize, Numbers, NUMBERS, popScale } from "./feel";
 
 const text = (x: number, y: number, t: string, color = "#ffffff", big = false): FloatText => ({ x, y, text: t, life: 0.6, color, big });
 
@@ -26,6 +26,16 @@ describe("damage numbers", () => {
     n.step(0.6);
     n.take([text(100, 100, "3")]);
     expect(n.items.map((i) => i.text)).toContain("3");
+  });
+
+  it("stacks two words at one spot one above the other instead of printing them over each other", () => {
+    const n = new Numbers();
+    n.take([text(100, 100, "0  BLOCKED (84)", "#7fd8ff", true), text(104, 100, "0  BLOCKED (524)", "#7fd8ff", true)]);
+    expect(n.items).toHaveLength(2);
+    expect(n.items[1].h - n.items[0].h).toBeGreaterThanOrEqual(NUMBERS.wordGap);
+    // A word far off starts at the usual height.
+    n.take([text(600, 100, "DODGED")]);
+    expect(n.items[2].h).toBe(NUMBERS.start);
   });
 
   it("reports crits, draws them larger, and makes them pop harder", () => {

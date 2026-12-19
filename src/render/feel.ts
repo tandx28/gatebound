@@ -297,6 +297,8 @@ export const NUMBERS = {
   gravity: 260,
   /** Most on show at once; the oldest go first. */
   cap: 60,
+  /** A word close to a young word already rising starts this much above it, so the two never print over each other. */
+  wordGap: 26,
 } as const;
 
 /** The size a number is drawn at, before its pop. Bigger hits make bigger numbers; crits larger still. */
@@ -336,7 +338,7 @@ export class Numbers {
         y: t.y,
         vx: value === null ? 0 : side * (18 + rnd() * 38),
         vy: value === null ? 0 : -(4 + rnd() * 10),
-        h: NUMBERS.start,
+        h: value === null ? this.wordStart(t) : NUMBERS.start,
         vh: value === null ? 40 : NUMBERS.rise * (crit ? 1.15 : 1) * (0.85 + rnd() * 0.3),
         age: 0,
         life: value === null ? Math.max(1, t.life + 0.3) : crit ? 1.05 : 0.85,
@@ -351,6 +353,16 @@ export class Numbers {
     }
     if (this.items.length > NUMBERS.cap) this.items.splice(0, this.items.length - NUMBERS.cap);
     return crits;
+  }
+
+  /** Where a new word starts: above any young word near it that has not risen clear yet. */
+  private wordStart(t: FloatText): number {
+    let h = NUMBERS.start;
+    for (const n of this.items) {
+      if (n.value !== null || Math.hypot(n.x - t.x, n.y - t.y) > NUMBERS.mergeRange) continue;
+      if (n.h + NUMBERS.wordGap > h) h = n.h + NUMBERS.wordGap;
+    }
+    return h;
   }
 
   /** Add a hit to a young number of the same kind close by. */

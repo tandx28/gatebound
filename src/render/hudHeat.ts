@@ -101,11 +101,14 @@ export function drawDarkness(ctx: Ctx, w: World, project: Project): void {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
-/** Names, prompts and timers. `top` is the first free line under the other banners. */
-export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: number): void {
+/**
+ * Names over elites, the encounter's figures and the training dummies, in
+ * their affixes' colours. Drawn before the HUD's panels, so a figure walking
+ * under a panel does not write its name over it.
+ */
+export function drawGateNames(ctx: Ctx, w: World, project: Project): void {
   if (w.mode !== "gate" || w.practice) return;
   ctx.textAlign = "center";
-  // Names over elites and the encounter's figures, in their affixes' colours.
   for (const e of w.enemies) {
     const name = e.label ?? eliteName(e);
     if (!name || e.state === "vanish") continue;
@@ -118,6 +121,12 @@ export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: numbe
       outlined(ctx, `ward ${Math.ceil(e.ward)}`, s.x, s.y + 12, AFFIXES.shielded.color);
     }
   }
+}
+
+/** Names, prompts and timers. `top` is the first free line under the other banners. */
+export function drawGateVariety(ctx: Ctx, w: World, project: Project, top: number): void {
+  if (w.mode !== "gate" || w.practice) return;
+  ctx.textAlign = "center";
   // The thief's way out.
   const out = escapePoint(w);
   if (out) {

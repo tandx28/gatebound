@@ -604,8 +604,11 @@ export const PRACTICE = {
   dummies: ["brute", "charger", "swarmer", "shooter", "brute", "knight"] as EnemyKind[],
   /** Echoes lent for the Hollow Court when the hunter has none of their own. */
   echoes: ["knight", "assassin", "brute", "shooter"] as EnemyKind[],
-  /** Seconds the closing card with the ultimate's numbers stays up. */
-  card: 3.5,
+  /**
+   * Seconds the closing card with the ultimate's numbers stays up. Long
+   * enough to read three lines of numbers; Space, Enter or a click closes it sooner.
+   */
+  card: 8,
   /** Seconds a foe's blow at the hunter is warned on the ground before it lands. */
   tell: 0.8,
   /** Seconds a foe holds its swing after the blow. */
@@ -624,7 +627,7 @@ export const TRAIN = {
   refill: 0.5,
   /** The still dummy and the striking dummy stand here (share of the room). */
   still: { x: 0.64, y: 0.36 },
-  striker: { x: 0.64, y: 0.7 },
+  striker: { x: 0.64, y: 0.78 },
   /** The moving dummy walks an oval round this point, this fast (radians a second). */
   loop: { x: 0.3, y: 0.5, rx: 150, ry: 210, speed: 0.55 },
   kinds: { still: "colossus", moving: "charger", striker: "knight" } as Record<string, EnemyKind>,
@@ -632,6 +635,11 @@ export const TRAIN = {
   every: 3,
   warn: 1,
   radius: 85,
+  /**
+   * It strikes only at a hunter this close to it, so working on the other two
+   * is not interrupted by blows from across the room.
+   */
+  reach: 220,
   /** Its blow is this share of a rank's knight's hit: a lesson, not a fight. */
   hit: 0.6,
   /** The ultimate's cooldown in the training ground. */

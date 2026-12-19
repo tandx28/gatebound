@@ -36,7 +36,7 @@ import { CUT, CUTSCENES, SKIP_HOLD } from "../game/cutscenes";
 import { activeQuests, MAIN, questProgress } from "../game/quests";
 import { CHAPTERS } from "../game/story";
 import { STAT_KEYS, STAT_NAMES, xpToNext, type StatKey } from "../game/stats";
-import { drawDarkness, drawGateTip, drawGateVariety, drawHeatPanel, heatLine } from "./hudHeat";
+import { drawDarkness, drawGateTip, drawGateNames, drawGateVariety, drawHeatPanel, heatLine } from "./hudHeat";
 import {
   bagPage,
   bagView,
@@ -1326,7 +1326,8 @@ function drawShowcase(ctx: Ctx, w: World, project: Project): void {
   ctx.shadowBlur = 0;
   ctx.font = `${px(14)}px ${FONT}`;
   ctx.fillStyle = `rgba(207,228,255,${Math.min(1, Math.max(0, (show.age - 0.4) / 0.6))})`;
-  ctx.fillText(fit(ctx, captionAt(plan, show.age) || ult.about, VIEW_W - 640), VIEW_W / 2, VIEW_H - bottom + 74);
+  // As wide as the bar allows clear of the health gauge on its left, so a caption fits at 130% text.
+  ctx.fillText(fit(ctx, captionAt(plan, show.age) || ult.about, VIEW_W - 560), VIEW_W / 2, VIEW_H - bottom + 74);
   ctx.font = `11px ${FONT}`;
   ctx.fillStyle = DIM;
   ctx.fillText(fit(ctx, ult.about, VIEW_W - 640), VIEW_W / 2, VIEW_H - bottom + 98);
@@ -1400,7 +1401,7 @@ function drawTraining(ctx: Ctx, w: World): void {
   ctx.fillText(fit(ctx, `Rank ${t.rank} Colossus, ${commas(t.foeHp)} hp: ${fell}`, pw - 28), x + 14, y + 216);
   ctx.fillStyle = DIM;
   ctx.fillText(fit(ctx, padSays(w, `${promptKey(w, "KeyT")} leave  ·  K reset  ·  L rank`, "{Start}  menu: reset or leave"), pw - 28), x + 14, y + 240);
-  ctx.fillText(fit(ctx, "ESC menu  ·  no death, no rewards", pw - 28), x + 14, y + 256);
+  ctx.fillText(fit(ctx, padSays(w, "ESC menu  ·  no death, no rewards", "{RB+Up}  leave  ·  no death, no rewards"), pw - 28), x + 14, y + 256);
 }
 
 /** A cutscene: the stage between two black bars, with the line being spoken below. */
@@ -2216,7 +2217,9 @@ function drawCompare(ctx: Ctx, w: World): boolean {
   const c = compareItem(w.profile, owned, w.tab === "gear" ? w.dollSlot : undefined);
   const def = itemDef(owned);
   if (!c || !def) return false;
-  const cw = 330;
+  // Wider with the Text Size setting, so numbers on the right are never cut short.
+  const cw = Math.round(330 * Math.max(1, textScale));
+  const rightW = Math.round(150 * Math.max(1, textScale));
   const lh = px(16);
   const lines: { text: string; right?: string; color: string; rightColor?: string; font: string }[] = [];
   const head = `bold ${px(14)}px ${FONT}`;
@@ -2232,9 +2235,14 @@ function drawCompare(ctx: Ctx, w: World): boolean {
   for (const r of c.rows) {
     lines.push({ text: r.label, right: `${r.value}${r.delta ? `   ${r.delta}` : ""}`, color: TEXT2, rightColor: r.better === null ? TEXT : r.better ? BETTER : WORSE, font: body });
   }
-  for (const p of c.gained) lines.push({ text: `+ ${PERKS[p].name}: ${PERKS[p].about}`, color: c.worn || !c.isWorn ? BETTER : TEXT, font: small });
-  for (const p of c.kept) lines.push({ text: `= ${PERKS[p].name}: ${PERKS[p].about}`, color: TEXT, font: small });
-  for (const p of c.lost) lines.push({ text: `- ${PERKS[p].name}: ${PERKS[p].about}`, color: WORSE, font: small });
+  // A perk's line wraps onto a second rather than losing its end.
+  ctx.font = small;
+  const perk = (text: string, color: string) => {
+    for (const t of wrap(ctx, text, cw - PAD * 2)) lines.push({ text: t, color, font: small });
+  };
+  for (const p of c.gained) perk(`+ ${PERKS[p].name}: ${PERKS[p].about}`, c.worn || !c.isWorn ? BETTER : TEXT);
+  for (const p of c.kept) perk(`= ${PERKS[p].name}: ${PERKS[p].about}`, TEXT);
+  for (const p of c.lost) perk(`- ${PERKS[p].name}: ${PERKS[p].about}`, WORSE);
   const ch = PAD + lines.length * lh + 8;
   const x = Math.min(VIEW_W - cw - 8, mouse.x + 18);
   const y = Math.max(8, Math.min(VIEW_H - ch - 8, mouse.y + 18));
@@ -2244,12 +2252,12 @@ function drawCompare(ctx: Ctx, w: World): boolean {
     ctx.font = l.font;
     ctx.textAlign = "left";
     ctx.fillStyle = l.color;
-    const room = cw - PAD * 2 - (l.right ? 150 : 0);
+    const room = cw - PAD * 2 - (l.right ? rightW : 0);
     ctx.fillText(fit(ctx, l.text, room), x + PAD, ly);
     if (l.right) {
       ctx.textAlign = "right";
       ctx.fillStyle = l.rightColor ?? TEXT;
-      ctx.fillText(fit(ctx, l.right, 150), x + cw - PAD, ly);
+      ctx.fillText(fit(ctx, l.right, rightW), x + cw - PAD, ly);
     }
   });
   return true;
@@ -2297,6 +2305,7 @@ export function drawHud(ctx: Ctx, w: World, mouseX: number, mouseY: number, proj
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     drawDarkness(ctx, w, project);
     drawWorldLabels(ctx, w, project);
+    drawGateNames(ctx, w, project);
     drawVitals(ctx, w);
     drawAilments(ctx, w);
     drawPurse(ctx, w);

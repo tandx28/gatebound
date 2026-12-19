@@ -327,6 +327,10 @@ export function parseSave(raw: unknown): SaveData | null {
 
   // The daily loop: Marks, bounties, the streak, cosmetics and records (loop.ts).
   parseLoop(profile, rf);
+  // Catch-up: a save from before the opening scene was recorded (version 1)
+  // has played past it. Without this the title screen offers NEW GAME to a
+  // hunter with progress, and the opening plays again over their save.
+  if (!profile.introSeen && (prog.level > 1 || profile.gatesCleared > 0 || profile.quests.main > 0 || profile.cycle > 0)) profile.introSeen = true;
   return { v: SAVE_VERSION, prog, profile, gate: parseGate(raw.gate) };
 }
 

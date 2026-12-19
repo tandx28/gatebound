@@ -447,7 +447,8 @@ describe("older saves", () => {
     expect(data.profile.ending).toBe(null);
     const w = createWorld(() => 0.5);
     applySave(w, data);
-    expect(seenScenes(w.profile)).toEqual(["m6", "m7", "m8", "m9"]);
+    // A hunter that far along has seen the opening, so it is replayable too.
+    expect(seenScenes(w.profile)).toEqual(["intro", "m6", "m7", "m8", "m9"]);
   });
 
   it("a current save keeps its index as it is", () => {

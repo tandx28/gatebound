@@ -1015,7 +1015,8 @@ export class Scene3D {
       this.rings.place(r.x, r.y, 0, pulse, pulse, ECHO_TINT, 0.9 * k);
       this.circles.place(r.x, r.y, 0, 12, 12, ECHO_TINT, 0.5 * k);
     }
-    for (const a of w.allies) this.rings.place(a.x, a.y, 0, a.radius + 6, a.radius + 6, ECHO_TINT, a.anim > 0 ? 0.9 : 0.35);
+    // An echo's ring marks it in play; in a cutscene it is one of the cast, standing plain.
+    if (!w.cutscene) for (const a of w.allies) this.rings.place(a.x, a.y, 0, a.radius + 6, a.radius + 6, ECHO_TINT, a.anim > 0 ? 0.9 : 0.35);
 
     for (const patch of w.patches) {
       const k = Math.min(1, patch.life);

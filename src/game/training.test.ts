@@ -4,7 +4,7 @@ import { seeded } from "../engine/rng";
 import { ROOM, STEP, TRAIN, VIEW_H } from "./config";
 import { ULTIMATES, type PowerId } from "./items";
 import type { World } from "./state";
-import { commas, demoStrike, DUMMY_LABELS, dummyOf, meterDps, meterHit, meterTick, newMeter } from "./training";
+import { commas, DEMOS, demoStrike, DUMMY_LABELS, dummyOf, meterDps, meterHit, meterTick, newMeter } from "./training";
 import { hubButtons } from "./ui";
 import { createWorld, enterPractice, enterTraining, snapshotGate, step } from "./world";
 
@@ -31,6 +31,13 @@ class FakeControls implements Controls {
 
 function run(w: World, c: Controls, seconds: number): void {
   for (let i = 0; i < Math.round(seconds / STEP); i++) step(w, c, STEP);
+}
+
+/** Stand the hunter beside the striking dummy, inside its reach. */
+function byStriker(w: World): void {
+  const s = dummyOf(w, "striker")!;
+  w.player.x = w.player.px = s.x - 120;
+  w.player.y = w.player.py = s.y;
 }
 
 function inTown(): World {
@@ -120,6 +127,7 @@ describe("the training ground", () => {
     const w = inTown();
     const gold = w.profile.gold;
     enterTraining(w, "S");
+    byStriker(w);
     w.player.hp = 1;
     const c = new FakeControls();
     run(w, c, TRAIN.every + TRAIN.warn + 0.3);
@@ -127,13 +135,48 @@ describe("the training ground", () => {
     // It stood in the ring: not a dodge.
     expect(w.training!.dodged).toBe(0);
     expect(w.mode).toBe("gate");
-    expect(w.player.hp).toBeGreaterThanOrEqual(1);
+    // Felled, the hunter is back up at full health, and the blow counts as taken.
+    expect(w.player.hp).toBe(w.player.d.maxHp);
+    expect(w.training!.taken).toBeGreaterThan(0);
     expect(w.profile.gold).toBe(gold);
+  });
+
+  it("blow after blow, damage taken keeps counting (health is never left pinned at one)", () => {
+    const w = inTown();
+    enterTraining(w, "S");
+    byStriker(w);
+    const c = new FakeControls();
+    run(w, c, TRAIN.every * 8);
+    const t = w.training!;
+    expect(t.blows).toBeGreaterThanOrEqual(4);
+    expect(t.taken).toBeGreaterThan(w.player.d.maxHp);
+    expect(w.player.hp).toBeGreaterThan(1);
+  });
+
+  it("the striking dummy leaves alone a hunter working on the other dummies", () => {
+    const w = inTown();
+    enterTraining(w, "S");
+    const still = dummyOf(w, "still")!;
+    w.player.x = w.player.px = still.x - 60;
+    w.player.y = w.player.py = still.y;
+    const c = new FakeControls();
+    run(w, c, TRAIN.every * 4);
+    expect(w.training!.blows).toBe(0);
+    expect(w.zones.length).toBe(0);
+    expect(w.player.hp).toBe(w.player.d.maxHp);
+    // Anywhere a sword's reach round the still dummy is out of the striker's reach.
+    const striker = dummyOf(w, "striker")!;
+    for (let a = 0; a < 16; a++) {
+      const x = still.x + Math.cos((a / 16) * Math.PI * 2) * 150;
+      const y = still.y + Math.sin((a / 16) * Math.PI * 2) * 150;
+      expect(Math.hypot(x - striker.x, y - striker.y)).toBeGreaterThan(TRAIN.reach);
+    }
   });
 
   it("walking out of the warned ring counts as a dodge", () => {
     const w = inTown();
     enterTraining(w, "S");
+    byStriker(w);
     const c = new FakeControls();
     run(w, c, TRAIN.every + 0.05);
     expect(w.zones.length).toBe(1);
@@ -173,6 +216,10 @@ describe("the training ground", () => {
 });
 
 describe("See Ultimate: every ultimate shows its numbers", () => {
+  it("every caption fits its line at 130% text (about 66 monospace characters; 62 kept as margin)", () => {
+    for (const plan of Object.values(DEMOS)) for (const c of plan.captions) expect(c.text.length, c.text).toBeLessThanOrEqual(62);
+  });
+
   function play(power: PowerId): World {
     const w = inTown();
     w.tab = "gear";
