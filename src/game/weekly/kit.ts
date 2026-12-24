@@ -60,10 +60,11 @@ export function approach(e: Enemy, dx: number, dy: number, dist: number, pace: n
 /**
  * Note a new stage, once. A master entering a new stage throws the hunter
  * clear, harmlessly, before its new moves begin (a design rule), and says so.
- * Returns true on the step the stage changes.
+ * Returns true on the step the stage changes. `stage` defaults to the master's
+ * own health; a master that shares a stage with another (the Eclipse Twins)
+ * passes the shared one.
  */
-export function newStage(w: World, e: Enemy, lines: [string, string]): boolean {
-  const stage = bossStage(w, e);
+export function newStage(w: World, e: Enemy, lines: [string, string], stage = bossStage(w, e)): boolean {
   if (stage <= e.stage) return false;
   e.stage = stage;
   const p = w.player;

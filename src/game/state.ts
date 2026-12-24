@@ -171,8 +171,8 @@ export interface Enemy extends Circle {
   label: string | null;
 }
 
-/** Parts an enemy can play in a gate encounter (encounters.ts). */
-export type EnemyRole = "thief" | "rival" | "mimic";
+/** Parts an enemy can play in a gate encounter (encounters.ts), or a Mirror Choir's copy (weekly/choir.ts). */
+export type EnemyRole = "thief" | "rival" | "mimic" | "mirror";
 
 export interface Projectile extends Circle {
   vx: number;
