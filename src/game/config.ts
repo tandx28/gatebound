@@ -256,7 +256,9 @@ export type EnemyKind =
   | "herald"
   | "gravewyrm"
   | "choir"
-  | "forgeheart";
+  | "forgeheart"
+  // The Bell Hierophant's bell posts (weekly/hierophant.ts): rung by it, broken by the hunter.
+  | "bell";
 
 export interface KindDef {
   name: string;
@@ -315,15 +317,17 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   // The weekly rush's masters. Their own moves and numbers are in WEEKLY_BOSSES below.
   tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
   ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 48000, speed: 230, damage: 245, xp: 12000, boss: true },
-  hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
+  hierophant: { name: "The Bell Hierophant", radius: 28, hp: 62000, speed: 90, damage: 310, xp: 12000, boss: true },
   thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
   lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 30000, speed: 190, damage: 180, xp: 6000, boss: true },
   umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 30000, speed: 160, damage: 200, xp: 6000, boss: true },
-  magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
-  herald: { name: "The Storm Herald", radius: 22, hp: 23000, speed: 170, damage: 125, xp: 12000, boss: true },
+  magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 60000, speed: 100, damage: 265, xp: 12000, boss: true },
+  herald: { name: "The Storm Herald", radius: 22, hp: 56000, speed: 170, damage: 330, xp: 12000, boss: true },
   gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 28000, speed: 140, damage: 130, xp: 12000, boss: true },
   choir: { name: "The Mirror Choir", radius: 20, hp: 46000, speed: 150, damage: 330, xp: 12000, boss: true },
   forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 32000, speed: 60, damage: 145, xp: 12000, boss: true },
+  // Raised by the Bell Hierophant; it never moves or strikes, only rings when its master tolls.
+  bell: { name: "Tolling Bell", radius: 18, hp: 46, speed: 0, damage: 0, xp: 0, boss: false },
 };
 
 export const LEAPER = { range: 330, windup: 0.5, air: 0.35, radius: 85, recover: 0.7, cooldown: 1.6 };
@@ -649,7 +653,36 @@ export const WEEKLY_BOSSES = {
     crowd: 1.6,
   },
 
-  hierophant: {},
+  hierophant: {
+    // Everything it does falls on a beat. Damage is a multiple of its blow.
+    /** Seconds per beat in each stage: the measure quickens as it weakens. */
+    beat: [0.7, 0.58, 0.5],
+    /** Each great bell that lands in the last stage quickens it by this, down to `fastest`. */
+    quicken: 0.02,
+    fastest: 0.48,
+    /** Beats in a measure; patterns start on the first (the downbeat). */
+    measure: 4,
+    /** Chance of a resting measure (it only walks) between patterns, by stage. */
+    rest: [0.3, 0.2, 0.1],
+    /** Keeps this far from the hunter while it rests. */
+    keep: 290,
+    /** The single and double toll: one long ring each, to dash through or stand beyond. */
+    toll: { dmg: 1.0, speed: 330, maxR: 700 },
+    /** Triple time: three quick short rings on consecutive beats; back off past their reach. */
+    triple: { dmg: 0.55, speed: 430, maxR: 380 },
+    /** Bell posts it raises; each rings on the third beat of every measure until broken. */
+    bells: { count: [2, 3, 3], max: 4, dmg: 0.5, speed: 280, maxR: 290, from: 170 },
+    /** The procession: chimes landing in a line toward the hunter, half a beat apart. */
+    procession: { count: 7, gap: 100, radius: 72, dmg: 0.9 },
+    /** The hymn: a fan of notes that hang for two beats, then fly. */
+    hymn: { count: 9, spread: 1.6, speed: 310, dmg: 0.55 },
+    /** The censer swing, when the hunter is close: a circle round it, landing two beats later. */
+    censer: { reach: 210, radius: 160, dmg: 1.1 },
+    /** The great bell (last stage): dropped on the hunter, a whole measure's warning. */
+    great: { radius: 220, dmg: 1.8, ring: 0.7 },
+    /** A broken bell post costs it its next measure: it reels, discordant. */
+    discord: 1,
+  },
 
   thornmother: {},
 
@@ -692,9 +725,50 @@ export const WEEKLY_BOSSES = {
     crowd: 1.6,
   },
 
-  magistrate: {},
+  magistrate: {
+    // It rules the floor as a grid. Damage is a multiple of its blow.
+    /** The docket: the floor's columns and rows. */
+    cols: 7,
+    rows: 5,
+    /** Seconds between moves, by stage. */
+    every: [2.4, 2.0, 1.7],
+    /** Warnings shrink by this share in the last stage (never under kit.MIN_WARN). */
+    hurry: 0.8,
+    /** Sweeping sentence: rows (or columns) strike one after another from one wall. */
+    sweep: { warn: 1.1, gap: 0.42, dmg: 0.9 },
+    /** Checkerboard: half the cells, then the other half. */
+    checker: { warn: 1.25, gap: 0.95, dmg: 0.9 },
+    /** The verdict: the hunter's row and column, then again where they went. */
+    cross: { warn: 1.0, again: 0.75, dmg: 1.0 },
+    /** Stay of execution: bolts fly, stop in the air, then resume toward where the hunter was. */
+    stay: { count: 8, spread: 1.7, speed: 260, fly: 0.45, hold: 1.1, resume: 470, dmg: 0.55 },
+    /** The gavel, when the hunter is close: a slam round it, then a ring. */
+    gavel: { reach: 220, radius: 170, warn: 0.9, dmg: 1.2, ring: 0.6 },
+    /** The pendulum (last stage): swings across the room from above the top wall. */
+    pendulum: { pivotY: -260, length: 760, arc: 0.78, period: 4.6, bob: 58, warn: 1.6, swing: 12, rest: 7, dmg: 0.9 },
+  },
 
-  herald: {},
+  herald: {
+    // Lightning, mostly where the hunter is going. Damage is a multiple of its blow.
+    /** Seconds between moves, by stage. */
+    every: [2.2, 1.9, 1.6],
+    /** Keeps this far from the hunter between moves. */
+    keep: 260,
+    /** Forecast: strikes where the hunter will be `lead` seconds from now, one after another. */
+    forecast: { count: [3, 4, 5], gap: 0.36, lead: 0.8, maxLead: 260, radius: 95, warn: 0.85, dmg: 0.9 },
+    /** Lightning rods: planted, then chained together by arcs every `every` seconds. */
+    rods: { count: [3, 3, 4], life: 15, every: 3.0, warn: 0.95, width: 46, dmg: 0.8, max: 4 },
+    /** Skyline: a line drawn through the hunter to the wall; it rides the bolt along it. */
+    skyline: { warn: 0.85, width: 70, dmg: 1.2, after: 5, afterR: 70, afterWarn: 0.6 },
+    /** The eye of the storm: a drifting safe circle while the rest of the room is struck. */
+    eye: { radius: 160, drift: 55, first: 1.7, gap: 1.35, pulses: 3, dmg: 1.1 },
+    /** Thunderclap, when the hunter is close: a circle round it, then a ring. */
+    clap: { reach: 200, radius: 150, warn: 0.75, dmg: 1.0 },
+    /** Static: a fan of slow, slightly homing bolts. */
+    stat: { count: 7, spread: 1.1, speed: 290, home: 0.7, dmg: 0.5 },
+    /** The second storm (last stage): a cloud that drifts and throws forecast strikes on its own. */
+    storm: { every: 2.6, drift: 70, radius: 80, warn: 0.9, dmg: 0.7 },
+  },
 
   gravewyrm: {},
 

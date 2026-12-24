@@ -41,6 +41,7 @@ export const LORE: Record<EnemyKind, string> = {
   herald: "It calls lightning where you are going. Change your mind often.",
   gravewyrm: "The floor trembles before it breaks. When the trembling follows you, run.",
   choir: "Only one of the singers is real, and it never sings first.",
+  bell: "It rings when its master counts three. Break it and the count stumbles.",
   forgeheart: "A furnace that learned to walk. Its cracks run in straight lines.",
 };
 
