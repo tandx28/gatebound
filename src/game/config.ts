@@ -244,7 +244,19 @@ export type EnemyKind =
   | "queen"
   | "commander"
   | "monarch"
-  | "redactor";
+  | "redactor"
+  // The weekly boss rush's masters (src/game/bosses/): met nowhere else.
+  | "tidewarden"
+  | "ashduelist"
+  | "hierophant"
+  | "thornmother"
+  | "lumen"
+  | "umbra"
+  | "magistrate"
+  | "herald"
+  | "gravewyrm"
+  | "choir"
+  | "forgeheart";
 
 export interface KindDef {
   name: string;
@@ -300,6 +312,18 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   commander: { name: "Knight Commander", radius: 20, hp: 20000, speed: 170, damage: 120, xp: 9000, boss: true },
   monarch: { name: "The Hollow Monarch", radius: 24, hp: 34000, speed: 140, damage: 125, xp: 20000, boss: true },
   redactor: { name: "The Redactor", radius: 30, hp: 90000, speed: 150, damage: 150, xp: 40000, boss: true },
+  // The weekly rush's masters. Their own moves and numbers are in WEEKLY_BOSSES below.
+  tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
+  ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 21000, speed: 230, damage: 135, xp: 12000, boss: true },
+  hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
+  thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
+  lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 13000, speed: 190, damage: 115, xp: 6000, boss: true },
+  umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 13000, speed: 160, damage: 125, xp: 6000, boss: true },
+  magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
+  herald: { name: "The Storm Herald", radius: 22, hp: 23000, speed: 170, damage: 125, xp: 12000, boss: true },
+  gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 28000, speed: 140, damage: 130, xp: 12000, boss: true },
+  choir: { name: "The Mirror Choir", radius: 20, hp: 22000, speed: 150, damage: 115, xp: 12000, boss: true },
+  forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 32000, speed: 60, damage: 145, xp: 12000, boss: true },
 };
 
 export const LEAPER = { range: 330, windup: 0.5, air: 0.35, radius: 85, recover: 0.7, cooldown: 1.6 };
@@ -564,6 +588,50 @@ export const RUSH = {
   gold: 4000,
   /** Each round's masters, by the rank whose boss they are: six alone, then pairs, then three at once. */
   rounds: [["E"], ["D"], ["C"], ["B"], ["A"], ["S"], ["D", "C"], ["B", "A"], ["C", "A", "S"]] as Rank[][],
+};
+
+/**
+ * The weekly boss rush: the ten masters met nowhere else, in an order and
+ * groupings drawn from the week alone, so every hunter faces the same rush
+ * that week. Five alone, then a pair, then three at once: each master once.
+ * Opens with the classic rush. A first clear each week pays Ledger Marks.
+ */
+export const RUSH_WEEK = {
+  rest: 4,
+  heal: 0.35,
+  gold: 6000,
+  marks: 25,
+  /** How many masters stand in each round; the sizes add up to the ten masters. */
+  rounds: [1, 1, 1, 1, 1, 2, 3],
+  /** The ten masters, each counted once; the Eclipse Twins come as a pair under Lumen. */
+  masters: ["tidewarden", "ashduelist", "hierophant", "thornmother", "lumen", "magistrate", "herald", "gravewyrm", "choir", "forgeheart"] as EnemyKind[],
+};
+
+/**
+ * Each weekly master's own tuning, in its own block (src/game/bosses/<id>.ts
+ * reads it). Damage figures are shares of the hunter's health or multiples
+ * of the master's blow, as each block says.
+ */
+export const WEEKLY_BOSSES = {
+  tidewarden: {},
+
+  ashduelist: {},
+
+  hierophant: {},
+
+  thornmother: {},
+
+  twins: {},
+
+  magistrate: {},
+
+  herald: {},
+
+  gravewyrm: {},
+
+  choir: {},
+
+  forgeheart: {},
 };
 
 /**

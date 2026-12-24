@@ -14,7 +14,6 @@ import {
   RANKS,
   PHASES,
   RITE,
-  RUSH,
   ULT,
   SKILL_SLOTS,
   STATUS,
@@ -1857,7 +1856,7 @@ function drawAlerts(ctx: Ctx, w: World): void {
     ctx.textAlign = "center";
     ctx.font = `bold 15px ${FONT}`;
     ctx.fillStyle = GOLD;
-    ctx.fillText(`BOSS RUSH   ·   ${w.rushIdx + 1} OF ${RUSH.rounds.length}   ·   ${clock(w.rushTime)}`, VIEW_W / 2, 92);
+    ctx.fillText(`${w.rushWeekly ? "WEEKLY RUSH" : "BOSS RUSH"}   ·   ${w.rushIdx + 1} OF ${w.rushPlan.length}   ·   ${clock(w.rushTime)}`, VIEW_W / 2, 92);
   }
   if (w.breakT > 0) banner(`GATE BREAK   ·   hold the line   ${clock(w.breakT)}`, w.breakT / BREAK.time, "#ff8a3c");
   if (w.penaltyT > 0) banner(`PENALTY ZONE   ·   survive   ${clock(w.penaltyT)}`, w.penaltyT / PENALTY.time, "#ff5a60");

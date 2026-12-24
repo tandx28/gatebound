@@ -684,6 +684,29 @@ export function buildRig(kind: EnemyKind | "player", radius = 14): Rig {
         },
       };
     }
+    // The weekly rush's masters: plain built stand-ins until their Blender models load.
+    case "tidewarden":
+      return humanoid(P(0x9fc4cc, 0x1c4a5a, 0x0e2a35, 0xbfe8f0, 0x40d0ff), { scale: s * 0.8, torsoW: 18, armR: 3, legR: 3.2, helmet: true, right: "spear", left: "shield" });
+    case "ashduelist":
+      return humanoid(P(0xd8c8b8, 0x2a2420, 0x16120f, 0xc0c0c8, 0xff7a30), { scale: s * 0.86, hood: true, right: "sword", gait: 14 });
+    case "hierophant":
+      return humanoid(P(0xe0d0a0, 0x5a4a2a, 0x2e2616, 0xffe0a0, 0xffd060), { scale: s * 0.78, robe: true, crown: true, hover: 6, right: "staff", torsoH: 20 });
+    case "thornmother":
+      return humanoid(P(0x8aa070, 0x2e4a24, 0x1a2a14, 0x6a8a50, 0xc0ff60), { scale: s * 0.76, robe: true, hood: true, right: "claws", left: "claws", torsoH: 20 });
+    case "lumen":
+      return humanoid(P(0xfff0d0, 0xd8c890, 0x8a7a50, 0xfff4c0, 0xfff0a0), { scale: s * 0.9, right: "sword", left: "sword", gait: 14 });
+    case "umbra":
+      return humanoid(P(0x6a6080, 0x1a1626, 0x0c0a14, 0x8a80b0, 0xb080ff), { scale: s * 0.9, hood: true, right: "claws", left: "claws", gait: 14 });
+    case "magistrate":
+      return humanoid(P(0xc8a870, 0x4a3a20, 0x2a2010, 0xe0c080, 0xffc040), { scale: s * 0.8, torsoW: 17, helmet: true, right: "staff", torsoH: 20 });
+    case "herald":
+      return humanoid(P(0xb8c8e0, 0x24304a, 0x121a2a, 0xd0e0ff, 0x80c0ff), { scale: s * 0.88, robe: true, hover: 6, right: "spear", left: "flame" });
+    case "gravewyrm":
+      return beast(P(0, 0x4a4030, 0x221c14, 0, 0x90ff40), { scale: s * 0.7, length: 60, girth: 18, legLen: 4 });
+    case "choir":
+      return humanoid(P(0xe8e8f4, 0x8890b0, 0x40465a, 0xe0e8ff, 0xa0c0ff), { scale: s * 0.86, robe: true, hood: true, hover: 5, right: "flame", left: "flame" });
+    case "forgeheart":
+      return humanoid(P(0x50443c, 0x2a221c, 0x16120e, 0x8a6a50, 0xff6a20), { scale: s * 0.72, torsoW: 22, armR: 4.4, legR: 4.6, right: "claws", left: "claws", torsoH: 22 });
     case "leaper":
       return beast(P(0, 0x2b2c33, 0x141519, 0, 0xff3030), { scale: s * 0.8, length: 34, girth: 11, legLen: 9 });
     case "charger":

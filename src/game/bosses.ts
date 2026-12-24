@@ -1,5 +1,6 @@
 import { KINDS, MULTI, NIGHTMARE, RANK_IDS, RANKS, RING_WARNING, ROOM } from "./config";
 import { spawnEnemy } from "./enemies";
+import { isWeekly } from "./weekly";
 import { burst, sfx, type Enemy, type World } from "./state";
 
 /**
@@ -82,8 +83,8 @@ function perform(w: World, e: Enemy, move: BossMove, tier: number, stage: number
 /** Run a boss's stage and its extra moves. Called once a step for each boss. */
 export function stepBossExtras(w: World, e: Enemy, dt: number): void {
   // The rite is fought alone at a fixed strength; its bosses keep to their own attacks.
-  // The Redactor writes its own moves (redactor.ts).
-  if (!e.boss || e.hp <= 0 || e.immortal || w.gateKind === "rite" || e.kind === "redactor") return;
+  // The Redactor writes its own moves (redactor.ts), and so do the weekly masters (weekly/).
+  if (!e.boss || e.hp <= 0 || e.immortal || w.gateKind === "rite" || e.kind === "redactor" || isWeekly(e.kind)) return;
   const tier = RANK_IDS.indexOf(w.rank);
   const stage = bossStage(w, e);
   if (stage > e.stage) {

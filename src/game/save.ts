@@ -271,6 +271,8 @@ export function parseSave(raw: unknown): SaveData | null {
   profile.towerBest = int(rf.towerBest, 0, 1e6, 0);
   profile.clockBest = int(rf.clockBest, 0, 1e6, 0);
   profile.rushBest = int(rf.rushBest, 0, 1e7, 0);
+  const rw = rf.rushWeek && typeof rf.rushWeek === "object" ? (rf.rushWeek as Record<string, unknown>) : {};
+  profile.rushWeek = { week: int(rw.week, 0, 1e6, 0), best: int(rw.best, 0, 1e7, 0), paid: rw.paid === true };
   // The bestiary: a count per known kind. Unknown kinds are dropped.
   const rkills = isObj(rf.kills) ? rf.kills : {};
   for (const kind of Object.keys(rkills)) {

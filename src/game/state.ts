@@ -432,6 +432,8 @@ export interface Profile {
   clockBest: number;
   /** Fastest boss rush, in whole seconds; 0 until one is finished. */
   rushBest: number;
+  /** The weekly boss rush this hunter last ran: its week, best time (whole seconds, 0 none) and whether this week's first-clear Marks are paid. */
+  rushWeek: { week: number; best: number; paid: boolean };
   /** Kills of each enemy kind, for the bestiary: lore, then extra damage to that kind. */
   kills: Partial<Record<EnemyKind, number>>;
   /** Which of the five struck lines (0 to 4) have been found. */
@@ -752,6 +754,10 @@ export interface World {
   clockT: number;
   /** Which master of the boss rush is being fought (0 to 5), and seconds spent so far. */
   rushIdx: number;
+  /** The rounds of the rush being fought: the classic rush's masters, or this week's (rushWeek.ts). Empty outside a rush. */
+  rushPlan: EnemyKind[][];
+  /** Whether the rush being fought is the weekly one. */
+  rushWeekly: boolean;
   rushTime: number;
   /** Seconds before any boss may start another big move: bosses take turns. */
   bossLull: number;

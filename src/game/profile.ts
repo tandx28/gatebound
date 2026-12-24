@@ -10,6 +10,7 @@ import {
   CLOCK,
   RANGER,
   RUSH,
+  RUSH_WEEK,
   SKILL_SLOTS,
   VANGUARD,
   type ClassId,
@@ -109,6 +110,7 @@ import { BEAST_ORDER, BEAST_PAGE, huntBonus, huntTier, tierKills } from "./besti
 import { syncBounties } from "./bounties";
 import { isTownTab, LOOP_VERBS, loopAction, loopClear, loopKill, loopRetreat, openPanel } from "./loop";
 import { newRecords } from "./records";
+import { weekOf } from "./rushWeek";
 
 /** Everything that outlives a gate: gold, gear, titles, quests, dialogue. */
 
@@ -159,6 +161,7 @@ export function newProfile(): Profile {
     cls: "echo",
     clockBest: 0,
     rushBest: 0,
+    rushWeek: { week: 0, best: 0, paid: false },
     kills: {},
     lines: [],
     replayed: [],
@@ -478,6 +481,7 @@ export function settleClock(w: World): void {
 /** The boss rush is won: a record time, a purse, a Rank S prize. */
 export function settleRush(w: World): void {
   if (w.run.settled) return;
+  if (w.rushWeekly) return settleWeeklyRush(w);
   const pr = w.profile;
   const time = Math.max(1, Math.round(w.rushTime));
   const record = pr.rushBest === 0 || time < pr.rushBest;
@@ -488,6 +492,34 @@ export function settleRush(w: World): void {
   const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
   w.run.summary = [`Every master fell in ${clock}${record ? "   ·   NEW RECORD" : ""}`, ...bank(w)];
   earnTitle(w, "rush");
+  w.dirty = true;
+}
+
+/**
+ * The weekly rush beaten: its gold and a Rank S prize every time, this
+ * week's best time, and Ledger Marks the first time each week.
+ */
+function settleWeeklyRush(w: World): void {
+  const pr = w.profile;
+  const week = weekOf(w.today);
+  const time = Math.max(1, Math.round(w.rushTime));
+  if (pr.rushWeek.week !== week) pr.rushWeek = { week, best: 0, paid: false };
+  const record = pr.rushWeek.best === 0 || time < pr.rushWeek.best;
+  if (record) pr.rushWeek.best = time;
+  const first = !pr.rushWeek.paid;
+  if (first) {
+    pr.rushWeek.paid = true;
+    pr.marks += RUSH_WEEK.marks;
+  }
+  w.run.gold += RUSH_WEEK.gold;
+  w.run.items.push(rollDrop("S", w.rng));
+  w.run.settled = true;
+  const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
+  w.run.summary = [
+    `All ten weekly masters fell in ${clock}${record ? "   ·   BEST THIS WEEK" : ""}`,
+    ...(first ? [`First clear this week: +${RUSH_WEEK.marks} Ledger Marks`] : []),
+    ...bank(w),
+  ];
   w.dirty = true;
 }
 
@@ -1062,7 +1094,7 @@ export function settleDeath(w: World): void {
   run.books = [];
   if (w.gateKind === "tower") run.summary.unshift(`You fell on floor ${w.towerFloor} of the tower. Best: floor ${pr.towerBest}.`);
   if (w.gateKind === "clock") run.summary.unshift(`You fell on floor ${w.towerFloor} of the time trial. Best: floor ${pr.clockBest}.`);
-  if (w.gateKind === "rush") run.summary.unshift(`You fell to master ${w.rushIdx + 1} of ${RUSH.rounds.length} in the boss rush.`);
+  if (w.gateKind === "rush") run.summary.unshift(`You fell to round ${w.rushIdx + 1} of ${w.rushPlan.length} in the ${w.rushWeekly ? "weekly rush" : "boss rush"}.`);
   // Dying in the penalty zone still settles the debt; so does a lost break.
   if (w.gateKind === "penalty") pr.penaltyPending = false;
   if (w.gateKind === "break") {
@@ -1180,7 +1212,7 @@ export function turnPage(w: World, dir: number): void {
 }
 
 /** What a gate-board action asks the caller to start, if anything. */
-export type Enter = Rank | "key" | "rite" | "sealed" | "tower" | "clock" | "rush" | "margin" | null;
+export type Enter = Rank | "key" | "rite" | "sealed" | "tower" | "clock" | "rush" | "rushweek" | "margin" | null;
 
 /** Perform a gate-board action by id. */
 export function hubAction(w: World, id: string): Enter {
@@ -1273,6 +1305,7 @@ function hubActionInner(w: World, verb: string, arg: string, extra: string | und
       if (arg === "tower") return towerOpen(pr) ? "tower" : null;
       if (arg === "clock") return towerOpen(pr) ? "clock" : null;
       if (arg === "rush") return rushOpen(pr) ? "rush" : null;
+      if (arg === "rushweek") return rushOpen(pr) && w.today > 0 ? "rushweek" : null;
       if (arg === "margin") return pr.marginFound ? "margin" : null;
       return RANK_IDS.includes(arg as Rank) ? (arg as Rank) : null;
     case "buy":

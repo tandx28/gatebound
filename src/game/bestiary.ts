@@ -31,6 +31,17 @@ export const LORE: Record<EnemyKind, string> = {
   commander: "The Knight Commander leads from the front, and charges the same way.",
   monarch: "The Hollow Monarch rules what the gates leave behind. It wants you too.",
   redactor: "It was the Ledger's own hand once. Now it strikes out hunters instead of lines.",
+  tidewarden: "It keeps a drowned gate's tide. The water leaves gaps; it never leaves twice the same.",
+  ashduelist: "Vesk holds the swing a breath too long. Dodge the blade, not the shoulder.",
+  hierophant: "Its bells ring in measures. Count them, and step through between the tolls.",
+  thornmother: "Every seed it drops is a promise. Be somewhere else when it keeps it.",
+  lumen: "The bright twin is quick and never far from its sister. Part them.",
+  umbra: "The dark twin strikes where her sister's light has already shown you.",
+  magistrate: "It rules the floor in rows and columns, and stops the clock to read the verdict.",
+  herald: "It calls lightning where you are going. Change your mind often.",
+  gravewyrm: "The floor trembles before it breaks. When the trembling follows you, run.",
+  choir: "Only one of the singers is real, and it never sings first.",
+  forgeheart: "A furnace that learned to walk. Its cracks run in straight lines.",
 };
 
 /** Kills needed for each tier, for this kind: a boss needs a tenth. */

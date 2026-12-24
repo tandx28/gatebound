@@ -19,12 +19,19 @@ from creatures import CREATURES  # noqa: E402
 from props import build_props  # noqa: E402
 from weapons import build_weapons  # noqa: E402
 
+# The weekly rush's masters: one script each, boss_<kind>.py, exporting BUILDERS
+# (model name -> function), so each can be built and changed on its own.
+BOSSES = {}
+for _f in sorted(os.listdir(HERE)):
+    if _f.startswith("boss_") and _f.endswith(".py"):
+        BOSSES.update(__import__(_f[:-3]).BUILDERS)
+
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "public", "models", "gen"))
 
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    builders = {**CREATURES, "props": build_props, "weapons": build_weapons, "city": build_city}
+    builders = {**CREATURES, **BOSSES, "props": build_props, "weapons": build_weapons, "city": build_city}
     # Models with no skeleton that carry extras for the game (weapons.glb).
     static = {"weapons"}
     # Models stored as 16-bit positions and 8-bit normals (lib.quantize), and the

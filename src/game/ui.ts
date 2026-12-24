@@ -1,4 +1,4 @@
-import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RUSH, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
+import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RUSH, RUSH_WEEK, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type EnemyKind, type Rank } from "./config";
 import {
   ALL_RARITIES,
   BAG,
@@ -28,6 +28,7 @@ import { loopButtons } from "./uiLoop";
 import { flaskPrice, goldText, itemPrice, resetPrice, restockPrice, sellPrice, supplyPrice } from "./economy";
 import { progressText, stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
+import { weekOf, weeklyRounds, weekStart } from "./rushWeek";
 import { isCaller, sectionOf, SECTIONS, sectionTabs, TAB_NAMES, visibleSections, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
 import { clock, HEAT_IDS, HEATS, heatTotal } from "./heat";
@@ -697,6 +698,7 @@ function trialButtons(w: World): Button[] {
     ["gate:clock", "TIME TRIAL", towerOpen(pr), "RANK C", `The tower against a clock: ${CLOCK.start} s to start, +${CLOCK.perFloor} s a floor, +${CLOCK.perBoss} s a master's floor.`, "When the clock runs out the climb ends, and everything found is kept.", `Best floor ${pr.clockBest}   ·   floor ${CLOCK.title} earns a title`],
     riftRow(w),
     ["gate:rush", "BOSS RUSH", rushOpen(pr), "END THE STORY", `Every rank's master in turn, then two at once, then three: ${RUSH.rounds.length} rounds.`, `A breath and ${RUSH.heal * 100}% health between them. ${RUSH.gold} gold and a Rank S prize at the end.`, `Best time ${rush}`],
+    weeklyRow(w),
   ];
   if (pr.marginFound) {
     rows.push(["gate:margin", "THE MARGIN", true, "", "The Redactor waits where struck lines go. The hardest fight there is.", "Stand in the circles when the page is erased; cross the line before it crosses you.", pr.titles.includes("unstruck") ? "Struck out" : "Not yet beaten"]);
@@ -714,6 +716,18 @@ function trialButtons(w: World): Button[] {
     sub2,
     textX: LEFT,
   }));
+}
+
+/** The weekly rush's row on the Trials tab: this week's masters, in order. */
+function weeklyRow(w: World): [string, string, boolean, string, string, string, string] {
+  const pr = w.profile;
+  const week = w.today > 0 ? weekOf(w.today) : 0;
+  const rounds = week > 0 ? weeklyRounds(week) : [];
+  const short = (k: EnemyKind) => (k === "lumen" ? "Twins" : KINDS[k].name.replace(/^The /, "").replace(/,.*$/, ""));
+  const order = rounds.length ? rounds.map((r) => r.map(short).join(" + ")).join(" · ") : "Ten masters met nowhere else, in a new order each week.";
+  const mine = pr.rushWeek.week === week && pr.rushWeek.best > 0 ? `This week ${clock(pr.rushWeek.best)}` : "Not yet beaten this week";
+  const marks = pr.rushWeek.week === week && pr.rushWeek.paid ? "This week's Marks are claimed." : `First clear this week: +${RUSH_WEEK.marks} Ledger Marks.`;
+  return ["gate:rushweek", "WEEKLY RUSH", rushOpen(pr) && week > 0, "END THE STORY", order, `Week of ${week > 0 ? weekStart(week) : "?"}. ${RUSH_WEEK.gold} gold and a Rank S prize. ${marks}`, mine];
 }
 
 /** The Daily Rift's row on the Trials tab. */

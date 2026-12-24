@@ -49,6 +49,17 @@ const STYLE: Record<EnemyKind, Style> = {
   monarch: "ranged",
   totem: "support",
   redactor: "sweep",
+  tidewarden: "sweep",
+  ashduelist: "melee",
+  hierophant: "sweep",
+  thornmother: "sweep",
+  lumen: "melee",
+  umbra: "melee",
+  magistrate: "sweep",
+  herald: "ranged",
+  gravewyrm: "sweep",
+  choir: "ranged",
+  forgeheart: "sweep",
 };
 
 /** A sweep hits many, a shot is safe: both deal less per hit than a blade. */

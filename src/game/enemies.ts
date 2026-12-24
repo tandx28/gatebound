@@ -1,6 +1,7 @@
 import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
+import { WEEKLY_STEPS } from "./weekly";
 import { huntBonus } from "./bestiary";
 import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
@@ -1343,6 +1344,9 @@ export function stepEnemy(w: World, e: Enemy, dt: number): void {
     case "redactor":
       stepRedactor(w, e, dt, dx, dy, dist);
       break;
+    default:
+      // The weekly rush's masters move by their own files (src/game/weekly/).
+      WEEKLY_STEPS[e.kind]?.(w, e, dt, dx, dy, dist);
   }
   clampToRoom(e, ROOM.w, ROOM.h);
 }

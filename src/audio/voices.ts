@@ -37,6 +37,17 @@ export const FAMILY: Record<EnemyKind, Family> = {
   egg: "brood",
   queen: "brood",
   totem: "construct",
+  tidewarden: "brute",
+  ashduelist: "brute",
+  hierophant: "construct",
+  thornmother: "brood",
+  lumen: "caster",
+  umbra: "caster",
+  magistrate: "construct",
+  herald: "caster",
+  gravewyrm: "beast",
+  choir: "caster",
+  forgeheart: "construct",
 };
 
 /** States an enemy enters as it begins an attack: the moment its growl belongs to. */

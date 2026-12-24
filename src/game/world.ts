@@ -5,6 +5,8 @@ import { makeAlly, stepAlly, stepAllyShots } from "./allies";
 import { circlesOverlap, inArc, rollDamage, separate } from "./combat";
 import { stepBossExtras } from "./bosses";
 import { stepRedactorHazards } from "./redactor";
+import { stepWeeklyHazards } from "./weekly";
+import { fieldOf, weekOf, weeklyRounds } from "./rushWeek";
 import { stepCutscene } from "./cutscenes";
 import { newTally, setGateHeat } from "./bounties";
 import { loopRoomClear, loopRoomStart, loopTick } from "./loop";
@@ -28,6 +30,7 @@ import {
   QUAKE,
   RANGER,
   RUSH,
+  RUSH_WEEK,
   VANGUARD,
   CORPSE,
   DRAIN,
@@ -193,6 +196,8 @@ export function createWorld(rng: () => number = Math.random): World {
     blasts: [],
     clockT: 0,
     rushIdx: 0,
+    rushPlan: [],
+    rushWeekly: false,
     rushTime: 0,
     skillPage: 0,
     slotPick: 0,
@@ -401,6 +406,8 @@ function beginGate(w: World, rank: Rank, dungeon: Dungeon, kind: GateKind, seale
   w.towerRest = 0;
   w.clockT = 0;
   w.rushIdx = 0;
+  w.rushPlan = [];
+  w.rushWeekly = false;
   w.rushTime = 0;
   w.breakT = 0;
   w.breakSpawn = 0;
@@ -865,20 +872,23 @@ export function enterClock(w: World): void {
   playSpecial(w, "clock");
 }
 
-/** Bring on the boss rush's next master, at Rank S strength. */
+/** Bring on the boss rush's next master (or masters), at Rank S strength. */
 function startRush(w: World, i: number): void {
   w.rushIdx = i;
   w.towerRest = 0;
   w.rank = "S";
-  const kinds = RUSH.rounds[i].map((r) => RANKS[r].boss);
-  spawnPack(w, kinds);
+  const round = w.rushPlan[i] ?? [];
+  spawnPack(w, w.rushWeekly ? fieldOf(round) : round);
   sfx(w, "alarm");
-  w.notices.push({ title: `BOSS RUSH  ·  ${i + 1} OF ${RUSH.rounds.length}`, body: kinds.map((k) => KINDS[k].name).join("  ·  "), life: 2.5 });
+  const title = w.rushWeekly ? "WEEKLY RUSH" : "BOSS RUSH";
+  w.notices.push({ title: `${title}  ·  ${i + 1} OF ${w.rushPlan.length}`, body: round.map((k) => (k === "lumen" ? "The Eclipse Twins" : KINDS[k].name)).join("  ·  "), life: 2.5 });
 }
 
-/** The boss rush: every rank's master, one after another. */
-export function enterRush(w: World): void {
+/** The boss rush: every rank's master, one after another; or, weekly, the ten weekly masters in this week's order. */
+export function enterRush(w: World, weekly = false): void {
   beginArena(w, "S", "rush", false);
+  w.rushWeekly = weekly;
+  w.rushPlan = weekly ? weeklyRounds(weekOf(w.today)) : RUSH.rounds.map((r) => r.map((rank) => RANKS[rank].boss));
   startRush(w, 0);
   playSpecial(w, "rush");
 }
@@ -2299,6 +2309,7 @@ function act(w: World, action: string): void {
   else if (enter === "tower") enterTower(w);
   else if (enter === "clock") enterClock(w);
   else if (enter === "rush") enterRush(w);
+  else if (enter === "rushweek") enterRush(w, true);
   else if (enter === "margin") enterMargin(w);
   else if (enter === "sealed") enterGate(w, w.profile.redGate.rank, { sealed: true });
   else if (enter) enterGate(w, enter);
@@ -2567,6 +2578,7 @@ export function step(w: World, raw: Controls, dt: number): void {
     }
   }
   stepRedactorHazards(w, dt);
+  stepWeeklyHazards(w, dt);
   stepGlyphs(w);
   stepStill(w, dt);
   w.bossLull = Math.max(0, w.bossLull - dt);
@@ -2728,15 +2740,16 @@ export function step(w: World, raw: Controls, dt: number): void {
       w.towerRest -= dt;
       if (w.towerRest <= 0) startRush(w, w.rushIdx + 1);
     } else if (w.enemies.length === 0 && w.spawnQueue.length === 0) {
-      if (w.rushIdx + 1 >= RUSH.rounds.length) {
+      if (w.rushIdx + 1 >= w.rushPlan.length) {
         clearField(w);
         settleRush(w);
         w.mode = "cleared";
         sfx(w, "quest");
         return;
       }
-      healPlayer(w, Math.round(p.d.maxHp * RUSH.heal));
-      w.towerRest = RUSH.rest;
+      const pace = w.rushWeekly ? RUSH_WEEK : RUSH;
+      healPlayer(w, Math.round(p.d.maxHp * pace.heal));
+      w.towerRest = pace.rest;
       floatText(w, p.x, p.y, "MASTER FALLEN", "#ffd84a", true);
       sfx(w, "roomclear");
     }
