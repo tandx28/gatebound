@@ -231,6 +231,10 @@ export const CREATURES: Partial<Record<EnemyKind, CreatureSpec>> = {
   lumen: { size: 1.0, ignore: ["blade_l", "blade_r", "blade_edge_l", "blade_edge_r"] },
   umbra: { size: 1.0, ignore: ["crescent_r", "crescent_edge_r"] },
   choir: { size: 1.05 },
+  // The weekly rush's rhythm masters (tools/blender/boss_hierophant.py, boss_magistrate.py, boss_herald.py).
+  hierophant: { size: 1.1, ignore: ["staff", "hook", "staff_bell", "staff_tongue"] },
+  magistrate: { size: 1.05 },
+  herald: { size: 1.05, ignore: ["shaft", "fork_1", "fork_-1", "spear_spark"] },
   // The Thornmother (tools/blender/boss_thornmother.py).
   thornmother: { size: 1.2, ignore: ["root_0", "root_1", "root_2", "root_3", "root_4", "root_5", "root_6", "root_7", "root_8"] },
 };

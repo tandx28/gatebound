@@ -11,6 +11,7 @@ import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats
 import { createWorld, enterGate, skillReady, step } from "../world";
 import { hedgeGap } from "../weekly/thornmother";
 import { weeklyDanger } from "../weekly";
+import { threatsOf } from "../weekly/kit";
 
 /**
  * A scripted player for balance measurements. It dodges telegraphed
@@ -103,6 +104,32 @@ export class Bot implements Controls {
         return { ...away, dash: z.t < 0.35 || d < z.radius * 0.4 };
       }
     }
+    // A weekly master's calm circle: be inside it when the blow falls.
+    const threats = threatsOf(w);
+    for (const t of threats) {
+      if (!t.refuge) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d > t.r * 0.55) return { ...norm(t.x - p.x, t.y - p.y), dash: d > t.r * 1.8 };
+    }
+    // A bar about to land across the hunter: step off it sideways, the short way.
+    for (const b of w.bars) {
+      if (b.t > 0.75) continue;
+      const ux = Math.cos(b.angle);
+      const uy = Math.sin(b.angle);
+      const along = (p.x - b.x) * ux + (p.y - b.y) * uy;
+      const off = (p.x - b.x) * -uy + (p.y - b.y) * ux;
+      if (Math.abs(along) > b.len / 2 + p.radius || Math.abs(off) > b.width / 2 + p.radius + 12) continue;
+      // Out the nearer edge: through its end if that is closer than its side.
+      const endward = b.len / 2 - Math.abs(along) < b.width / 2 - Math.abs(off);
+      const out = endward ? { x: ux * Math.sign(along || 1), y: uy * Math.sign(along || 1) } : { x: -uy * Math.sign(off || 1), y: ux * Math.sign(off || 1) };
+      return { ...out, dash: b.t < 0.3 };
+    }
+    // A weekly master's own hazards (a swinging weight): keep clear.
+    for (const t of threats) {
+      if (t.refuge) continue;
+      const d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (d < t.r + p.radius) return { ...(d > 1 ? norm(p.x - t.x, p.y - t.y) : toCentre), dash: d < t.r * 0.7 };
+    }
     // Burning ground: get off it.
     for (const patch of w.patches) {
       const d = Math.hypot(p.x - patch.x, p.y - patch.y);
@@ -167,6 +194,7 @@ export class Bot implements Controls {
         warder: 320,
         healer: 260,
         egg: 220,
+        bell: 200,
         pyro: 160,
         warper: 160,
         shooter: 120,

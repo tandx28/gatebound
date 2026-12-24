@@ -33,6 +33,7 @@ import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
 import { EncounterView } from "./encounterView";
 import { ThornView } from "./thornView";
+import { RhythmView } from "./rhythmView";
 import { KINDS, type EnemyKind } from "../game/config";
 import { CUT, CUTSCENES, type ActorKind, type CutActor } from "../game/cutscenes";
 import { roomTheme, TRAPS, trapPhase } from "../game/rooms";
@@ -304,6 +305,8 @@ export class Scene3D {
   private encounters!: EncounterView;
   /** The Thornmother's seeds, thorns and hedge (thornView.ts). */
   private thorns!: ThornView;
+  /** The weekly rush's rhythm masters: the Hierophant's count, the Magistrate's docket, the Herald's storm (rhythmView.ts). */
+  private rhythm!: RhythmView;
   /** A material for each look of the player's own shots: arrows, charged arrows, staff bolts. */
   private shotLooks = new Map<ShotLook, THREE.MeshBasicMaterial>();
   private arrowGeo = new THREE.CylinderGeometry(0.35, 0.35, 1, 6).rotateZ(Math.PI / 2);
@@ -433,6 +436,7 @@ export class Scene3D {
     this.effects = new Effects(this.scene);
     this.encounters = new EncounterView(this.scene);
     this.thorns = new ThornView(this.scene);
+    this.rhythm = new RhythmView(this.scene);
     this.town = new TownView(this.scene, disposeTree);
     // A soft gold bubble: a wireframe cage here read as a rendering fault.
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(36, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -1313,6 +1317,7 @@ export class Scene3D {
     this.effects.sync(w, dt, this.clock, this.feel.impacts);
     this.encounters.sync(w, this.clock, alpha);
     this.thorns.sync(w, this.clock);
+    this.rhythm.sync(w, this.clock, alpha);
     this.syncParticles(w);
     this.syncGrade(w, dt);
 

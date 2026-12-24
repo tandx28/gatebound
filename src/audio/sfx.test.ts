@@ -11,7 +11,8 @@ const GAME = new URL("../game/", import.meta.url);
 /** Every sound id the simulation names in its source: `sfx(w, …)` calls and cutscene `sound:` fields. */
 function idsInGameSource(): Set<string> {
   const ids = new Set<string>();
-  const files: string[] = fs.readdirSync(GAME);
+  // Sub-folders too (the weekly masters live in game/weekly/).
+  const files: string[] = fs.readdirSync(GAME, { recursive: true });
   for (const file of files) {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
     const text: string = fs.readFileSync(new URL(file, GAME), "utf8");

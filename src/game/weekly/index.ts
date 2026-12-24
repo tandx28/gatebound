@@ -5,9 +5,10 @@ import { shatterMirror, stepChoir, stepChoirMirrors } from "./choir";
 import { duelDanger } from "./duel";
 import { stepForgeheart } from "./forgeheart";
 import { stepGravewyrm } from "./gravewyrm";
-import { stepHerald } from "./herald";
-import { stepHierophant } from "./hierophant";
-import { stepMagistrate } from "./magistrate";
+import { heraldThreats, stepHerald } from "./herald";
+import { stepBell, stepHierophant, stepHierophantHazards } from "./hierophant";
+import { magistrateThreats, stepMagistrate } from "./magistrate";
+import { THREATS } from "./kit";
 import { stepThornmother, stepThorns } from "./thornmother";
 import { stepTidewarden } from "./tidewarden";
 import { stepTwins } from "./twins";
@@ -32,6 +33,7 @@ export const WEEKLY_STEPS: Partial<Record<EnemyKind, BossStep>> = {
   gravewyrm: stepGravewyrm,
   choir: stepChoir,
   forgeheart: stepForgeheart,
+  bell: stepBell,
 };
 
 /** Whether a kind is one of the weekly masters. */
@@ -44,7 +46,13 @@ export function isWeekly(kind: EnemyKind): boolean {
  * bars or bolts (those step on their own). One entry per master that needs it;
  * each is called once a step while in a gate.
  */
-export const WEEKLY_HAZARDS: ((w: World, dt: number) => void)[] = [stepChoirMirrors, stepThorns];
+export const WEEKLY_HAZARDS: ((w: World, dt: number) => void)[] = [
+  stepChoirMirrors,
+  stepHierophantHazards,
+  stepThorns,
+];
+
+THREATS.push(magistrateThreats, heraldThreats);
 
 /** Step every weekly master's floor hazards. */
 export function stepWeeklyHazards(w: World, dt: number): void {

@@ -85,6 +85,11 @@ function startSwap(w: World, a: Enemy, b: Enemy): void {
   sfx(w, "blink");
 }
 
+/** Whether a sister can be swapped now: never in the middle of a warned blow, a lunge or a blink. */
+function free(o: Enemy): boolean {
+  return o.state === "idle" || o.state === "stalk" || o.state === "recover" || o.state === "boltwind" || o.state === "cast";
+}
+
 /** The swap itself: they trade places in a flash, and Lumen lunges from her new spot. */
 function finishSwap(w: World, e: Enemy, s: Enemy): void {
   const ex = e.x;
@@ -203,7 +208,7 @@ function stepLumen(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       if (e.cd > 0) return;
       const s = sisterOf(w, e);
       const lull = w.bossLull > 0 && others(w, e);
-      let options = LUMEN_MOVES[e.stage].filter((m) => (m !== "swap" || (s && e.cd2 <= 0 && s.state !== "vanish")) && !(lull && BIG.includes(m)));
+      let options = LUMEN_MOVES[e.stage].filter((m) => (m !== "swap" || (s && e.cd2 <= 0 && free(s))) && !(lull && BIG.includes(m)));
       if (dist > L.arc.reach + 60) options = options.filter((m) => m !== "arc");
       if (options.length === 0) return;
       const move = pickMove(w, e, options);
@@ -279,7 +284,7 @@ function stepUmbra(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       if (e.cd > 0) return;
       const s = sisterOf(w, e);
       const lull = w.bossLull > 0 && others(w, e);
-      const options = UMBRA_MOVES[e.stage].filter((m) => (m !== "swap" || (s && e.cd2 <= 0 && s.state !== "lunge")) && !(lull && BIG.includes(m)));
+      const options = UMBRA_MOVES[e.stage].filter((m) => (m !== "swap" || (s && e.cd2 <= 0 && free(s))) && !(lull && BIG.includes(m)));
       if (options.length === 0) return;
       const move = pickMove(w, e, options);
       if (move === "bolts") {
@@ -344,7 +349,6 @@ export function stepTwins(w: World, e: Enemy, dt: number, dx: number, dy: number
   }
   // Cover: the healthier sister swaps the hurt one out of reach, once a stage.
   if (s && e.cd2 <= 0 && e.sy !== e.stage + 1 && s.hp / s.maxHp < T.cover.below && e.hp / e.maxHp > s.hp / s.maxHp && Math.hypot(w.player.x - s.x, w.player.y - s.y) < 260) {
-    const free = (o: Enemy) => o.state === "idle" || o.state === "stalk" || o.state === "recover" || o.state === "boltwind" || o.state === "cast";
     if (free(e) && free(s)) {
       e.sy = e.stage + 1;
       s.inv = Math.max(s.inv, T.cover.inv);

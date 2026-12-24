@@ -775,6 +775,30 @@ export function buildRig(kind: EnemyKind | "player", radius = 14): Rig {
         root.add(solid(box(1.2, 2, 9), rune, radius * 0.7, 36, 0));
         return { height: 72 };
       });
+    case "bell":
+      // The Hierophant's bell post: a dark frame with a bronze bell that swings when it rings.
+      return prop((skin, root) => {
+        const wood = skin.matte(0x3a2c22, 0.85);
+        const bronze = skin.steel(0xb08a3c);
+        const glow = skin.accent(0xffd060);
+        for (const z of [-1, 1]) root.add(solid(box(5, 62, 5), wood, 0, 31, z * radius * 0.85));
+        root.add(solid(box(7, 6, radius * 2.1), wood, 0, 62, 0));
+        root.add(solid(taper(radius * 0.95, radius * 1.05, 4, 8), wood, 0, 2, 0));
+        const hang = new THREE.Group();
+        hang.position.set(0, 58, 0);
+        const bell = solid(taper(radius * 0.32, radius * 0.72, 22, 12), bronze, 0, -15, 0);
+        const lip = solid(taper(radius * 0.74, radius * 0.78, 3, 12), bronze, 0, -27, 0);
+        const tongue = solid(ball(3.2), glow, 0, -27, 0);
+        hang.add(bell, lip, tongue);
+        root.add(hang);
+        return {
+          height: 70,
+          tick: (a) => {
+            const swing = a.pose === "cast" ? 0.5 : 0.06;
+            hang.rotation.x = Math.sin(a.time * (a.pose === "cast" ? 11 : 2)) * swing;
+          },
+        };
+      });
   }
 }
 
