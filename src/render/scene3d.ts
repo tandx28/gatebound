@@ -32,6 +32,7 @@ import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/stat
 import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
 import { EncounterView } from "./encounterView";
+import { RhythmView } from "./rhythmView";
 import { KINDS, type EnemyKind } from "../game/config";
 import { CUT, CUTSCENES, type ActorKind, type CutActor } from "../game/cutscenes";
 import { roomTheme, TRAPS, trapPhase } from "../game/rooms";
@@ -301,6 +302,8 @@ export class Scene3D {
   private effects!: Effects;
   /** Elite rings, encounter props and the collapsing floor (encounterView.ts). */
   private encounters!: EncounterView;
+  /** The weekly rush's rhythm masters: the Hierophant's count, the Magistrate's docket, the Herald's storm (rhythmView.ts). */
+  private rhythm!: RhythmView;
   /** A material for each look of the player's own shots: arrows, charged arrows, staff bolts. */
   private shotLooks = new Map<ShotLook, THREE.MeshBasicMaterial>();
   private arrowGeo = new THREE.CylinderGeometry(0.35, 0.35, 1, 6).rotateZ(Math.PI / 2);
@@ -429,6 +432,7 @@ export class Scene3D {
     this.trails = { dagger: trail("dagger"), sword: trail("sword"), spear: trail("spear") };
     this.effects = new Effects(this.scene);
     this.encounters = new EncounterView(this.scene);
+    this.rhythm = new RhythmView(this.scene);
     this.town = new TownView(this.scene, disposeTree);
     // A soft gold bubble: a wireframe cage here read as a rendering fault.
     this.wardShell = new THREE.Mesh(new THREE.SphereGeometry(36, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -1305,6 +1309,7 @@ export class Scene3D {
     this.effects.holding(held ? this.bladeA : null, this.bladeB);
     this.effects.sync(w, dt, this.clock, this.feel.impacts);
     this.encounters.sync(w, this.clock, alpha);
+    this.rhythm.sync(w, this.clock, alpha);
     this.syncParticles(w);
     this.syncGrade(w, dt);
 

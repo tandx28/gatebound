@@ -226,6 +226,9 @@ export const CREATURES: Partial<Record<EnemyKind, CreatureSpec>> = {
   colossus: { size: 1 },
   commander: { size: 1.2, later: { file: "commander_foot", size: 0.95 }, ignore: ["lance", "lance_tip"] },
   redactor: { size: 1.1, ignore: ["orbit"], orbit: "orbit" },
+  hierophant: { size: 1.1, ignore: ["staff", "hook", "staff_bell", "staff_tongue"] },
+  magistrate: { size: 1.05 },
+  herald: { size: 1.05, ignore: ["shaft", "fork_1", "fork_-1", "spear_spark"] },
 };
 
 /** Every Blender-made file a creature needs, by name under gen/. */

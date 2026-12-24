@@ -48,6 +48,7 @@ export const FAMILY: Record<EnemyKind, Family> = {
   gravewyrm: "beast",
   choir: "caster",
   forgeheart: "construct",
+  bell: "construct",
 };
 
 /** States an enemy enters as it begins an attack: the moment its growl belongs to. */
