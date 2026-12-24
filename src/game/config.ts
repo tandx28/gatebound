@@ -603,6 +603,13 @@ export const RUSH_WEEK = {
   marks: 25,
   /** How many masters stand in each round; the sizes add up to the ten masters. */
   rounds: [1, 1, 1, 1, 1, 2, 3],
+  /**
+   * Masters fought together are each made weaker, by how many share the round
+   * (index = masters in the round), so a pair or trio is a climax, not a wall.
+   * Health and hit are both scaled; the Eclipse Twins count as one master.
+   */
+  crowdHp: [1, 1, 0.6, 0.45],
+  crowdDmg: [1, 1, 0.85, 0.75],
   /** The ten masters, each counted once; the Eclipse Twins come as a pair under Lumen. */
   masters: ["tidewarden", "ashduelist", "hierophant", "thornmother", "lumen", "magistrate", "herald", "gravewyrm", "choir", "forgeheart"] as EnemyKind[],
 };

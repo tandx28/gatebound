@@ -1,7 +1,7 @@
 import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
-import { WEEKLY_STEPS } from "./weekly";
+import { isWeekly, WEEKLY_STEPS } from "./weekly";
 import { huntBonus } from "./bestiary";
 import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
@@ -184,7 +184,8 @@ export function damageEnemy(
   w.hitstop = Math.max(w.hitstop, crit ? 0.07 : 0.035);
   w.shake = Math.max(w.shake, crit ? 6 : 3);
 
-  if (e.boss) {
+  // The weekly masters keep their own three stages (weekly/kit.ts newStage), so the roar here would push twice.
+  if (e.boss && !isWeekly(e.kind)) {
     // Most bosses have two phases; a few have more, split evenly across their health.
     const phases = PHASES[e.kind] ?? 2;
     if (e.phase < phases && e.hp > 0 && e.hp <= e.maxHp * (1 - e.phase / phases)) {

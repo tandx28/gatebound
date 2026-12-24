@@ -1,4 +1,5 @@
 import { numbers } from "./feel";
+import { isWeekly } from "../game/weekly";
 import {
   BREAK,
   CLASSES,
@@ -647,7 +648,10 @@ function drawBossBar(ctx: Ctx, w: World): void {
   if (!boss) return;
   const bw = 520;
   const x = VIEW_W / 2 - bw / 2;
-  const phases = PHASES[boss.kind] ?? 2;
+  // A weekly master counts three stages of its own (e.stage, 0 to 2); every other boss counts phases.
+  const weekly = isWeekly(boss.kind);
+  const phases = weekly ? 3 : PHASES[boss.kind] ?? 2;
+  const reached = weekly ? boss.stage + 1 : boss.phase;
   ctx.textAlign = "center";
   ctx.font = `bold 15px ${FONT}`;
   ctx.lineWidth = 3;
@@ -659,8 +663,8 @@ function drawBossBar(ctx: Ctx, w: World): void {
   // Stage pips at the right end of the name line: one lit for each stage reached.
   for (let i = 0; i < phases; i++) {
     const px = x + bw - (phases - i) * 14 + 4;
-    ctx.fillStyle = i < boss.phase ? "#ff5a60" : "#0c1428";
-    ctx.strokeStyle = i < boss.phase ? "#ffb0b4" : "#5a3040";
+    ctx.fillStyle = i < reached ? "#ff5a60" : "#0c1428";
+    ctx.strokeStyle = i < reached ? "#ffb0b4" : "#5a3040";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(px + 5, 26);
@@ -675,7 +679,7 @@ function drawBossBar(ctx: Ctx, w: World): void {
   ctx.textAlign = "left";
   ctx.font = `bold 10px ${FONT}`;
   ctx.fillStyle = "#c08890";
-  ctx.fillText(`STAGE ${boss.phase} / ${phases}`, x, 36);
+  ctx.fillText(`STAGE ${reached} / ${phases}`, x, 36);
   ctx.fillStyle = "rgba(4,6,11,0.85)";
   ctx.fillRect(x - 3, 43, bw + 6, 16);
   bar(ctx, x, 46, bw, 10, shown.bossLag, "rgba(255,220,220,0.5)");
