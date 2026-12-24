@@ -313,7 +313,7 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   monarch: { name: "The Hollow Monarch", radius: 24, hp: 34000, speed: 140, damage: 125, xp: 20000, boss: true },
   redactor: { name: "The Redactor", radius: 30, hp: 90000, speed: 150, damage: 150, xp: 40000, boss: true },
   // The weekly rush's masters. Their own moves and numbers are in WEEKLY_BOSSES below.
-  tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
+  tidewarden: { name: "The Tidewarden", radius: 30, hp: 60000, speed: 120, damage: 360, xp: 12000, boss: true },
   ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 21000, speed: 230, damage: 135, xp: 12000, boss: true },
   hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
   thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
@@ -321,9 +321,9 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 13000, speed: 160, damage: 125, xp: 6000, boss: true },
   magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
   herald: { name: "The Storm Herald", radius: 22, hp: 23000, speed: 170, damage: 125, xp: 12000, boss: true },
-  gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 28000, speed: 140, damage: 130, xp: 12000, boss: true },
+  gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 62000, speed: 140, damage: 210, xp: 12000, boss: true },
   choir: { name: "The Mirror Choir", radius: 20, hp: 22000, speed: 150, damage: 115, xp: 12000, boss: true },
-  forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 32000, speed: 60, damage: 145, xp: 12000, boss: true },
+  forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 70000, speed: 60, damage: 325, xp: 12000, boss: true },
 };
 
 export const LEAPER = { range: 330, windup: 0.5, air: 0.35, radius: 85, recover: 0.7, cooldown: 1.6 };
@@ -613,7 +613,36 @@ export const RUSH_WEEK = {
  * of the master's blow, as each block says.
  */
 export const WEEKLY_BOSSES = {
-  tidewarden: {},
+  tidewarden: {
+    /** Seconds of walking between moves, in each stage. */
+    every: [1.6, 1.35, 1.15],
+    /** It walks in until this close, and thrusts only from within `thrustFrom`; it charges from farther than `chargeFrom`. */
+    near: 230,
+    thrustFrom: 430,
+    chargeFrom: 280,
+    /**
+     * Trident: two quick thrusts, then a held one that reaches farther and lands late.
+     * Warnings and gaps in seconds, lengths in pixels, damage as multiples of its blow.
+     */
+    thrust: { warn: 0.6, gap: 0.6, warn2: 0.5, len: 280, width: 56, dmg: 0.8, holdWarn: 1.2, holdLen: 480, holdWidth: 76, holdDmg: 1.3, ringDmg: 0.6 },
+    /**
+     * Tide wall: columns of water cross the room one after another, each broken by the same gap.
+     * The first column lands after `warn`; each next `step` later. From stage 2 a second wave
+     * comes back the other way with its gap at least `apart` from the first.
+     */
+    wave: { warn: 1.3, step: 0.14, width: 110, gap: 190, dmg: 1.1, second: 0.5, apart: 300, near: 220 },
+    /** Whirlpool: pulls the hunter toward a point while bubbles burst, then the heart of it drains. */
+    whirl: { time: 3.4, radius: 340, pull: 115, core: 115, coreDmg: 1.4, bubbles: 6, bubbleR: 68, bubbleFirst: 0.9, bubbleGap: 0.36, bubbleDmg: 0.7, recover: 0.7 },
+    /** Breaker charge: a wind-up along a drawn lane, then it runs the lane; from stage 2 a ring breaks where it stops. */
+    charge: { windup: 0.9, run: 0.32, len: 660, width: 84, dmg: 1.1, ringDmg: 0.6, recover: 0.8 },
+    /** Undertow: two rings of slow bolts, the second turned half a step. */
+    volley: { n: 12, perStage: 2, speed: 225, dmg: 0.5, gap: 0.45 },
+    /**
+     * Flood (last stage): half the room (top or bottom, `depth` deep) floods after `warn`,
+     * then stays shallow (slowing) for `shallows` seconds. Each flood takes the other half.
+     */
+    flood: { warn: 2.3, depth: 420, band: 105, dmg: 1.3, shallows: 4.5, poolR: 125 },
+  },
 
   ashduelist: {},
 
@@ -627,11 +656,64 @@ export const WEEKLY_BOSSES = {
 
   herald: {},
 
-  gravewyrm: {},
+  gravewyrm: {
+    /** Seconds of slithering between moves, in each stage. */
+    every: [1.5, 1.3, 1.1],
+    /** It slithers in until this close; it bites from within `biteFrom`, sweeps within `sweepFrom`. */
+    near: 170,
+    biteFrom: 420,
+    sweepFrom: 230,
+    /**
+     * Burrow: it digs in (`dig` s), then a tremor follows the hunter underground at `speed`
+     * for `chase` s; it stops, the ground over it is warned for `warn` s, and it bursts out.
+     * From stage 2 a ring breaks from the hole; in the last stage a second tremor follows too.
+     */
+    burrow: { dig: 0.6, chase: 2.4, speed: 205, warn: 0.85, radius: 125, dmg: 1.3, ringDmg: 0.6, rise: 0.9, decoyFrom: 260 },
+    /** Tail sweep: blasts along an arc in front of it, one after another. */
+    sweep: { warn: 0.7, step: 0.08, n: 6, reach: 150, r: 72, arc: 2.2, dmg: 0.9 },
+    /** Venom: globs land round the hunter and leave poison pools. */
+    spit: { n: 3, perStage: 1, warn: 1.0, gap: 0.22, r: 82, spread: 210, dmg: 0.7, pool: 5 },
+    /** Bite: a lunge along a drawn lane. */
+    bite: { windup: 0.75, run: 0.25, len: 380, width: 86, dmg: 1.1, recover: 0.7 },
+    /**
+     * Collapse (from stage 2): the floor is cut into tiles that fall in a pattern, a checkerboard
+     * in two waves or rings from the wyrm outward. The first tiles fall after `warn`, the next `next` later.
+     */
+    collapse: { cols: 7, rows: 5, warn: 1.5, next: 1.4, dmg: 1.2 },
+  },
 
   choir: {},
 
-  forgeheart: {},
+  forgeheart: {
+    /** Seconds of lumbering between moves, in each stage. */
+    every: [1.7, 1.45, 1.25],
+    /** It walks in until this close; it backhands from within `swingFrom`. */
+    near: 150,
+    swingFrom: 230,
+    /**
+     * Fault slam: both fists come down (warned under it for `windup` s), and cracks run out
+     * from it in `lines` lines, erupting one blast after another. From stage 2 every
+     * `poolEvery`th blast leaves molten ground for `pool` seconds.
+     */
+    slam: { windup: 1.0, r: 150, dmg: 1.2, lines: [3, 4, 5], spread: 0.42, n: 7, gap: 92, blastR: 54, first: 0.55, step: 0.11, crackDmg: 0.9, poolEvery: 3, pool: 6, recover: 0.6 },
+    /**
+     * Furnace breath: it draws breath for `time` s, pulling the hunter in, then breathes fire
+     * in a cone fixed where it faced when it began (bands fanned `spread` apart).
+     */
+    inhale: { time: 1.7, radius: 560, pull: 120, bands: 5, spread: 0.2, len: 470, width: 78, dmg: 1.4, recover: 0.8 },
+    /**
+     * Ember stomp: rings break from its feet, one after another (how many, by stage). They are
+     * further apart than the dash's cooldown, so every one of them can be dashed through.
+     */
+    stomp: { windup: 0.75, rings: [2, 2, 3], gap: 1.05, dmg: 0.75, recover: 0.5 },
+    /** Backhand: a blow in front of it. */
+    swing: { windup: 0.8, r: 140, ahead: 90, dmg: 1.2, recover: 0.5 },
+    /**
+     * Open core (last stage): meteors fall round the hunter for `time` s while its core is open
+     * and it takes MARK.vulnerable times the damage. It may open again after `again` s.
+     */
+    core: { time: 6, every: 0.5, warn: 1.1, r: 88, around: 240, dmg: 0.9, again: 14 },
+  },
 };
 
 /**

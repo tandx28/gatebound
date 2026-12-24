@@ -32,7 +32,7 @@ import type { Ally, Corpse, Enemy, Quality, ShotLook, World } from "../game/stat
 import { SHOT_HUE } from "../game/allies";
 import { Effects } from "./effects";
 import { EncounterView } from "./encounterView";
-import { KINDS, type EnemyKind } from "../game/config";
+import { KINDS, type EnemyKind, type StatusId } from "../game/config";
 import { CUT, CUTSCENES, type ActorKind, type CutActor } from "../game/cutscenes";
 import { roomTheme, TRAPS, trapPhase } from "../game/rooms";
 import { dress, pillarFor, type Torch } from "./decor";
@@ -107,6 +107,13 @@ function disposeTree(root: THREE.Object3D): void {
 const finite = (c: { x: number; y: number }) => Number.isFinite(c.x) && Number.isFinite(c.y);
 
 /** A position part-way between where a thing was a step ago and where it is. */
+/** The colours of ground that afflicts, by what it does. */
+const PATCH_HUE: Record<StatusId, { fill: number; edge: number }> = {
+  burn: { fill: 0xff6a20, edge: 0xff8a3c },
+  poison: { fill: 0x5ad040, edge: 0x8aff6a },
+  slow: { fill: 0x3a9ad8, edge: 0x8fd8ff },
+};
+
 function between(c: { x: number; y: number; px?: number; py?: number }, alpha: number): { x: number; y: number } {
   const px = c.px ?? c.x;
   const py = c.py ?? c.y;
@@ -1019,10 +1026,14 @@ export class Scene3D {
     if (!w.cutscene) for (const a of w.allies) this.rings.place(a.x, a.y, 0, a.radius + 6, a.radius + 6, ECHO_TINT, a.anim > 0 ? 0.9 : 0.35);
 
     for (const patch of w.patches) {
+      // Flood shallows are drawn as one sheet of water by the effects (shapers.ts).
+      if (patch.look) continue;
       const k = Math.min(1, patch.life);
       const flick = 0.22 + 0.08 * Math.sin(this.clock * 9 + patch.x);
-      this.circles.place(patch.x, patch.y, 0, patch.radius, patch.radius, 0xff6a20, flick * k);
-      this.rings.place(patch.x, patch.y, 0, patch.radius, patch.radius, 0xff8a3c, 0.6 * k);
+      // Burning ground glows orange, poison green, slowing water or frost pale blue.
+      const hue = PATCH_HUE[patch.status];
+      this.circles.place(patch.x, patch.y, 0, patch.radius, patch.radius, hue.fill, flick * k);
+      this.rings.place(patch.x, patch.y, 0, patch.radius, patch.radius, hue.edge, 0.6 * k);
     }
     if (w.domainT > 0) this.rings.place(p.x, p.y, 0, 34, 34, 0x4f7bff, 0.7);
     if (w.rallyTarget) this.rings.place(w.rallyTarget.x, w.rallyTarget.y, 0, w.rallyTarget.radius + 18, w.rallyTarget.radius + 18, 0xb9a4ff, 0.9);

@@ -6,6 +6,7 @@ import { BRUTE, ECHO, echoCap, EXPLODER, PLAYER, RANK_IDS, RANKS, ROOM, SKILLS, 
 import { SIDES, type Side } from "../dungeon";
 import type { HeatId } from "../heat";
 import { hubAction, refreshDerived } from "../profile";
+import { inBar } from "../redactor";
 import type { Echo, Enemy, World } from "../state";
 import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats";
 import { createWorld, enterGate, skillReady, step } from "../world";
@@ -100,6 +101,34 @@ export class Bot implements Controls {
         const away = d > 1 ? norm(p.x - z.x, p.y - z.y) : toCentre;
         return { ...away, dash: z.t < 0.35 || d < z.radius * 0.4 };
       }
+    }
+    // A bar about to land: leave it by the shortest way that does not step
+    // into another bar landing about as soon. Far exits are started early.
+    for (const b of w.bars) {
+      if (!inBar(p.x, p.y, p.radius + 12, b)) continue;
+      const ax = Math.cos(b.angle);
+      const ay = Math.sin(b.angle);
+      const along = (p.x - b.x) * ax + (p.y - b.y) * ay;
+      const off = -(p.x - b.x) * ay + (p.y - b.y) * ax;
+      const exits = [
+        { x: -ay, y: ax, d: b.width / 2 - off },
+        { x: ay, y: -ax, d: b.width / 2 + off },
+        { x: ax, y: ay, d: b.len / 2 - along },
+        { x: -ax, y: -ay, d: b.len / 2 + along },
+      ]
+        .map((o) => ({ ...o, d: o.d + p.radius + 14 }))
+        .filter((o) => {
+          const ex = p.x + o.x * o.d;
+          const ey = p.y + o.y * o.d;
+          if (ex < p.radius || ex > ROOM.w - p.radius || ey < p.radius || ey > ROOM.h - p.radius) return false;
+          return !w.bars.some((o2) => o2 !== b && o2.t < b.t + 0.4 && inBar(ex, ey, p.radius, o2));
+        })
+        .sort((a, c) => a.d - c.d);
+      const out = exits[0];
+      const need = (out ? out.d : 200) / PLAYER.speed + 0.3;
+      if (b.t > need + 0.3) continue;
+      if (!out) return { ...toCentre, dash: b.t < 0.3 };
+      return { x: out.x, y: out.y, dash: b.t < 0.3 || out.d > (b.t - 0.1) * PLAYER.speed };
     }
     // Burning ground: get off it.
     for (const patch of w.patches) {
@@ -228,7 +257,16 @@ export class Bot implements Controls {
     if (p.hp / p.d.maxHp < 0.35 && w.profile.potions > 0) this.presses.add("KeyF");
 
     const t = this.target(w);
-    if (!t) return this.explore(w);
+    if (!t) {
+      // A foe out of reach (burrowed, vanished) still leaves its warnings on the floor.
+      const danger = w.enemies.length > 0 ? this.danger(w) : null;
+      if (danger) {
+        this.move = { x: danger.x, y: danger.y };
+        if (danger.dash && p.dashCd <= 0) this.presses.add("Space");
+        return;
+      }
+      return this.explore(w);
+    }
 
     const dx = t.x - p.x;
     const dy = t.y - p.y;

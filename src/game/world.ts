@@ -2195,7 +2195,8 @@ function stepHazards(w: World, dt: number): void {
 
   for (const patch of w.patches) {
     patch.life -= dt;
-    if (Math.hypot(p.x - patch.x, p.y - patch.y) < patch.radius && w.mode === "gate") afflict(w, patch.status);
+    // A dash (or the grace after a hit) carries the hunter over the ground unharmed.
+    if (Math.hypot(p.x - patch.x, p.y - patch.y) < patch.radius && w.mode === "gate" && p.iframes <= 0) afflict(w, patch.status);
   }
   w.patches = w.patches.filter((patch) => patch.life > 0);
 

@@ -205,6 +205,8 @@ export interface Patch {
   radius: number;
   life: number;
   status: StatusId;
+  /** Drawn by its master's own view rather than as a ring: "shallows" is flood water, one soft sheet. */
+  look?: "shallows";
 }
 
 /** A telegraphed blast: it goes off when `t` reaches zero. */
@@ -276,7 +278,13 @@ export interface Bar {
   t: number;
   total: number;
   damage: number;
+  /** If set and dead before it lands, the bar is cancelled. */
+  owner?: Enemy;
+  /** How it lands: ink (the default), a wave of water, a falling slab of floor, or fire. */
+  look?: BarLook;
 }
+
+export type BarLook = "ink" | "water" | "stone" | "ember";
 
 /** An expanding ring that must be dashed through. */
 export interface Shockwave {
@@ -312,7 +320,11 @@ export type FxShow =
   | "frost"
   | "slash"
   | "swirl"
-  | "shatter";
+  | "shatter"
+  // A raised crest along a segment (x, y)-(x2, y2), `radius` thick: a wave of water, a heave of earth.
+  | "crest"
+  // Fire bursting from the floor at a point: a crack erupting, a meteor landing.
+  | "flare";
 
 export interface Fx {
   /** A beam runs from (x, y) along `angle` for `radius`. */

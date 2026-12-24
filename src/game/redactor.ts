@@ -1,6 +1,6 @@
 import { clamp, norm } from "../engine/vec";
 import { KINDS, REDACTOR, ROOM, SKILLS } from "./config";
-import { burst, floatText, hurtPlayer, sfx, type Enemy, type World } from "./state";
+import { burst, floatText, hurtPlayer, sfx, type BarLook, type Enemy, type World } from "./state";
 
 /**
  * The Redactor: the hidden boss of the margin, and the hardest thing in the
@@ -182,12 +182,25 @@ export function stepRedactor(w: World, e: Enemy, dt: number, dx: number, dy: num
   perform(w, e, choice);
 }
 
-/** Distance from a point to a segment through (x, y) at `angle`, `len` long, centred. */
-function toBar(px: number, py: number, x: number, y: number, angle: number, len: number): number {
-  const dx = Math.cos(angle);
-  const dy = Math.sin(angle);
-  const along = clamp((px - x) * dx + (py - y) * dy, -len / 2, len / 2);
-  return Math.hypot(px - (x + dx * along), py - (y + dy * along));
+/** How each look of bar lands: ink is a black cut; the others rise from the floor. */
+const BAR_LANDING: Record<BarLook, { kind: "slash" | "crest"; color: string; time: number }> = {
+  ink: { kind: "slash", color: "#101018", time: 0.35 },
+  water: { kind: "crest", color: "#6fd0ff", time: 0.45 },
+  stone: { kind: "crest", color: "#8a7458", time: 0.5 },
+  ember: { kind: "crest", color: "#ff7a2a", time: 0.4 },
+};
+
+/**
+ * Whether a body of radius `r` at (px, py) is touched by a bar. A bar strikes
+ * the box it is drawn as (its length by its width), not a rounded band, so a
+ * gap left between two bars is as wide as it looks.
+ */
+export function inBar(px: number, py: number, r: number, b: { x: number; y: number; angle: number; len: number; width: number }): boolean {
+  const dx = Math.cos(b.angle);
+  const dy = Math.sin(b.angle);
+  const along = (px - b.x) * dx + (py - b.y) * dy;
+  const off = -(px - b.x) * dy + (py - b.y) * dx;
+  return Math.abs(along) <= b.len / 2 + r && Math.abs(off) <= b.width / 2 + r;
 }
 
 /** The Redactor's writing on the floor: erasure, sweeps, bars, and the closing page. */
@@ -223,10 +236,17 @@ export function stepRedactorHazards(w: World, dt: number): void {
   w.sweeps = w.sweeps.filter((s) => s.at >= -50 && s.at <= (s.axis === "x" ? ROOM.w : ROOM.h) + 50);
 
   for (const b of w.bars) {
+    // A bar whose caster has fallen never lands.
+    if (b.owner && b.owner.hp <= 0) {
+      b.t = 0;
+      continue;
+    }
     b.t -= dt;
     if (b.t > 0) continue;
-    if (toBar(p.x, p.y, b.x, b.y, b.angle, b.len) <= b.width / 2 + p.radius) hurtPlayer(w, b.damage);
-    w.fx.push({ kind: "slash", x: b.x - (Math.cos(b.angle) * b.len) / 2, y: b.y - (Math.sin(b.angle) * b.len) / 2, x2: b.x + (Math.cos(b.angle) * b.len) / 2, y2: b.y + (Math.sin(b.angle) * b.len) / 2, radius: b.width / 2, t: 0.35, total: 0.35, color: "#101018" });
+    if (inBar(p.x, p.y, p.radius, b)) hurtPlayer(w, b.damage);
+    const ends = { x: b.x - (Math.cos(b.angle) * b.len) / 2, y: b.y - (Math.sin(b.angle) * b.len) / 2, x2: b.x + (Math.cos(b.angle) * b.len) / 2, y2: b.y + (Math.sin(b.angle) * b.len) / 2 };
+    const look = BAR_LANDING[b.look ?? "ink"];
+    w.fx.push({ kind: look.kind, ...ends, radius: b.width / 2, t: look.time, total: look.time, color: look.color });
     w.shake = Math.max(w.shake, 5);
   }
   w.bars = w.bars.filter((b) => b.t > 0);

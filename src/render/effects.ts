@@ -8,6 +8,7 @@ import { auraTint } from "../game/merchant";
 import type { Theme } from "../game/rooms";
 import { THEME_AIR, type Impact } from "./feel";
 import { WeaponAura } from "./weaponAura";
+import { ShaperFx } from "./shapers";
 import { auraOf, ELEMENT } from "./weapons";
 
 /**
@@ -254,12 +255,15 @@ export class Effects {
   private blade: { a: THREE.Vector3; b: THREE.Vector3 } | null = null;
   /** The aura on the weapon in hand, by its element or its own nature, as strong as its rarity. */
   private aura = new WeaponAura();
+  /** The arena-shaping weekly masters' floor: whirlpool, tremors, open core, crests and flares. */
+  private shapers: ShaperFx;
   private lastPrint = { x: 0, y: 0 };
   private prints: { x: number; y: number; a: number; t: number }[] = [];
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
     this.group.add(this.motes.points, this.aura.group);
+    this.shapers = new ShaperFx(this.group);
     this.glowSphere = new Pool(this.group, new THREE.SphereGeometry(1, 14, 10));
     this.glowCone = new Pool(this.group, new THREE.ConeGeometry(1, 1, 6));
     this.glowBox = new Pool(this.group, new THREE.BoxGeometry(1, 1, 1));
@@ -307,6 +311,7 @@ export class Effects {
     for (const p of this.pools()) p.dispose();
     this.motes.dispose();
     this.aura.dispose();
+    this.shapers.dispose();
     this.group.parent?.remove(this.group);
   }
 
@@ -328,6 +333,7 @@ export class Effects {
     for (const f of w.fx) if (!scene || f.kind !== "loot") this.drawFx(w, f, clock);
     this.drawBlasts(w, clock);
     this.drawRedactor(w, clock);
+    this.shapers.sync(w, dt, clock);
     this.drawGlyphs(w, clock);
     if (!scene) this.drawMarks(w, clock);
     if (scene) this.prints = [];
@@ -591,6 +597,18 @@ export class Effects {
       const k = 1 - b.t / b.total;
       const dx = (Math.cos(b.angle) * b.len) / 2;
       const dy = (Math.sin(b.angle) * b.len) / 2;
+      if (b.look && b.look !== "ink") {
+        // A weekly master's bar: a flat band on the floor (they come many at
+        // a time, so no raised slab), its edges bright, filling as it comes.
+        const flat = this.glowBox.next(0xff3040, 0.12 + 0.3 * k);
+        flat.position.set(b.x, 2, b.y);
+        flat.scale.set(b.len, 2, b.width);
+        flat.rotation.y = -b.angle;
+        const nx = -Math.sin(b.angle) * (b.width / 2);
+        const ny = Math.cos(b.angle) * (b.width / 2);
+        for (const side of [1, -1]) this.segment(this.glowBox, 0xff7a80, 0.55, b.x - dx + nx * side, 3, b.y - dy + ny * side, b.x + dx + nx * side, 3, b.y + dy + ny * side, 3);
+        continue;
+      }
       // Warned as a red band that fills in; it lands black.
       this.segment(this.glowBox, 0xff3040, 0.15 + 0.35 * k, b.x - dx, 2, b.y - dy, b.x + dx, 2, b.y + dy, b.width);
       this.segment(this.glowBox, 0xffffff, 0.6, b.x - dx, 3, b.y - dy, b.x + dx, 3, b.y + dy, b.width * k * 0.15 + 1);
