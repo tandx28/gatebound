@@ -1,7 +1,7 @@
 import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
-import { isWeekly, WEEKLY_STEPS } from "./weekly";
+import { isWeekly, WEEKLY_STEPS, weeklyHit } from "./weekly";
 import { huntBonus } from "./bestiary";
 import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
@@ -115,6 +115,8 @@ export function damageEnemy(
   knock: number,
 ): boolean {
   if (e.inv > 0 || e.hp <= 0) return false;
+  // A weekly master's own answer to a blow: Vesk's guard, the Choir's copies (weekly/).
+  if (weeklyHit(w, e)) return false;
   if (e.immortal) return repel(w, e, fromX, fromY, knock);
 
   // A brute's shield stops hits from the front, except while it recovers.

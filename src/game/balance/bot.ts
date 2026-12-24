@@ -9,6 +9,7 @@ import { hubAction, refreshDerived } from "../profile";
 import type { Echo, Enemy, World } from "../state";
 import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats";
 import { createWorld, enterGate, skillReady, step } from "../world";
+import { weeklyDanger } from "../weekly";
 
 /**
  * A scripted player for balance measurements. It dodges telegraphed
@@ -135,6 +136,9 @@ export class Bot implements Controls {
       const off = Math.abs((p.x - e.x) * -e.dirY + (p.y - e.y) * e.dirX);
       if (along > -20 && off < e.radius + p.radius + 26) return { ...sidestep(e.dirX, e.dirY), dash: true };
     }
+    // The weekly masters' own telegraphs: cones, lunge lines, landing marks (weekly/).
+    const weekly = weeklyDanger(w);
+    if (weekly) return weekly;
     for (const s of w.projectiles) {
       const v2 = s.vx * s.vx + s.vy * s.vy;
       const t = ((p.x - s.x) * s.vx + (p.y - s.y) * s.vy) / v2;

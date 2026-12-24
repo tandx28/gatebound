@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MasterMarks } from "./masterMarks";
 import { CORPSE, KINDS, LINES, REDACTOR, ROOM } from "../game/config";
 import { itemDef, perksOf, type PerkId } from "../game/items";
 import type { Fx, World } from "../game/state";
@@ -256,10 +257,13 @@ export class Effects {
   private aura = new WeaponAura();
   private lastPrint = { x: 0, y: 0 };
   private prints: { x: number; y: number; a: number; t: number }[] = [];
+  /** The weekly duellists' and deceivers' own floor telegraphs (cones, lunge lines, the chord). */
+  private masters: MasterMarks;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
     this.group.add(this.motes.points, this.aura.group);
+    this.masters = new MasterMarks(this.group);
     this.glowSphere = new Pool(this.group, new THREE.SphereGeometry(1, 14, 10));
     this.glowCone = new Pool(this.group, new THREE.ConeGeometry(1, 1, 6));
     this.glowBox = new Pool(this.group, new THREE.BoxGeometry(1, 1, 1));
@@ -307,6 +311,7 @@ export class Effects {
     for (const p of this.pools()) p.dispose();
     this.motes.dispose();
     this.aura.dispose();
+    this.masters.dispose();
     this.group.parent?.remove(this.group);
   }
 
@@ -328,6 +333,7 @@ export class Effects {
     for (const f of w.fx) if (!scene || f.kind !== "loot") this.drawFx(w, f, clock);
     this.drawBlasts(w, clock);
     this.drawRedactor(w, clock);
+    this.masters.sync(w, clock, !scene);
     this.drawGlyphs(w, clock);
     if (!scene) this.drawMarks(w, clock);
     if (scene) this.prints = [];
@@ -858,7 +864,8 @@ export class Effects {
     };
     const p = w.player;
     if (!w.cutscene) spot(p.x, p.y, 20 - (p.dashT > 0 ? 4 : 0), 0.55);
-    for (const e of w.enemies) if (e.state !== "vanish") spot(e.x, e.y, e.radius * 1.45, e.state === "leap" ? 0.3 : 0.55);
+    // A Mirror Choir's copies cast no shadow: the tell that gives the real singer away.
+    for (const e of w.enemies) if (e.state !== "vanish" && e.role !== "mirror") spot(e.x, e.y, e.radius * 1.45, e.state === "leap" ? 0.3 : 0.55);
     for (const a of w.allies) spot(a.x, a.y, a.radius * 1.4, 0.45);
     for (const c of w.corpses) spot(c.x, c.y, c.radius * 1.5, 0.45 * Math.min(1, c.t / CORPSE.sink));
   }

@@ -314,15 +314,15 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   redactor: { name: "The Redactor", radius: 30, hp: 90000, speed: 150, damage: 150, xp: 40000, boss: true },
   // The weekly rush's masters. Their own moves and numbers are in WEEKLY_BOSSES below.
   tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
-  ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 21000, speed: 230, damage: 135, xp: 12000, boss: true },
+  ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 48000, speed: 230, damage: 245, xp: 12000, boss: true },
   hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
   thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
-  lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 13000, speed: 190, damage: 115, xp: 6000, boss: true },
-  umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 13000, speed: 160, damage: 125, xp: 6000, boss: true },
+  lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 30000, speed: 190, damage: 180, xp: 6000, boss: true },
+  umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 30000, speed: 160, damage: 200, xp: 6000, boss: true },
   magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
   herald: { name: "The Storm Herald", radius: 22, hp: 23000, speed: 170, damage: 125, xp: 12000, boss: true },
   gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 28000, speed: 140, damage: 130, xp: 12000, boss: true },
-  choir: { name: "The Mirror Choir", radius: 20, hp: 22000, speed: 150, damage: 115, xp: 12000, boss: true },
+  choir: { name: "The Mirror Choir", radius: 20, hp: 46000, speed: 150, damage: 330, xp: 12000, boss: true },
   forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 32000, speed: 60, damage: 145, xp: 12000, boss: true },
 };
 
@@ -622,13 +622,75 @@ export const RUSH_WEEK = {
 export const WEEKLY_BOSSES = {
   tidewarden: {},
 
-  ashduelist: {},
+  /**
+   * Vesk, the Ashen Duelist (weekly/ashduelist.ts). Blows are multiples of
+   * his own hit; reaches and widths in room units; times in seconds.
+   */
+  ashduelist: {
+    /** He closes to this distance, then circles there choosing a move. */
+    range: 200,
+    /** Seconds between moves in each stage. */
+    rest: [0.95, 0.8, 0.65],
+    /** Held Cut: the wind-up is held for a varying time (min to max); he follows the hunter for the first `aim` share, then the cone is fixed. */
+    cut: { min: 0.75, max: 1.7, aim: 0.4, half: 1.0, reach: 170, mult: 1.1 },
+    /** Ember Flurry: hits in each stage, each with its own cone wind-up and a step forward. */
+    flurry: { hits: [3, 4, 5], wind: 0.5, step: 60, half: 0.75, reach: 140, mult: 0.5 },
+    /** Backstep then lunge: the hop back, the wind-up with its line drawn, the run's speed and length. */
+    lunge: { back: 170, hop: 0.25, wind: 0.8, speed: 1250, len: 640, mult: 0.9 },
+    /** Ash Guard: how long the stance is held, the wait before another, and the riposte it answers a blow with. */
+    guard: { time: 1.4, cd: 8, wind: 0.5, half: 1.15, reach: 185, mult: 1.25, open: 0.9 },
+    /** Rising Ember (from the second stage): a leap onto a marked spot. */
+    leap: { air: 1.0, radius: 125, mult: 1.0 },
+    /** Ash lines (last stage): every cut leaves a burning band that bursts this long after. */
+    ash: { warn: 0.95, len: 360, width: 48, mult: 0.6 },
+    /** Seconds the other masters wait after one of his big moves, when several are up. */
+    lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
+  },
 
   hierophant: {},
 
   thornmother: {},
 
-  twins: {},
+  /**
+   * The Eclipse Twins (weekly/twins.ts): Lumen bright and close, Umbra dark
+   * and far. They share one stage, from both their health together. Blows
+   * are multiples of the twin's own hit.
+   */
+  twins: {
+    lumen: {
+      /** She closes to this distance before choosing a move. */
+      range: 150,
+      rest: [1.0, 0.85, 0.7],
+      /** Sunstep: a line drawn, then a dash along it. */
+      dash: { wind: 0.65, speed: 1150, len: 420, mult: 0.8 },
+      /** Radiant Arc: a wide cone. */
+      arc: { wind: 0.65, half: 1.05, reach: 160, mult: 0.9 },
+      /** Light marks for her sister to break: count in each stage, spread round the hunter, warning before they burst. */
+      marks: { count: [3, 4, 5], spread: 230, radius: 95, warn: 1.9, mult: 0.85 },
+    },
+    umbra: {
+      /** She keeps about this far from the hunter. */
+      range: 360,
+      rest: [1.35, 1.15, 0.95],
+      /** Night bolts: a warned fan. */
+      bolts: { n: [3, 4, 5], spread: 0.3, speed: 300, mult: 0.5 },
+      /** Shade Step: vanish, the landing marked, and (from the second stage) a ring of bolts on arrival. */
+      blink: { wait: 0.7, ring: 8, speed: 220, mult: 0.4 },
+      /** Umbral Ring: an expanding ring from where she stands. */
+      ring: { speed: 280, maxR: 560, mult: 0.6 },
+    },
+    /** Eclipse Swap: both glow, then trade places; Lumen dashes from her new place. */
+    swap: { wind: 0.75, cd: 9 },
+    /** When one twin falls this low (share of her own health), her sister swaps her out of reach, once a stage. */
+    cover: { below: 0.35, inv: 1.2 },
+    /** A twin left alone rests this much less between moves for the rest of the fight. */
+    enraged: 0.7,
+    lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
+  },
 
   magistrate: {},
 
@@ -636,7 +698,37 @@ export const WEEKLY_BOSSES = {
 
   gravewyrm: {},
 
-  choir: {},
+  /**
+   * The Mirror Choir (weekly/choir.ts): one real singer and its mirror
+   * copies. Only the real one can be hurt; the copies cast no shadow, and it
+   * always sings a beat after its copies. Blows are multiples of its hit.
+   */
+  choir: {
+    /** Singers on the floor in each stage, the real one among them. */
+    singers: [3, 4, 5],
+    /** The singers stand this far from the hunter, spaced evenly round them. */
+    orbit: 330,
+    rest: [1.2, 1.0, 0.85],
+    /** Mirror Split: the cast before the copies appear. */
+    split: { cast: 1.0 },
+    /** The real singer starts each song this long after its copies. */
+    late: 0.22,
+    /** Refrain: each singer's fan of warned bolts; copies sing it mirrored. */
+    volley: { n: 4, spread: 0.3, speed: 250, mult: 0.4, cast: 0.6 },
+    /** Sung ring: the real singer and one copy each send out a ring. */
+    ring: { speed: 260, maxR: 520, mult: 0.55, cast: 0.7 },
+    /** Echo Canon (from the second stage): the singers in turn mark the hunter's spot. */
+    canon: { gap: 0.35, warn: 0.9, radius: 90, mult: 0.6, cast: 0.6 },
+    /** A copy struck shatters: its shards burst out as a short ring after a warning. */
+    shards: { wait: 0.5, speed: 260, maxR: 170, mult: 0.35 },
+    /** After a copy breaks, the choir holds its song this long. */
+    silence: 1.2,
+    /** Closing Chord (last stage): a ring round the hunter that closes in, with one gap that faces the real singer. */
+    chord: { warn: 1.2, from: 440, speed: 175, gap: 0.42, width: 22, mult: 1.0, cast: 0.8 },
+    lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
+  },
 
   forgeheart: {},
 };
