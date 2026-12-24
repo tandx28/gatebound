@@ -121,7 +121,7 @@ export class MasterMarks {
         // The cone fills from the master outward; full, the blade falls.
         const color = e.kind === "lumen" ? LIGHT : e.sx === 3 ? RIPOSTE : ASH;
         const c = this.conePools(cone.half);
-        c.fill.place(cone.x, cone.y, 1.8, cone.angle, cone.reach, cone.reach, color, 0.1 + 0.16 * cone.k);
+        c.fill.place(cone.x, cone.y, 1.8, cone.angle, cone.reach, cone.reach, color, 0.07 + 0.12 * cone.k);
         c.rim.place(cone.x, cone.y, 2.0, cone.angle, cone.reach, cone.reach, color, 0.75);
         const r = Math.max(8, cone.reach * cone.k);
         c.front.place(cone.x, cone.y, 2.2, cone.angle, r, r, 0xffffff, 0.35 + 0.4 * cone.k);

@@ -28,7 +28,7 @@ describe("the Mirror Choir", () => {
     const w = arena(["choir"], 6, true);
     const songs = new Set<string>();
     const counts = [0, 0, 0];
-    const out = botFight(w, 120, (w, t) => {
+    const out = botFight(w, 150, (w, t) => {
       stages(w, t);
       const e = realChoir(w);
       if (!e) return;

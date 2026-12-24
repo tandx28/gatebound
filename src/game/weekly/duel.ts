@@ -126,7 +126,7 @@ export function duelDanger(w: World): { x: number; y: number; dash: boolean } | 
       const away = norm(p.x - land.x, p.y - land.y);
       return { x: away.x || 1, y: away.y, dash: false };
     }
-    if (e.kind === "choir" && e.sx > 0 && e.ay <= 0) {
+    if (e.kind === "choir" && e.boss && e.sx > 0 && e.ay <= 0) {
       // A closing chord: make for its gap, or dash through the ring as it passes.
       const d = Math.hypot(p.x - e.tx, p.y - e.ty);
       const gx = e.tx + Math.cos(e.ax) * e.sx;
