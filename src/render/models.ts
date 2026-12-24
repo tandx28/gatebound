@@ -226,7 +226,12 @@ export const CREATURES: Partial<Record<EnemyKind, CreatureSpec>> = {
   colossus: { size: 1 },
   commander: { size: 1.2, later: { file: "commander_foot", size: 0.95 }, ignore: ["lance", "lance_tip"] },
   redactor: { size: 1.1, ignore: ["orbit"], orbit: "orbit" },
-  // The weekly rush's masters (tools/blender/boss_<kind>.py).
+  // The weekly rush's duellists and deceivers (tools/blender/boss_ashduelist.py, boss_twins.py, boss_choir.py).
+  ashduelist: { size: 1.05, ignore: ["sword_r", "sword_edge_r"] },
+  lumen: { size: 1.0, ignore: ["blade_l", "blade_r", "blade_edge_l", "blade_edge_r"] },
+  umbra: { size: 1.0, ignore: ["crescent_r", "crescent_edge_r"] },
+  choir: { size: 1.05 },
+  // The Thornmother (tools/blender/boss_thornmother.py).
   thornmother: { size: 1.2, ignore: ["root_0", "root_1", "root_2", "root_3", "root_4", "root_5", "root_6", "root_7", "root_8"] },
 };
 

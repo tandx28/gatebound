@@ -755,6 +755,9 @@ export class Scene3D {
         this.enemies.set(e, rig);
         this.scene.add(rig.root);
       }
+      // A Mirror Choir's copy casts no shadow, neither the sun's nor the one round its feet:
+      // the tell that gives the real singer away (weekly/choir.ts). Its model may load later, so every frame.
+      if (e.role === "mirror") rig.root.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = false) : null));
       const at = between(e, alpha);
       // A blow squashes the figure and knocks it back a little, springing back at once.
       const sq = this.feel.squashOf(e, dt);

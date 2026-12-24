@@ -1,7 +1,7 @@
 import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
-import { WEEKLY_STEPS, isWeekly } from "./weekly";
+import { isWeekly, WEEKLY_STEPS, weeklyHit } from "./weekly";
 import { huntBonus } from "./bestiary";
 import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
@@ -115,6 +115,8 @@ export function damageEnemy(
   knock: number,
 ): boolean {
   if (e.inv > 0 || e.hp <= 0) return false;
+  // A weekly master's own answer to a blow: Vesk's guard, the Choir's copies (weekly/).
+  if (weeklyHit(w, e)) return false;
   if (e.immortal) return repel(w, e, fromX, fromY, knock);
 
   // A brute's shield stops hits from the front, except while it recovers.
@@ -184,11 +186,11 @@ export function damageEnemy(
   w.hitstop = Math.max(w.hitstop, crit ? 0.07 : 0.035);
   w.shake = Math.max(w.shake, crit ? 6 : 3);
 
-  if (e.boss) {
+  // The weekly masters keep their own three stages (weekly/kit.ts newStage), so the roar here would push twice.
+  if (e.boss && !isWeekly(e.kind)) {
     // Most bosses have two phases; a few have more, split evenly across their health.
     const phases = PHASES[e.kind] ?? 2;
-    // A weekly master changes stage by its own rules (kit newStage); the generic roar would cut into them.
-    if (!isWeekly(e.kind) && e.phase < phases && e.hp > 0 && e.hp <= e.maxHp * (1 - e.phase / phases)) {
+    if (e.phase < phases && e.hp > 0 && e.hp <= e.maxHp * (1 - e.phase / phases)) {
       e.phase += 1;
       if (e.kind === "commander") e.guard = Math.round(e.maxHp * 0.08);
       if (e.kind === "monarch" && e.phase === 3) e.cd2 = 6;

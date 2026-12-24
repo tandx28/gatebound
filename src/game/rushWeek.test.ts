@@ -94,6 +94,28 @@ describe("the weekly rush, played", () => {
     expect(w.profile.marks).toBe(marks);
   });
 
+  it("weakens masters who share a round, by how many share it", () => {
+    const w = createWorld(seeded(5));
+    w.today = monday;
+    enterRush(w, true);
+    w.enemies = [];
+    w.spawnQueue = [];
+    w.rushPlan = [["herald"], ["herald", "choir", "magistrate"]];
+    w.rushIdx = -1;
+    w.towerRest = 0.01;
+    run(w, 0.05);
+    const alone = w.enemies.find((e) => e.kind === "herald")!;
+    const soloHp = alone.maxHp;
+    const soloDmg = alone.dmg;
+    w.enemies = [];
+    w.towerRest = 0.01;
+    run(w, 0.05);
+    const herald = w.enemies.find((e) => e.kind === "herald")!;
+    expect(w.enemies.filter((e) => e.boss).length).toBe(3);
+    expect(herald.maxHp).toBe(Math.round(soloHp * RUSH_WEEK.crowdHp[3]));
+    expect(herald.dmg).toBe(Math.round(soloDmg * RUSH_WEEK.crowdDmg[3]));
+  });
+
   it("every weekly master fights for a while without breaking the game", () => {
     for (const kind of RUSH_WEEK.masters) {
       const w = createWorld(seeded(11));

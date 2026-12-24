@@ -881,7 +881,15 @@ function startRush(w: World, i: number): void {
   w.towerRest = 0;
   w.rank = "S";
   const round = w.rushPlan[i] ?? [];
+  const before = w.enemies.length;
   spawnPack(w, w.rushWeekly ? fieldOf(round) : round);
+  if (w.rushWeekly) {
+    const n = Math.min(round.length, RUSH_WEEK.crowdHp.length - 1);
+    for (const e of w.enemies.slice(before)) {
+      e.maxHp = e.hp = Math.round(e.maxHp * RUSH_WEEK.crowdHp[n]);
+      e.dmg = Math.round(e.dmg * RUSH_WEEK.crowdDmg[n]);
+    }
+  }
   sfx(w, "alarm");
   if (!w.rushWeekly) {
     w.notices.push({ title: `BOSS RUSH  ·  ${i + 1} OF ${w.rushPlan.length}`, body: round.map((k) => KINDS[k].name).join("  ·  "), life: 2.5 });

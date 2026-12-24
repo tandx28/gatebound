@@ -1,4 +1,5 @@
 import { numbers } from "./feel";
+import { isWeekly } from "../game/weekly";
 import {
   BREAK,
   CLASSES,
@@ -24,7 +25,6 @@ import {
 } from "../game/config";
 import type { Rank } from "../game/config";
 import { isCaller, type Enemy, type GateKind, type World } from "../game/state";
-import { isWeekly } from "../game/weekly";
 import { STAGES } from "../game/bosses";
 import { barName, masterGroups, masterName, masterShort } from "../game/rushWeek";
 import { LEAVABLE, NOTICES_SHOWN } from "../game/world";
