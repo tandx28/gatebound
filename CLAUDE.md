@@ -223,6 +223,8 @@ src/render/
                         prompts and timers
   encounterView.ts      3D encounter props (altar, chest, cart, vault), falling tiles,
                         elite affix rings and ward shells; pooled, no lights
+  thornView.ts          the Thornmother's floor (seeds, thorn patches, the closing hedge, the
+                        bloom bud's timer ring); pooled, no lights, hidden in cutscenes
   effects.ts            3D skill and ultimate effects, auras, ash, dust, hazards
   rigs.ts               built figures and poses for every kind
   models.ts             KayKit model specs, loading, animation
@@ -265,6 +267,7 @@ docs/                   screenshot.jpg for the README, LAUNCH.md (post drafts)
 LICENSE, CONTRIBUTING.md, SECURITY.md, .github/ISSUE_TEMPLATE/
 tools/trim_models.py    cuts source .glb files down to the clips in use
 tools/blender/          Blender scripts: lib.py, creatures.py, props.py, weapons.py, art.py, city.py,
+                        boss_<id>.py (one per weekly master, BUILDERS = {id: fn}),
                         build.py (npm run models), preview.py (a picture per clip)
 public/models/gen/      the .glb files those scripts make; rebuild, never hand-edit
 vite.sim.config.ts      dist-sim/: the simulation alone, checked in Node by

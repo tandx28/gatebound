@@ -7,7 +7,7 @@ import { stepGravewyrm } from "./gravewyrm";
 import { stepHerald } from "./herald";
 import { stepHierophant } from "./hierophant";
 import { stepMagistrate } from "./magistrate";
-import { stepThornmother } from "./thornmother";
+import { stepThornmother, stepThorns } from "./thornmother";
 import { stepTidewarden } from "./tidewarden";
 import { stepTwins } from "./twins";
 
@@ -44,6 +44,7 @@ export function isWeekly(kind: EnemyKind): boolean {
  * each is called once a step while in a gate.
  */
 export const WEEKLY_HAZARDS: ((w: World, dt: number) => void)[] = [];
+WEEKLY_HAZARDS.push(stepThorns);
 
 /** Step every weekly master's floor hazards. */
 export function stepWeeklyHazards(w: World, dt: number): void {

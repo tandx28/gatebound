@@ -6,7 +6,8 @@ import { circlesOverlap, inArc, rollDamage, separate } from "./combat";
 import { stepBossExtras } from "./bosses";
 import { stepRedactorHazards } from "./redactor";
 import { stepWeeklyHazards } from "./weekly";
-import { fieldOf, weekOf, weeklyRounds } from "./rushWeek";
+import { newThorns } from "./weekly/thornmother";
+import { fieldOf, masterName, weekOf, weeklyRounds } from "./rushWeek";
 import { stepCutscene } from "./cutscenes";
 import { newTally, setGateHeat } from "./bounties";
 import { loopRoomClear, loopRoomStart, loopTick } from "./loop";
@@ -218,6 +219,7 @@ export function createWorld(rng: () => number = Math.random): World {
     sweeps: [],
     bars: [],
     arenaR: 0,
+    thorns: newThorns(),
     sting: null,
     allyShots: [],
     remnants: [],
@@ -339,6 +341,7 @@ function clearField(w: World): void {
   w.sweeps = [];
   w.bars = [];
   w.arenaR = 0;
+  w.thorns = newThorns();
 }
 
 function noCooldowns(): Record<SkillId, number> {
@@ -880,8 +883,15 @@ function startRush(w: World, i: number): void {
   const round = w.rushPlan[i] ?? [];
   spawnPack(w, w.rushWeekly ? fieldOf(round) : round);
   sfx(w, "alarm");
-  const title = w.rushWeekly ? "WEEKLY RUSH" : "BOSS RUSH";
-  w.notices.push({ title: `${title}  ·  ${i + 1} OF ${w.rushPlan.length}`, body: round.map((k) => (k === "lumen" ? "The Eclipse Twins" : KINDS[k].name)).join("  ·  "), life: 2.5 });
+  if (!w.rushWeekly) {
+    w.notices.push({ title: `BOSS RUSH  ·  ${i + 1} OF ${w.rushPlan.length}`, body: round.map((k) => KINDS[k].name).join("  ·  "), life: 2.5 });
+    return;
+  }
+  // The weekly rush says how many stand this round, and names them.
+  const names = round.map(masterName).join("  ·  ");
+  const many = round.length >= 3 ? "Three at once. " : round.length === 2 ? "Two at once. " : "";
+  const last = i + 1 >= w.rushPlan.length ? "THE LAST ROUND" : `ROUND ${i + 1} OF ${w.rushPlan.length}`;
+  w.notices.push({ title: `WEEKLY RUSH  ·  ${last}`, body: `${many}${names}`, life: 3 });
 }
 
 /** The boss rush: every rank's master, one after another; or, weekly, the ten weekly masters in this week's order. */
@@ -890,7 +900,7 @@ export function enterRush(w: World, weekly = false): void {
   w.rushWeekly = weekly;
   w.rushPlan = weekly ? weeklyRounds(weekOf(w.today)) : RUSH.rounds.map((r) => r.map((rank) => RANKS[rank].boss));
   startRush(w, 0);
-  playSpecial(w, "rush");
+  playSpecial(w, weekly ? "rushweek" : "rush");
 }
 
 /** The glyph stones' order: square, circle, cross, triangle. The struck lines tell it. */

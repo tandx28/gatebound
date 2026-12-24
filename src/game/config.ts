@@ -316,7 +316,7 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
   ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 21000, speed: 230, damage: 135, xp: 12000, boss: true },
   hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
-  thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
+  thornmother: { name: "The Thornmother", radius: 32, hp: 55000, speed: 70, damage: 400, xp: 12000, boss: true },
   lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 13000, speed: 190, damage: 115, xp: 6000, boss: true },
   umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 13000, speed: 160, damage: 125, xp: 6000, boss: true },
   magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
@@ -619,7 +619,44 @@ export const WEEKLY_BOSSES = {
 
   hierophant: {},
 
-  thornmother: {},
+  /**
+   * The Thornmother: a slow rooted master that fights with the floor. Damage
+   * figures are multiples of her own blow (115 at base). Her seeds lie still
+   * before their root circle shows, so a seed is a warning twice over.
+   */
+  thornmother: {
+    /** Seconds between moves, by stage. */
+    every: [1.5, 1.3, 1.1],
+    /** Walks in no closer than this; she is a caster, not a brawler. */
+    keep: 190,
+    /** Seeds: thrown about the hunter, they lie still, then show a root circle, then erupt into thorns. */
+    seeds: { count: [4, 5, 6], lie: 0.5, warn: 0.9, radius: 72, scatter: 170, damage: 0.6, gap: 0.12 },
+    /** Thorn patches the roots leave: they slow, and prick for a share of the blow every so often. */
+    thorns: { radius: 68, life: 7, prick: 0.13, max: 16 },
+    /** Vine lash: a line of roots tearing out of the floor toward the hunter, one after another. */
+    lash: { count: 8, spacing: 82, radius: 50, warn: 0.7, step: 0.08, damage: 0.8, fan: [1, 2, 3], spread: 0.42 },
+    /** Thicket (stage two on): a ring of roots round the hunter with one gap, and one under them. Leave by the gap. */
+    thicket: { ring: 175, count: 12, gap: 2, radius: 58, centre: 95, warn: 1.15, damage: 0.8 },
+    /** Bramble burst: rears up and bursts thorns all round her when the hunter stays close. */
+    burst: { range: 175, radius: 165, windup: 0.8, damage: 0.85 },
+    /** Sproutlings: small biters grown from the floor, never more than `cap` at once; they wither when she falls. */
+    sprout: { cap: [2, 3, 4], per: 2, rise: 0.9, hp: 0.035, damage: 0.4 },
+    /**
+     * Bloom: from her second stage she roots and grows a bud a way off. Break it
+     * within `time` seconds or it opens, mends her by `heal` of her health and
+     * throws a ring. Broken, she wilts and stands open for `stun` seconds.
+     */
+    bloom: { time: 6, budHp: 0.07, near: 260, far: 420, heal: 0.1, ring: 0.6, stun: 2.6, every: 3 },
+    /**
+     * Closing hedge, in her last stage: thorns grow in from every wall at
+     * `speed` px a second to `inset` (less when other masters share the room),
+     * hurting and shoving back whoever touches them, until she is hurt below
+     * `wilt` of her health. The inner edge is shown `lead` seconds ahead.
+     */
+    hedge: { speed: 22, inset: 250, shared: 150, wilt: 0.12, damage: 0.35, push: 520, lead: 1.5 },
+    /** Seconds of quiet given to the other masters after one of her big moves. */
+    lull: 3,
+  },
 
   twins: {},
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../engine/input";
 import { seeded } from "../engine/rng";
-import { KINDS, RUSH_WEEK, STEP } from "./config";
-import { fieldOf, weekOf, weeklyRounds, weekStart } from "./rushWeek";
-import type { World } from "./state";
+import { KINDS, RUSH_WEEK, STEP, type EnemyKind } from "./config";
+import { lodgeRecords } from "./records";
+import { settleDeath } from "./profile";
+import { fieldOf, masterGroups, masterName, masterShort, rosterLine, weekOf, weeklyRounds, weekStart } from "./rushWeek";
+import { hurtPlayer, type World } from "./state";
 import { createWorld, enterRush, step } from "./world";
 
 class FakeControls implements Controls {
@@ -111,5 +113,38 @@ describe("the weekly rush, played", () => {
         expect(Number.isFinite(e.x) && Number.isFinite(e.y)).toBe(true);
       }
     }
+  });
+});
+
+describe("the weekly rush's names", () => {
+  it("names the Eclipse Twins once, and groups them on the boss bar", () => {
+    expect(masterName("lumen")).toBe("The Eclipse Twins");
+    expect(masterName("umbra")).toBe("The Eclipse Twins");
+    expect(masterName("herald")).toBe(KINDS.herald.name);
+    const field = (["herald", "lumen", "forgeheart", "umbra"] as EnemyKind[]).map((kind) => ({ kind }));
+    expect(masterGroups(field).map((g) => g.map((e) => e.kind))).toEqual([["herald"], ["lumen", "umbra"], ["forgeheart"]]);
+    const line = rosterLine(weeklyRounds(2920));
+    for (const k of RUSH_WEEK.masters) expect(line).toContain(masterShort(k));
+    expect(line).not.toContain("Umbra");
+  });
+
+  it("shows this week's best on the Records page, and nothing from an older week", () => {
+    const w = createWorld(seeded(2));
+    w.today = 20808;
+    w.profile.rushWeek = { week: weekOf(w.today), best: 372, paid: true };
+    expect(lodgeRecords(w.profile, w.today).find(([k]) => k === "Weekly rush, this week")![1]).toBe("6:12");
+    expect(lodgeRecords(w.profile, w.today + 7).find(([k]) => k === "Weekly rush, this week")![1]).toBe("—");
+  });
+
+  it("names the master that felled the hunter", () => {
+    const w = createWorld(seeded(4));
+    w.today = 20808;
+    enterRush(w, true);
+    w.player.iframes = 0;
+    w.profile.potions = 0;
+    hurtPlayer(w, 1e6);
+    expect(w.mode).toBe("dead");
+    settleDeath(w);
+    expect(w.run.summary[0]).toContain(masterName(w.rushPlan[0][0]));
   });
 });

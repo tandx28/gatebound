@@ -1,7 +1,7 @@
 import { noteHit } from "./training";
 import { angleDiff, clamp, norm } from "../engine/vec";
 import { stepRedactor } from "./redactor";
-import { WEEKLY_STEPS } from "./weekly";
+import { WEEKLY_STEPS, isWeekly } from "./weekly";
 import { huntBonus } from "./bestiary";
 import { dealtMult, heatEnemy } from "./heat";
 import { applyDamage, circlesOverlap, clampToRoom } from "./combat";
@@ -187,7 +187,8 @@ export function damageEnemy(
   if (e.boss) {
     // Most bosses have two phases; a few have more, split evenly across their health.
     const phases = PHASES[e.kind] ?? 2;
-    if (e.phase < phases && e.hp > 0 && e.hp <= e.maxHp * (1 - e.phase / phases)) {
+    // A weekly master changes stage by its own rules (kit newStage); the generic roar would cut into them.
+    if (!isWeekly(e.kind) && e.phase < phases && e.hp > 0 && e.hp <= e.maxHp * (1 - e.phase / phases)) {
       e.phase += 1;
       if (e.kind === "commander") e.guard = Math.round(e.maxHp * 0.08);
       if (e.kind === "monarch" && e.phase === 3) e.cd2 = 6;

@@ -9,6 +9,7 @@ import { hubAction, refreshDerived } from "../profile";
 import type { Echo, Enemy, World } from "../state";
 import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats";
 import { createWorld, enterGate, skillReady, step } from "../world";
+import { hedgeGap } from "../weekly/thornmother";
 
 /**
  * A scripted player for balance measurements. It dodges telegraphed
@@ -106,6 +107,12 @@ export class Bot implements Controls {
       const d = Math.hypot(p.x - patch.x, p.y - patch.y);
       if (d < patch.radius + 10) return { ...(d > 1 ? norm(p.x - patch.x, p.y - patch.y) : toCentre), dash: false };
     }
+    // The Thornmother's thorns, once their roots are up, and her closing hedge: keep off them.
+    for (const t of w.thorns.patches) {
+      const d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (t.total - t.life > 1 && d < t.radius + 10) return { ...(d > 1 ? norm(p.x - t.x, p.y - t.y) : toCentre), dash: false };
+    }
+    if (w.thorns.hedge > 0 && hedgeGap(p.x, p.y, w.thorns.hedge) < 50) return { ...toCentre, dash: false };
     // Echoes turned by Dominion: keep clear of the nearest.
     if (w.turnedT > 0) {
       for (const a of w.allies) {

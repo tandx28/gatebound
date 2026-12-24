@@ -620,7 +620,7 @@ export const CUTSCENES: Record<string, Cutscene> = {
 };
 
 /** Scenes of special gates and the margin, apart from the story chapters. */
-export const SPECIAL_SCENES = ["sealed", "gatebreak", "emergency", "hidden", "tower", "clock", "rush", "margin", "margin_end"];
+export const SPECIAL_SCENES = ["sealed", "gatebreak", "emergency", "hidden", "tower", "clock", "rush", "rushweek", "margin", "margin_end"];
 
 const H = "hunter";
 const SYS = "SYSTEM";
@@ -829,6 +829,39 @@ Object.assign(CUTSCENES, {
         focus: [700, 400],
         zoom: 1.3,
         cues: [{ a: "w", out: true }, { a: "q", out: true }, { a: "m", out: true }, { a: H, pose: "guard" }],
+        flash: true,
+      },
+    ],
+  },
+  rushweek: {
+    id: "rushweek",
+    title: "The Weekly Rush",
+    chapter: 6,
+    beats: [
+      {
+        dur: 4.5,
+        speaker: SYS,
+        text: "WEEKLY RUSH. Masters no gate has shown you. The Ledger keeps them for one week at a time.",
+        focus: [700, 380],
+        zoom: 1,
+        pan: [700, 320],
+        cues: [
+          { a: H, kind: "player", at: [700, 500], face: [700, 250] },
+          { a: "t", kind: "thornmother", at: [330, 300], face: [700, 600], ghost: true, rise: true },
+          { a: "f", kind: "forgeheart", at: [560, 220], face: [700, 600], ghost: true, rise: true },
+          { a: "b", kind: "hierophant", at: [840, 220], face: [700, 600], ghost: true, rise: true },
+          { a: "g", kind: "gravewyrm", at: [1070, 300], face: [700, 600], ghost: true, rise: true },
+        ],
+        sound: "summon",
+        shake: 5,
+      },
+      {
+        dur: 4,
+        speaker: SYS,
+        text: "Ten of them. Five alone, then two at once, then three. Next Monday, a new order.",
+        focus: [700, 380],
+        zoom: 1.25,
+        cues: [{ a: "t", out: true }, { a: "f", out: true }, { a: "b", out: true }, { a: "g", out: true }, { a: H, pose: "guard" }],
         flash: true,
       },
     ],

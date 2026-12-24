@@ -818,6 +818,11 @@ export function ghostify(rig: Rig, tint: number): void {
     if (!m || !("emissive" in m)) return;
     m.transparent = false;
     m.opacity = 1;
+    // A painted model's own colours would show through the tint as a dark muddy shape.
+    if (m.vertexColors) {
+      m.vertexColors = false;
+      m.needsUpdate = true;
+    }
     // A shade is a dark shape first, with the tint only at its edges and in its glow.
     m.color.lerp(new THREE.Color(tint), 0.7).lerp(new THREE.Color(0x0c0818), 0.72);
     m.depthWrite = true;

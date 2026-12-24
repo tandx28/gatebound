@@ -278,6 +278,43 @@ export interface Bar {
   damage: number;
 }
 
+/** A seed the Thornmother threw: it lies still, then shows its root circle, then erupts into thorns. */
+export interface Seed {
+  x: number;
+  y: number;
+  /** Seconds it lies still before its root circle shows. */
+  lie: number;
+  radius: number;
+  damage: number;
+  /** Seconds the root circle shows before it erupts. */
+  warn: number;
+}
+
+/** A thorn patch left where roots erupted: it slows and pricks whoever stands in it. */
+export interface ThornPatch {
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  total: number;
+}
+
+/**
+ * The Thornmother's growth on the floor (weekly/thornmother.ts): seeds, thorn
+ * patches, and the hedge of her last stage closing in from the walls.
+ */
+export interface Thorns {
+  seeds: Seed[];
+  patches: ThornPatch[];
+  /** How far the hedge reaches in from every wall now, and how far it is growing to; 0 for none. */
+  hedge: number;
+  hedgeTo: number;
+  /** A share of the Thornmother's blow the patches and hedge deal, set by her each step. */
+  prick: number;
+  /** The hedge's own blow (already scaled), set by her each step. */
+  hedgeHit: number;
+}
+
 /** An expanding ring that must be dashed through. */
 export interface Shockwave {
   x: number;
@@ -806,6 +843,8 @@ export interface World {
   bars: Bar[];
   /** The closing floor of the Redactor's last stage: its radius now, 0 when not closing. */
   arenaR: number;
+  /** The Thornmother's seeds, thorn patches and closing hedge (weekly/thornmother.ts). */
+  thorns: Thorns;
   /** A short title card for a special gate already seen in full. */
   sting: { title: string; sub: string; t: number } | null;
   allyShots: Projectile[];

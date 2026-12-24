@@ -226,6 +226,8 @@ export const CREATURES: Partial<Record<EnemyKind, CreatureSpec>> = {
   colossus: { size: 1 },
   commander: { size: 1.2, later: { file: "commander_foot", size: 0.95 }, ignore: ["lance", "lance_tip"] },
   redactor: { size: 1.1, ignore: ["orbit"], orbit: "orbit" },
+  // The weekly rush's masters (tools/blender/boss_<kind>.py).
+  thornmother: { size: 1.2, ignore: ["root_0", "root_1", "root_2", "root_3", "root_4", "root_5", "root_6", "root_7", "root_8"] },
 };
 
 /** Every Blender-made file a creature needs, by name under gen/. */

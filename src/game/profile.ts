@@ -110,7 +110,7 @@ import { BEAST_ORDER, BEAST_PAGE, huntBonus, huntTier, tierKills } from "./besti
 import { syncBounties } from "./bounties";
 import { isTownTab, LOOP_VERBS, loopAction, loopClear, loopKill, loopRetreat, openPanel } from "./loop";
 import { newRecords } from "./records";
-import { weekOf } from "./rushWeek";
+import { masterName, weekOf } from "./rushWeek";
 
 /** Everything that outlives a gate: gold, gear, titles, quests, dialogue. */
 
@@ -394,6 +394,7 @@ export const SPECIALS: Record<string, { title: string; sub: string }> = {
   tower: { title: "THE TOWER", sub: "Climb until you fall." },
   clock: { title: "TIME TRIAL", sub: "The tower against a clock." },
   rush: { title: "BOSS RUSH", sub: "Every master. One after another." },
+  rushweek: { title: "WEEKLY RUSH", sub: "Ten masters met nowhere else. A new order every Monday." },
   margin: { title: "THE MARGIN", sub: "Where struck lines go." },
 };
 
@@ -516,7 +517,7 @@ function settleWeeklyRush(w: World): void {
   w.run.settled = true;
   const clock = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
   w.run.summary = [
-    `All ten weekly masters fell in ${clock}${record ? "   ·   BEST THIS WEEK" : ""}`,
+    `All ten masters fell in ${clock}${record ? "  ·  best this week" : ""}`,
     ...(first ? [`First clear this week: +${RUSH_WEEK.marks} Ledger Marks`] : []),
     ...bank(w),
   ];
@@ -1094,7 +1095,11 @@ export function settleDeath(w: World): void {
   run.books = [];
   if (w.gateKind === "tower") run.summary.unshift(`You fell on floor ${w.towerFloor} of the tower. Best: floor ${pr.towerBest}.`);
   if (w.gateKind === "clock") run.summary.unshift(`You fell on floor ${w.towerFloor} of the time trial. Best: floor ${pr.clockBest}.`);
-  if (w.gateKind === "rush") run.summary.unshift(`You fell to round ${w.rushIdx + 1} of ${w.rushPlan.length} in the ${w.rushWeekly ? "weekly rush" : "boss rush"}.`);
+  if (w.gateKind === "rush") {
+    const round = w.rushPlan[w.rushIdx] ?? [];
+    const who = round.length === 1 ? masterName(round[0]) : `${round.length} masters at once`;
+    run.summary.unshift(w.rushWeekly ? `Weekly rush, round ${w.rushIdx + 1} of ${w.rushPlan.length}: felled by ${who}.` : `You fell to round ${w.rushIdx + 1} of ${w.rushPlan.length} in the boss rush.`);
+  }
   // Dying in the penalty zone still settles the debt; so does a lost break.
   if (w.gateKind === "penalty") pr.penaltyPending = false;
   if (w.gateKind === "break") {
