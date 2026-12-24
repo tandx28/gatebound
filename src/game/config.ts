@@ -314,15 +314,15 @@ export const KINDS: Record<EnemyKind, KindDef> = {
   redactor: { name: "The Redactor", radius: 30, hp: 90000, speed: 150, damage: 150, xp: 40000, boss: true },
   // The weekly rush's masters. Their own moves and numbers are in WEEKLY_BOSSES below.
   tidewarden: { name: "The Tidewarden", radius: 30, hp: 26000, speed: 120, damage: 125, xp: 12000, boss: true },
-  ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 21000, speed: 230, damage: 135, xp: 12000, boss: true },
+  ashduelist: { name: "Vesk, the Ashen Duelist", radius: 17, hp: 48000, speed: 230, damage: 245, xp: 12000, boss: true },
   hierophant: { name: "The Bell Hierophant", radius: 28, hp: 25000, speed: 90, damage: 120, xp: 12000, boss: true },
   thornmother: { name: "The Thornmother", radius: 32, hp: 27000, speed: 70, damage: 115, xp: 12000, boss: true },
-  lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 13000, speed: 190, damage: 115, xp: 6000, boss: true },
-  umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 13000, speed: 160, damage: 125, xp: 6000, boss: true },
+  lumen: { name: "Lumen, the Bright Twin", radius: 18, hp: 30000, speed: 190, damage: 180, xp: 6000, boss: true },
+  umbra: { name: "Umbra, the Dark Twin", radius: 18, hp: 30000, speed: 160, damage: 200, xp: 6000, boss: true },
   magistrate: { name: "The Clockwork Magistrate", radius: 26, hp: 25000, speed: 100, damage: 120, xp: 12000, boss: true },
   herald: { name: "The Storm Herald", radius: 22, hp: 23000, speed: 170, damage: 125, xp: 12000, boss: true },
   gravewyrm: { name: "The Gravewyrm", radius: 34, hp: 28000, speed: 140, damage: 130, xp: 12000, boss: true },
-  choir: { name: "The Mirror Choir", radius: 20, hp: 22000, speed: 150, damage: 115, xp: 12000, boss: true },
+  choir: { name: "The Mirror Choir", radius: 20, hp: 46000, speed: 150, damage: 330, xp: 12000, boss: true },
   forgeheart: { name: "Forgeheart, the Ember Colossus", radius: 40, hp: 32000, speed: 60, damage: 145, xp: 12000, boss: true },
 };
 
@@ -638,6 +638,8 @@ export const WEEKLY_BOSSES = {
     ash: { warn: 0.95, len: 360, width: 48, mult: 0.6 },
     /** Seconds the other masters wait after one of his big moves, when several are up. */
     lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
   },
 
   hierophant: {},
@@ -679,6 +681,8 @@ export const WEEKLY_BOSSES = {
     /** A twin left alone rests this much less between moves for the rest of the fight. */
     enraged: 0.7,
     lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
   },
 
   magistrate: {},
@@ -697,13 +701,13 @@ export const WEEKLY_BOSSES = {
     singers: [3, 4, 5],
     /** The singers stand this far from the hunter, spaced evenly round them. */
     orbit: 330,
-    rest: [1.6, 1.35, 1.1],
+    rest: [1.2, 1.0, 0.85],
     /** Mirror Split: the cast before the copies appear. */
     split: { cast: 1.0 },
     /** The real singer starts each song this long after its copies. */
     late: 0.22,
     /** Refrain: each singer's fan of warned bolts; copies sing it mirrored. */
-    volley: { n: 3, spread: 0.32, speed: 240, mult: 0.4, cast: 0.6 },
+    volley: { n: 4, spread: 0.3, speed: 250, mult: 0.4, cast: 0.6 },
     /** Sung ring: the real singer and one copy each send out a ring. */
     ring: { speed: 260, maxR: 520, mult: 0.55, cast: 0.7 },
     /** Echo Canon (from the second stage): the singers in turn mark the hunter's spot. */
@@ -715,6 +719,8 @@ export const WEEKLY_BOSSES = {
     /** Closing Chord (last stage): a ring round the hunter that closes in, with one gap that faces the real singer. */
     chord: { warn: 1.2, from: 440, speed: 175, gap: 0.42, width: 22, mult: 1.0, cast: 0.8 },
     lull: 2.2,
+    /** Rests between moves are this much longer while other masters share the floor. */
+    crowd: 1.6,
   },
 
   forgeheart: {},

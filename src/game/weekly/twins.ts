@@ -70,8 +70,8 @@ export function twinStage(w: World, e: Enemy): number {
 
 const others = (w: World, e: Enemy) => w.enemies.some((o) => o !== e && o.boss && o.hp > 0 && o.kind !== "lumen" && o.kind !== "umbra");
 
-/** Rest between moves: shorter once alone. */
-const rest = (e: Enemy, base: number[]) => base[e.stage] * (alone(e) ? T.enraged : 1);
+/** Rest between moves: shorter once alone, longer while other masters share the floor. */
+const rest = (w: World, e: Enemy, base: number[]) => base[e.stage] * (alone(e) ? T.enraged : 1) * (others(w, e) ? T.crowd : 1);
 
 /** Both twins begin the swap together; it resolves when the wind-up ends. */
 function startSwap(w: World, a: Enemy, b: Enemy): void {
@@ -155,7 +155,7 @@ function stepLumen(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       sfx(w, "cleave");
       e.state = "recover";
       e.t = 0.5;
-      e.cd = rest(e, L.rest);
+      e.cd = rest(w, e, L.rest);
       return;
     case "dwind":
       if (e.t > e.extraCd * 0.5) {
@@ -187,14 +187,14 @@ function stepLumen(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       e.sx = 0;
       e.state = "recover";
       e.t = 0.5;
-      e.cd = rest(e, L.rest);
+      e.cd = rest(w, e, L.rest);
       return;
     case "cast":
       e.t -= dt;
       if (e.t <= 0) {
         e.state = "recover";
         e.t = 0.4;
-        e.cd = rest(e, L.rest);
+        e.cd = rest(w, e, L.rest);
       }
       return;
     default: {
@@ -234,7 +234,7 @@ function stepUmbra(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       }
       e.state = "recover";
       e.t = 0.35;
-      e.cd = rest(e, U.rest);
+      e.cd = rest(w, e, U.rest);
       return;
     case "vanish":
       // Gone, and untouchable: only the mark where she will land is there.
@@ -255,7 +255,7 @@ function stepUmbra(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       e.sx = 0;
       e.state = "recover";
       e.t = 0.5;
-      e.cd = rest(e, U.rest);
+      e.cd = rest(w, e, U.rest);
       return;
     case "ringwind":
       e.t -= dt;
@@ -264,7 +264,7 @@ function stepUmbra(w: World, e: Enemy, dt: number, dx: number, dy: number, dist:
       sfx(w, "quake");
       e.state = "recover";
       e.t = 0.5;
-      e.cd = rest(e, U.rest);
+      e.cd = rest(w, e, U.rest);
       return;
     default: {
       // Keep her distance: back off when the hunter comes close, close in when far.

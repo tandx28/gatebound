@@ -255,7 +255,7 @@ export function stepChoir(w: World, e: Enemy, dt: number, dx: number, dy: number
       }
       e.state = "recover";
       e.t = 0.5;
-      e.cd = C.rest[e.stage];
+      e.cd = C.rest[e.stage] * (others(w, e) ? C.crowd : 1);
       return;
     case "cast":
       e.t -= dt;
@@ -263,7 +263,7 @@ export function stepChoir(w: World, e: Enemy, dt: number, dx: number, dy: number
       sing(w, e, SONGS[e.n]);
       e.state = "recover";
       e.t = 0.4;
-      e.cd = C.rest[e.stage];
+      e.cd = C.rest[e.stage] * (others(w, e) ? C.crowd : 1);
       return;
     case "recover":
       e.t -= dt;

@@ -10,6 +10,7 @@ import { arena, botFight } from "./duelHarness";
 const env: Record<string, string | undefined> = (globalThis as { process?: { env: Record<string, string> } }).process?.env ?? {};
 const RUNS = Number(env.RUNS ?? 12);
 const SCALE = Number(env.SCALE ?? 1);
+const HIT = Number(env.HIT ?? 1);
 
 describe.skipIf(!env.WEEKLY_BAL)("weekly duellists, bot-played", () => {
   it("prints win rates and fight times", () => {
@@ -22,7 +23,10 @@ describe.skipIf(!env.WEEKLY_BAL)("weekly duellists, bot-played", () => {
         let hp = 0;
         for (let seed = 1; seed <= RUNS; seed++) {
           const w = arena(kinds, seed * 13, true);
-          if (SCALE !== 1) for (const e of [...w.enemies, ...w.spawnQueue]) e.maxHp = e.hp = Math.round(e.maxHp * SCALE);
+          for (const e of [...w.enemies, ...w.spawnQueue]) {
+            e.maxHp = e.hp = Math.round(e.maxHp * SCALE);
+            e.dmg *= HIT;
+          }
           let t = 0;
           botFight(w, 300, (_w, tt) => { t = tt; }, reaction);
           if (w.mode === "cleared") {

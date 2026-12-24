@@ -133,7 +133,7 @@ export function stepAshDuelist(w: World, e: Enemy, dt: number, dx: number, dy: n
       }
       e.state = "recover";
       e.t = kind === RIPOSTE ? 0.4 : 0.55;
-      e.cd = V.rest[e.stage];
+      e.cd = V.rest[e.stage] * (others(w, e) ? V.crowd : 1);
       return;
     }
     case "hop":
@@ -170,7 +170,7 @@ export function stepAshDuelist(w: World, e: Enemy, dt: number, dx: number, dy: n
       }
       e.state = "recover";
       e.t = 0.6;
-      e.cd = V.rest[e.stage];
+      e.cd = V.rest[e.stage] * (others(w, e) ? V.crowd : 1);
       return;
     case "guard":
       e.facing = Math.atan2(dy, dx);
@@ -179,7 +179,7 @@ export function stepAshDuelist(w: World, e: Enemy, dt: number, dx: number, dy: n
         // Nobody took the bait: the guard drops, and he is open.
         e.state = "recover";
         e.t = V.guard.open;
-        e.cd = V.rest[e.stage];
+        e.cd = V.rest[e.stage] * (others(w, e) ? V.crowd : 1);
       }
       return;
     case "leap": {
@@ -198,7 +198,7 @@ export function stepAshDuelist(w: World, e: Enemy, dt: number, dx: number, dy: n
       if (e.stage >= 2) for (const a of [0, Math.PI / 2]) bar(w, e.x, e.y, a + w.rng() * 0.6, V.ash.len * 1.6, V.ash.width, V.ash.warn, e.dmg * V.ash.mult);
       e.state = "recover";
       e.t = 0.7;
-      e.cd = V.rest[e.stage];
+      e.cd = V.rest[e.stage] * (others(w, e) ? V.crowd : 1);
       return;
     }
     case "recover":
