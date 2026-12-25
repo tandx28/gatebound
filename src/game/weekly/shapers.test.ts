@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { EnemyKind } from "../config";
+// The world first: the masters reach the kit through it, and a master loaded alone meets the kit half-built.
+import { arena, newWatch, run, Walker } from "./testArena";
 import { FORGE } from "./forgeheart";
 import { WYRM } from "./gravewyrm";
 import { TIDE } from "./tidewarden";
-import { arena, newWatch, run, Walker } from "./testArena";
 
 /** Each master's big moves (the ones that fill the floor), by code. */
 const BIG_CODES: Partial<Record<EnemyKind, number[]>> = {

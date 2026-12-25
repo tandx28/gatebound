@@ -1,4 +1,4 @@
-import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RUSH, RUSH_WEEK, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type EnemyKind, type Rank } from "./config";
+import { RIFT, BINDABLE, bossEchoCap, CLASS_IDS, CLASSES, CLOCK, echoCap, NGPLUS, KINDS, RANK_IDS, RUSH, RUSH_WEEK, SKILL_GROUPS, SKILL_RANK, SKILL_SLOTS, SKILLS, VIEW_H, VIEW_W, type Rank } from "./config";
 import {
   ALL_RARITIES,
   BAG,
@@ -28,7 +28,7 @@ import { loopButtons } from "./uiLoop";
 import { flaskPrice, goldText, itemPrice, resetPrice, restockPrice, sellPrice, supplyPrice } from "./economy";
 import { progressText, stepLocked } from "./bounties";
 import { CHAPTERS } from "./story";
-import { weekOf, weeklyRounds, weekStart } from "./rushWeek";
+import { rosterLine, weekOf, weeklyRounds, weekStart } from "./rushWeek";
 import { isCaller, sectionOf, SECTIONS, sectionTabs, TAB_NAMES, visibleSections, type BagKind, type BagSort, type Profile, type World } from "./state";
 import { BASE_STAT, STAT_KEYS } from "./stats";
 import { clock, HEAT_IDS, HEATS, heatTotal } from "./heat";
@@ -718,16 +718,16 @@ function trialButtons(w: World): Button[] {
   }));
 }
 
-/** The weekly rush's row on the Trials tab: this week's masters, in order. */
+/** The weekly rush's row on the Trials tab: this week's masters, in order, and this week's best. */
 function weeklyRow(w: World): [string, string, boolean, string, string, string, string] {
   const pr = w.profile;
   const week = w.today > 0 ? weekOf(w.today) : 0;
   const rounds = week > 0 ? weeklyRounds(week) : [];
-  const short = (k: EnemyKind) => (k === "lumen" ? "Twins" : KINDS[k].name.replace(/^The /, "").replace(/,.*$/, ""));
-  const order = rounds.length ? rounds.map((r) => r.map(short).join(" + ")).join(" · ") : "Ten masters met nowhere else, in a new order each week.";
-  const mine = pr.rushWeek.week === week && pr.rushWeek.best > 0 ? `This week ${clock(pr.rushWeek.best)}` : "Not yet beaten this week";
+  const order = rounds.length ? rosterLine(rounds) : "Ten masters met nowhere else, in a new order each week.";
+  const mine = pr.rushWeek.week === week && pr.rushWeek.best > 0 ? `This week's best ${clock(pr.rushWeek.best)}` : "Not yet beaten this week";
   const marks = pr.rushWeek.week === week && pr.rushWeek.paid ? "This week's Marks are claimed." : `First clear this week: +${RUSH_WEEK.marks} Ledger Marks.`;
-  return ["gate:rushweek", "WEEKLY RUSH", rushOpen(pr) && week > 0, "END THE STORY", order, `Week of ${week > 0 ? weekStart(week) : "?"}. ${RUSH_WEEK.gold} gold and a Rank S prize. ${marks}`, mine];
+  const since = week > 0 ? `Week of ${weekStart(week)}, new each Monday. ` : "";
+  return ["gate:rushweek", "WEEKLY RUSH", rushOpen(pr) && week > 0, "END THE STORY", order, `${since}${RUSH_WEEK.gold} gold and a Rank S prize. ${marks}`, mine];
 }
 
 /** The Daily Rift's row on the Trials tab. */

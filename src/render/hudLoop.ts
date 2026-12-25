@@ -169,7 +169,7 @@ function drawLodge(ctx: Ctx, w: World, kit: HudKit): void {
   const pr = w.profile;
   const leftW = LODGE.right - LODGE.left - 24;
   kit.heading(ctx, "PERSONAL RECORDS", LODGE.left, LODGE.top - 14, leftW);
-  const rows = lodgeRecords(pr);
+  const rows = lodgeRecords(pr, w.today);
   kit.panel(ctx, LODGE.left, LODGE.top - 2, leftW, rows.length * LODGE.rowH + 12);
   rows.forEach(([label, value], i) => {
     const y = LODGE.top + 18 + i * LODGE.rowH;

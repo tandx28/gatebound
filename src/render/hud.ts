@@ -1,4 +1,5 @@
 import { numbers } from "./feel";
+import { isWeekly } from "../game/weekly";
 import {
   BREAK,
   CLASSES,
@@ -23,7 +24,9 @@ import {
   VIEW_W,
 } from "../game/config";
 import type { Rank } from "../game/config";
-import { isCaller, type GateKind, type World } from "../game/state";
+import { isCaller, type Enemy, type GateKind, type World } from "../game/state";
+import { STAGES } from "../game/bosses";
+import { barName, masterGroups, masterName, masterShort } from "../game/rushWeek";
 import { LEAVABLE, NOTICES_SHOWN } from "../game/world";
 import { FURY, itemDef, itemName, MYTHICS, PERKS, POTION, POWERS, STONE, TITLES, ULTIMATES, WEAPONS, type Rarity } from "../game/items";
 import { glyph, promptKey } from "../game/pad";
@@ -642,57 +645,123 @@ function drawMinimap(ctx: Ctx, w: World): number {
   return py + ph;
 }
 
-function drawBossBar(ctx: Ctx, w: World): void {
-  const boss = w.enemies.find((e) => e.boss);
-  if (!boss) return;
-  const bw = 520;
-  const x = VIEW_W / 2 - bw / 2;
-  const phases = PHASES[boss.kind] ?? 2;
-  ctx.textAlign = "center";
-  ctx.font = `bold 15px ${FONT}`;
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(4,6,11,0.85)";
-  const name = KINDS[boss.kind].name.toUpperCase();
-  ctx.strokeText(name, VIEW_W / 2, 36);
-  ctx.fillStyle = "#ffd0d4";
-  ctx.fillText(name, VIEW_W / 2, 36);
-  // Stage pips at the right end of the name line: one lit for each stage reached.
-  for (let i = 0; i < phases; i++) {
-    const px = x + bw - (phases - i) * 14 + 4;
-    ctx.fillStyle = i < boss.phase ? "#ff5a60" : "#0c1428";
-    ctx.strokeStyle = i < boss.phase ? "#ffb0b4" : "#5a3040";
+/** A boss's stage now and how many it has: a weekly master's three stages, or its kind's phases. */
+function stageOf(e: Enemy): [number, number] {
+  return isWeekly(e.kind) ? [e.stage + 1, 3] : [e.phase, PHASES[e.kind] ?? 2];
+}
+
+/** Where on a boss's bar its stages change: a weekly master's at 60% and 30% health, others evenly. */
+function stageTicks(e: Enemy): number[] {
+  const [, n] = stageOf(e);
+  return isWeekly(e.kind) ? [...STAGES] : Array.from({ length: n - 1 }, (_, i) => 1 - (i + 1) / n);
+}
+
+/** Stage pips, right-aligned to `right` on the line at `y`: one lit for each stage reached. */
+function stagePips(ctx: Ctx, right: number, y: number, stage: number, of: number): void {
+  for (let i = 0; i < of; i++) {
+    const px = right - (of - i) * 14 + 4;
+    ctx.fillStyle = i < stage ? "#ff5a60" : "#0c1428";
+    ctx.strokeStyle = i < stage ? "#ffb0b4" : "#5a3040";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(px + 5, 26);
-    ctx.lineTo(px + 10, 31);
-    ctx.lineTo(px + 5, 36);
-    ctx.lineTo(px, 31);
+    ctx.moveTo(px + 5, y - 10);
+    ctx.lineTo(px + 10, y - 5);
+    ctx.lineTo(px + 5, y);
+    ctx.lineTo(px, y - 5);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   }
+}
+
+function drawBossBar(ctx: Ctx, w: World): void {
+  const groups = masterGroups(w.enemies.filter((e) => e.boss && e.hp > 0));
+  if (groups.length === 0) return;
+  // Two or three masters (or the Twins, two bodies under one name) share the line in columns.
+  if (groups.length > 1 || groups[0].length > 1) return drawBossBars(ctx, groups);
+  const boss = groups[0][0];
+  const bw = 520;
+  const x = VIEW_W / 2 - bw / 2;
+  const [stage, phases] = stageOf(boss);
+  ctx.textAlign = "center";
+  ctx.font = `bold 15px ${FONT}`;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(4,6,11,0.85)";
+  const name = fit(ctx, KINDS[boss.kind].name.toUpperCase(), bw - 200);
+  ctx.strokeText(name, VIEW_W / 2, 36);
+  ctx.fillStyle = "#ffd0d4";
+  ctx.fillText(name, VIEW_W / 2, 36);
+  // Stage pips at the right end of the name line: one lit for each stage reached.
+  stagePips(ctx, x + bw, 36, stage, phases);
   // The stage in words too, at the left end.
   ctx.textAlign = "left";
   ctx.font = `bold 10px ${FONT}`;
   ctx.fillStyle = "#c08890";
-  ctx.fillText(`STAGE ${boss.phase} / ${phases}`, x, 36);
+  ctx.fillText(`STAGE ${stage} / ${phases}`, x, 36);
   ctx.fillStyle = "rgba(4,6,11,0.85)";
   ctx.fillRect(x - 3, 43, bw + 6, 16);
   bar(ctx, x, 46, bw, 10, shown.bossLag, "rgba(255,220,220,0.5)");
-  ctx.fillStyle = boss.phase >= 2 ? "#ff2030" : "#ff5a60";
+  ctx.fillStyle = stage >= 2 ? "#ff2030" : "#ff5a60";
   ctx.fillRect(x, 46, bw * shown.bossHp, 10);
   ctx.fillStyle = "rgba(255,255,255,0.16)";
   ctx.fillRect(x, 46, bw * shown.bossHp, 4);
   corners(ctx, x - 3, 43, bw + 6, 16, "#ff5a60");
-  // A tick at each phase change.
+  // A tick at each stage change.
   ctx.fillStyle = "#04060b";
-  for (let i = 1; i < phases; i++) ctx.fillRect(x + (bw * i) / phases - 1, 46, 2, 10);
+  for (const f of stageTicks(boss)) ctx.fillRect(x + bw * f - 1, 46, 2, 10);
   if (boss.guard > 0) {
     ctx.textAlign = "center";
     ctx.font = `bold 11px ${FONT}`;
     ctx.fillStyle = "#d0d8e8";
     ctx.fillText("GUARD UP: break it", VIEW_W / 2, 72);
   }
+}
+
+/**
+ * Several masters at once: one column each, side by side across the top, a
+ * short name over a thinner bar. The Eclipse Twins share a column, one bar
+ * above the other, under one name.
+ */
+function drawBossBars(ctx: Ctx, groups: Enemy[][]): void {
+  const n = groups.length;
+  const gap = 24;
+  // Kept between the status panel (right edge 300) and the quest tracker (left edge 990).
+  const room = 648;
+  const colW = n === 1 ? 520 : Math.min(340, Math.floor((room - gap * (n - 1)) / n));
+  const total = colW * n + gap * (n - 1);
+  groups.forEach((group, i) => {
+    const x = VIEW_W / 2 - total / 2 + i * (colW + gap);
+    const lead = group[0];
+    const of = stageOf(lead)[1];
+    ctx.textAlign = "left";
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(4,6,11,0.85)";
+    // The full name where it fits; in a narrow column the short one, before cutting it.
+    const room = colW - of * 14 - 8;
+    const full = (n > 1 ? barName(lead.kind) : masterName(lead.kind)).toUpperCase();
+    const label = fit(ctx, ctx.measureText(full).width <= room ? full : masterShort(lead.kind).toUpperCase(), room);
+    ctx.strokeText(label, x, 32);
+    ctx.fillStyle = "#ffd0d4";
+    ctx.fillText(label, x, 32);
+    stagePips(ctx, x + colW, 33, Math.max(...group.map((e) => stageOf(e)[0])), of);
+    const rows = group.length;
+    const h = rows > 1 ? 5 : 8;
+    ctx.fillStyle = "rgba(4,6,11,0.85)";
+    ctx.fillRect(x - 3, 38, colW + 6, rows * (h + 2) + 4);
+    group.forEach((e, r) => {
+      const y = 40 + r * (h + 2);
+      const f = clamp01(e.hp / e.maxHp);
+      ctx.fillStyle = "rgba(255,90,96,0.15)";
+      ctx.fillRect(x, y, colW, h);
+      // The Twins' bars in their own colours, so each can be told apart.
+      ctx.fillStyle = e.kind === "lumen" ? "#ffd884" : e.kind === "umbra" ? "#b48cff" : stageOf(e)[0] >= 2 ? "#ff2030" : "#ff5a60";
+      ctx.fillRect(x, y, colW * f, h);
+      ctx.fillStyle = "#04060b";
+      for (const t of stageTicks(e)) ctx.fillRect(x + colW * t - 1, y, 2, h);
+    });
+    corners(ctx, x - 3, 38, colW + 6, rows * (h + 2) + 4, "#ff5a60");
+  });
 }
 
 /** When each notice was first drawn, so it can slide in; drawing only. */
@@ -1855,8 +1924,13 @@ function drawAlerts(ctx: Ctx, w: World): void {
   if (w.gateKind === "rush" && w.mode === "gate") {
     ctx.textAlign = "center";
     ctx.font = `bold 15px ${FONT}`;
+    // Outlined: it sits over the arena's lit back wall.
+    const head = `${w.rushWeekly ? "WEEKLY RUSH" : "BOSS RUSH"}   ·   ${w.rushWeekly ? "ROUND " : ""}${w.rushIdx + 1} OF ${w.rushPlan.length}   ·   ${clock(w.rushTime)}`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(4,6,11,0.9)";
+    ctx.strokeText(head, VIEW_W / 2, 92);
     ctx.fillStyle = GOLD;
-    ctx.fillText(`${w.rushWeekly ? "WEEKLY RUSH" : "BOSS RUSH"}   ·   ${w.rushIdx + 1} OF ${w.rushPlan.length}   ·   ${clock(w.rushTime)}`, VIEW_W / 2, 92);
+    ctx.fillText(head, VIEW_W / 2, 92);
   }
   if (w.breakT > 0) banner(`GATE BREAK   ·   hold the line   ${clock(w.breakT)}`, w.breakT / BREAK.time, "#ff8a3c");
   if (w.penaltyT > 0) banner(`PENALTY ZONE   ·   survive   ${clock(w.penaltyT)}`, w.penaltyT / PENALTY.time, "#ff5a60");
@@ -2063,7 +2137,9 @@ function drawEnd(ctx: Ctx, w: World): void {
             ? "RITE COMPLETE"
             : w.gateKind === "break"
               ? "BREAK CONTAINED"
-              : "GATE CLEARED";
+              : w.rushWeekly
+                ? "WEEKLY RUSH CLEARED"
+                : "GATE CLEARED";
   ctx.fillText(heading, VIEW_W / 2, top + 58);
   ctx.fillStyle = TEXT2;
   ctx.font = `13px ${FONT}`;
@@ -2071,7 +2147,7 @@ function drawEnd(ctx: Ctx, w: World): void {
   ctx.font = `15px ${FONT}`;
   lines.forEach((t, i) => {
     ctx.fillStyle = dead ? "#ffb0b4" : TEXT;
-    ctx.fillText(t, VIEW_W / 2, top + 122 + i * 24);
+    ctx.fillText(fit(ctx, t, 520 - PAD * 2), VIEW_W / 2, top + 122 + i * 24);
   });
   ctx.fillStyle = MUTED;
   ctx.font = `13px ${FONT}`;
@@ -2084,7 +2160,7 @@ function endPlace(w: World): string {
     margin: "The Margin",
     tower: `Tower, floor ${w.towerFloor}`,
     clock: `Time trial, floor ${w.towerFloor}`,
-    rush: "Boss rush",
+    rush: w.rushWeekly ? "Weekly rush" : "Boss rush",
     key: `Rank ${w.rank} key dungeon`,
     penalty: "Penalty zone",
     rite: "The rite",

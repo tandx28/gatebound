@@ -7,6 +7,7 @@
 import { KINDS, RANK_IDS, type EnemyKind, type Rank } from "./config";
 import { BEAST_ORDER, LORE } from "./bestiary";
 import type { Profile, World } from "./state";
+import { weekOf } from "./rushWeek";
 
 /** Records kept nowhere else. Every time is in whole seconds; 0 means none yet. */
 export interface Records {
@@ -67,8 +68,9 @@ export function clock(secs: number): string {
   return secs > 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "—";
 }
 
-/** The Lodge's list of records, label and value, in the order shown. */
-export function lodgeRecords(pr: Profile): [string, string][] {
+/** The Lodge's list of records, label and value, in the order shown. `today` dates the weekly rush's best. */
+export function lodgeRecords(pr: Profile, today = 0): [string, string][] {
+  const week = today > 0 ? weekOf(today) : -1;
   const ranks = (table: Partial<Record<Rank, number>>, show: (n: number) => string) => {
     const parts = RANK_IDS.filter((k) => (table[k] ?? 0) > 0).map((k) => `${k} ${show(table[k]!)}`);
     return parts.length ? parts.join("  ") : "—";
@@ -77,6 +79,7 @@ export function lodgeRecords(pr: Profile): [string, string][] {
     ["Highest tower floor", pr.towerBest > 0 ? `floor ${pr.towerBest}` : "—"],
     ["Time trial", pr.clockBest > 0 ? `floor ${pr.clockBest}` : "—"],
     ["Fastest boss rush", clock(pr.rushBest)],
+    ["Weekly rush, this week", clock(pr.rushWeek.week === week ? pr.rushWeek.best : 0)],
     ["Fastest Daily Rift", clock(pr.records.rift)],
     ["Fastest gate, by rank", ranks(pr.records.gate, clock)],
     ["Highest heat, by rank", ranks(pr.records.heat, String)],

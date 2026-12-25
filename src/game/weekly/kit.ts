@@ -60,10 +60,11 @@ export function approach(e: Enemy, dx: number, dy: number, dist: number, pace: n
 /**
  * Note a new stage, once. A master entering a new stage throws the hunter
  * clear, harmlessly, before its new moves begin (a design rule), and says so.
- * Returns true on the step the stage changes.
+ * Returns true on the step the stage changes. `stage` defaults to the master's
+ * own health; a master that shares a stage with another (the Eclipse Twins)
+ * passes the shared one.
  */
-export function newStage(w: World, e: Enemy, lines: [string, string]): boolean {
-  const stage = bossStage(w, e);
+export function newStage(w: World, e: Enemy, lines: [string, string], stage = bossStage(w, e)): boolean {
   if (stage <= e.stage) return false;
   e.stage = stage;
   const p = w.player;
@@ -87,4 +88,26 @@ export function pickMove<T extends string>(w: World, e: Enemy, options: T[]): T 
   const choice = pool[Math.floor(w.rng() * pool.length)];
   e.n = options.indexOf(choice);
   return choice;
+}
+
+/**
+ * A master's own hazard as the scripted player (balance/bot.ts) must see it,
+ * when it is not a zone, ring, bar or bolt: a circle to keep out of, or, with
+ * `refuge`, the one circle to be inside when the blow falls.
+ */
+export interface Threat {
+  x: number;
+  y: number;
+  r: number;
+  refuge?: boolean;
+}
+
+/** One entry per master whose hazards the bot cannot see otherwise (weekly/index.ts). */
+export const THREATS: ((w: World, out: Threat[]) => void)[] = [];
+
+/** Every weekly master's own hazards in force now, for the bot. */
+export function threatsOf(w: World): Threat[] {
+  const out: Threat[] = [];
+  for (const f of THREATS) f(w, out);
+  return out;
 }

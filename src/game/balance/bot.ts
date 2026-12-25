@@ -10,6 +10,9 @@ import { inBar } from "../redactor";
 import type { Echo, Enemy, World } from "../state";
 import { allocate, BASE_STAT, STAT_KEYS, xpToNext, type StatKey } from "../stats";
 import { createWorld, enterGate, skillReady, step } from "../world";
+import { hedgeGap } from "../weekly/thornmother";
+import { weeklyDanger } from "../weekly";
+import { threatsOf } from "../weekly/kit";
 
 /**
  * A scripted player for balance measurements. It dodges telegraphed
@@ -102,6 +105,13 @@ export class Bot implements Controls {
         return { ...away, dash: z.t < 0.35 || d < z.radius * 0.4 };
       }
     }
+    // A weekly master's calm circle: be inside it when the blow falls.
+    const threats = threatsOf(w);
+    for (const t of threats) {
+      if (!t.refuge) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d > t.r * 0.55) return { ...norm(t.x - p.x, t.y - p.y), dash: d > t.r * 1.8 };
+    }
     // A bar about to land: leave it by the shortest way that does not step
     // into another bar landing about as soon. Far exits are started early.
     for (const b of w.bars) {
@@ -130,11 +140,23 @@ export class Bot implements Controls {
       if (!out) return { ...toCentre, dash: b.t < 0.3 };
       return { x: out.x, y: out.y, dash: b.t < 0.3 || out.d > (b.t - 0.1) * PLAYER.speed };
     }
+    // A weekly master's own hazards (a swinging weight): keep clear.
+    for (const t of threats) {
+      if (t.refuge) continue;
+      const d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (d < t.r + p.radius) return { ...(d > 1 ? norm(p.x - t.x, p.y - t.y) : toCentre), dash: d < t.r * 0.7 };
+    }
     // Burning ground: get off it.
     for (const patch of w.patches) {
       const d = Math.hypot(p.x - patch.x, p.y - patch.y);
       if (d < patch.radius + 10) return { ...(d > 1 ? norm(p.x - patch.x, p.y - patch.y) : toCentre), dash: false };
     }
+    // The Thornmother's thorns, once their roots are up, and her closing hedge: keep off them.
+    for (const t of w.thorns.patches) {
+      const d = Math.hypot(p.x - t.x, p.y - t.y);
+      if (t.total - t.life > 1 && d < t.radius + 10) return { ...(d > 1 ? norm(p.x - t.x, p.y - t.y) : toCentre), dash: false };
+    }
+    if (w.thorns.hedge > 0 && hedgeGap(p.x, p.y, w.thorns.hedge) < 50) return { ...toCentre, dash: false };
     // Echoes turned by Dominion: keep clear of the nearest.
     if (w.turnedT > 0) {
       for (const a of w.allies) {
@@ -164,6 +186,9 @@ export class Bot implements Controls {
       const off = Math.abs((p.x - e.x) * -e.dirY + (p.y - e.y) * e.dirX);
       if (along > -20 && off < e.radius + p.radius + 26) return { ...sidestep(e.dirX, e.dirY), dash: true };
     }
+    // The weekly masters' own telegraphs: cones, lunge lines, landing marks (weekly/).
+    const weekly = weeklyDanger(w);
+    if (weekly) return weekly;
     for (const s of w.projectiles) {
       const v2 = s.vx * s.vx + s.vy * s.vy;
       const t = ((p.x - s.x) * s.vx + (p.y - s.y) * s.vy) / v2;
@@ -185,6 +210,7 @@ export class Bot implements Controls {
         warder: 320,
         healer: 260,
         egg: 220,
+        bell: 200,
         pyro: 160,
         warper: 160,
         shooter: 120,

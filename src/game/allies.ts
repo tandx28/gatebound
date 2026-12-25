@@ -60,6 +60,7 @@ const STYLE: Record<EnemyKind, Style> = {
   gravewyrm: "sweep",
   choir: "ranged",
   forgeheart: "sweep",
+  bell: "melee",
 };
 
 /** A sweep hits many, a shot is safe: both deal less per hit than a blade. */

@@ -1,5 +1,5 @@
 import { seeded } from "../engine/rng";
-import { RUSH_WEEK, type EnemyKind } from "./config";
+import { KINDS, RUSH_WEEK, type EnemyKind } from "./config";
 import { dayString } from "./rift";
 
 /**
@@ -53,4 +53,54 @@ export function weeklyRounds(week: number): EnemyKind[][] {
 /** The kinds that actually take the field for one round: the Twins bring Umbra. */
 export function fieldOf(round: EnemyKind[]): EnemyKind[] {
   return round.flatMap((k) => (k === "lumen" ? (["lumen", "umbra"] as EnemyKind[]) : [k]));
+}
+
+/** Short names for the weekly masters, where a row or a bar has little room. */
+const SHORT: Partial<Record<EnemyKind, string>> = {
+  tidewarden: "Tidewarden",
+  ashduelist: "Vesk",
+  hierophant: "Hierophant",
+  thornmother: "Thornmother",
+  lumen: "Twins",
+  umbra: "Twins",
+  magistrate: "Magistrate",
+  herald: "Herald",
+  gravewyrm: "Gravewyrm",
+  choir: "Choir",
+  forgeheart: "Forgeheart",
+};
+
+/** A master's name where one master is named: the Eclipse Twins go by one name. */
+export function masterName(kind: EnemyKind): string {
+  return kind === "lumen" || kind === "umbra" ? "The Eclipse Twins" : KINDS[kind].name;
+}
+
+/** A master's short name (the full name for kinds outside the weekly rush). */
+export function masterShort(kind: EnemyKind): string {
+  return SHORT[kind] ?? KINDS[kind].name.replace(/^The /, "");
+}
+
+/** One line naming a week's rounds in order, as briefly as can be read: "A › B › C + D". */
+export function rosterLine(rounds: EnemyKind[][]): string {
+  return rounds.map((r) => r.map(masterShort).join(" + ")).join(" › ");
+}
+
+/** A master's name over its column of the boss bar: the Twins as one, others without their epithet ("Vesk", "The Storm Herald"). */
+export function barName(kind: EnemyKind): string {
+  return kind === "lumen" || kind === "umbra" ? "The Eclipse Twins" : KINDS[kind].name.replace(/,.*$/, "");
+}
+
+/**
+ * The bosses on the field, grouped as the boss bar names them: each master
+ * alone, but the Eclipse Twins together under one name, in field order.
+ */
+export function masterGroups<T extends { kind: EnemyKind }>(bosses: T[]): T[][] {
+  const out: T[][] = [];
+  for (const b of bosses) {
+    const twin = b.kind === "lumen" || b.kind === "umbra";
+    const group = twin ? out.find((g) => g[0].kind === "lumen" || g[0].kind === "umbra") : undefined;
+    if (group) group.push(b);
+    else out.push([b]);
+  }
+  return out;
 }
