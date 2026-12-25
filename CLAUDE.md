@@ -204,6 +204,16 @@ src/game/
                         cart, chest/mimic), elites on room entry, stepVariety
   affixes.ts            elite affixes (AFFIXES): makeElite, stepAffixes, affixDeath
   redactor.ts           the hidden boss: its moves and its hazards on the floor
+  rushWeek.ts           the weekly rush's roster: weekOf, weeklyRounds (seeded from the
+                        week), fieldOf (the Twins bring Umbra), names for bars and rows
+  weekly/               the weekly masters, one file each (tidewarden, ashduelist,
+                        hierophant, thornmother, twins, magistrate, herald, gravewyrm,
+                        choir, forgeheart) beside its test; index.ts registers their
+                        steps (WEEKLY_STEPS), floor hazards (WEEKLY_HAZARDS), blows they
+                        answer (weeklyHit) and dangers the bot reads; kit.ts holds the
+                        telegraphed moves (zone, ring, bar, bolt, volley, newStage);
+                        duel.ts and shape.ts shared helpers; tuning in WEEKLY_BOSSES and
+                        RUSH_WEEK (config.ts; crowdHp/crowdDmg weaken shared rounds)
   training.ts           the training ground (dummies, damage meter) and the ultimate
                         showcase's staged scenes and numbers (DEMOS, noteHit)
   secret.test.ts        staff, charged bow, ultimates, bestiary, multi-boss floors,
@@ -223,6 +233,10 @@ src/render/
                         prompts and timers
   encounterView.ts      3D encounter props (altar, chest, cart, vault), falling tiles,
                         elite affix rings and ward shells; pooled, no lights
+  masterMarks.ts        the duellists' and choir's floor marks (cones, lunges, landing rings)
+  rhythmView.ts         the bell-ringer's count lamps and great bell, the magistrate's grid
+                        and pendulum, the herald's rods, eye and second storm
+  shapers.ts            the tidal, burrowing and furnace masters' floor effects
   thornView.ts          the Thornmother's floor (seeds, thorn patches, the closing hedge, the
                         bloom bud's timer ring); pooled, no lights, hidden in cutscenes
   effects.ts            3D skill and ultimate effects, auras, ash, dust, hazards

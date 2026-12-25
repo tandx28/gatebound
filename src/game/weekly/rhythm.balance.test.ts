@@ -5,6 +5,7 @@ import { playMasters } from "./testFight";
 /**
  * How the balance bot fares against the rhythm masters alone, at level 58
  * and 60, beside the Hollow Monarch as a yardstick. Slow, so only on asking:
+ * RUSH=1 fights through the rush's own round start (shared rounds weakened).
  *   WEEKLY=1 npx vitest run src/game/weekly/rhythm.balance.test.ts --reporter=verbose
  */
 const env: Record<string, string | undefined> = (globalThis as { process?: { env: Record<string, string> } }).process?.env ?? {};
@@ -22,7 +23,7 @@ describe.skipIf(!env.WEEKLY)("rhythm masters, bot-played", () => {
           let hp = 0;
           let pots = 0;
           for (let seed = 1; seed <= RUNS; seed++) {
-            const r = playMasters(kinds, level, reaction, seed * 17);
+            const r = playMasters(kinds, level, reaction, seed * 17, 300, env.RUSH === "1");
             if (r.won) {
               wins += 1;
               time += r.seconds;

@@ -101,6 +101,9 @@ export function drawDarkness(ctx: Ctx, w: World, project: Project): void {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
+/** Names are not written above this line: the boss bar and trial headers live there. */
+const NAME_TOP = 104;
+
 /**
  * Names over elites, the encounter's figures and the training dummies, in
  * their affixes' colours. Drawn before the HUD's panels, so a figure walking
@@ -109,16 +112,24 @@ export function drawDarkness(ctx: Ctx, w: World, project: Project): void {
 export function drawGateNames(ctx: Ctx, w: World, project: Project): void {
   if (w.mode !== "gate" || w.practice) return;
   ctx.textAlign = "center";
+  // Names already written this frame, so two figures side by side stack their names instead of writing one over the other.
+  const placed: { x: number; y: number; w: number }[] = [];
   for (const e of w.enemies) {
     const name = e.label ?? eliteName(e);
     if (!name || e.state === "vanish") continue;
     const s = project(e.x, e.y, e.radius * 2 + 44);
+    // The boss bar and the trial's header line own the top of the screen; a name there would sit under them.
+    if (s.y < NAME_TOP) continue;
     ctx.font = `bold ${e.label ? 13 : 11}px ${FONT}`;
+    const width = ctx.measureText(name).width;
+    let y = s.y;
+    for (let tries = 0; tries < 4 && placed.some((o) => Math.abs(o.x - s.x) < (o.w + width) / 2 + 4 && Math.abs(o.y - y) < 14); tries++) y -= 14;
+    placed.push({ x: s.x, y, w: width });
     const color = e.role === "thief" ? GOLD : e.role === "rival" ? "#c58bff" : e.role === "mimic" ? "#ff5a60" : e.affixes.length > 0 ? AFFIXES[e.affixes[0]].color : TEXT2;
-    outlined(ctx, name, s.x, s.y, color);
+    outlined(ctx, name, s.x, y, color);
     if (e.ward > 0) {
       ctx.font = `10px ${FONT}`;
-      outlined(ctx, `ward ${Math.ceil(e.ward)}`, s.x, s.y + 12, AFFIXES.shielded.color);
+      outlined(ctx, `ward ${Math.ceil(e.ward)}`, s.x, y + 12, AFFIXES.shielded.color);
     }
   }
 }

@@ -734,7 +734,8 @@ function weeklyRow(w: World): [string, string, boolean, string, string, string, 
 function riftRow(w: World): [string, string, boolean, string, string, string, string] {
   const pr = w.profile;
   const plan = w.today > 0 ? riftPlan(w.today, w.player.prog.level) : null;
-  const today = plan ? `Today, Rank ${plan.rank}: ${plan.heat.map((h) => HEATS[h].name).join(" + ")}, and a ${ENCOUNTERS[plan.encounter].name.toLowerCase()}.` : "A new rift opens every day.";
+  const surprise = plan ? ENCOUNTERS[plan.encounter].name.toLowerCase() : "";
+  const today = plan ? `Today, Rank ${plan.rank}: ${plan.heat.map((h) => HEATS[h].name).join(" + ")}, and ${/^[aeiou]/.test(surprise) ? "an" : "a"} ${surprise}.` : "A new rift opens every day.";
   const bonus = riftBonusOpen(pr, w.today) ? `First clear today: +${RIFT.marks} Ledger Marks and gold.` : "Today's bonus is claimed; times still count.";
   const best = `Best ${pr.records.rift > 0 ? clock(pr.records.rift) : "none yet"}${pr.rift.day === w.today && pr.rift.dayBest > 0 ? `   ·   today ${clock(pr.rift.dayBest)}` : ""}`;
   return ["gate:rift", "DAILY RIFT", riftUnlocked(pr) && plan !== null, `${RIFT.unlock} GATES`, today, `The same gate for every hunter today, timed. ${bonus}`, best];

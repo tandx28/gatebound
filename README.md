@@ -26,7 +26,8 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
 - **Four classes, twenty skills, five weapon types**, each with its own look and
   effects.
 - **Endless after the story:** New Game+, Nightmare, the Tower, a Time Trial,
-  a Boss Rush, and a secret boss for those who read the margins.
+  a Boss Rush, a Weekly Rush of ten masters met nowhere else (a new order
+  every Monday), and a secret boss for those who read the margins.
 - **Everything is made in code:** the levels, the music, the sound, most of
   the art. The whole game is about 6 MB.
 
@@ -116,7 +117,12 @@ Desktop browser with keyboard and mouse, or a game controller (Xbox or PlayStati
   rings of bolts, crossing lines of blasts, falling fire, called guards.
 - After the story: New Game+ (three cycles, everything kept, stronger
   gates, one more skill slot and a title each cycle), then Nightmare. Adventure > Trials holds the Tower (an endless climb), the Time Trial (the tower
-  against a clock) and the Boss Rush (every master at Rank S, timed).
+  against a clock), the Boss Rush (every master at Rank S, timed) and the
+  Weekly Rush: ten masters of its own (a tidal warden, a duellist who holds
+  his swing, twins who cover each other, a choir of mirrors, a bell-ringer
+  on a beat, a clockwork judge of rows and columns, a storm that leads you,
+  a burrowing wyrm, a walking furnace and a mother of thorns), dealt into
+  seven rounds by the week, five alone, then a pair, then three.
 - Every key can be moved (System, or the pause menu: Controls).
 - Generated music: each gate writes its own pieces for each kind of room
   (crypt, cavern, shrine, hall, armoury, throne, entrance), with their own

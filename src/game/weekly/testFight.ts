@@ -105,7 +105,7 @@ export function allFinite(w: World): boolean {
 }
 
 /** One bot-played fight against these masters in the rush's arena. */
-export function playMasters(kinds: EnemyKind[], level: number, reaction: number, seed: number, limit = 300): { won: boolean; seconds: number; hpLeft: number; potions: number } {
+export function playMasters(kinds: EnemyKind[], level: number, reaction: number, seed: number, limit = 300, viaRush = false): { won: boolean; seconds: number; hpLeft: number; potions: number } {
   const w = createWorld(seeded(seed));
   w.profile.tips = false;
   const load: Loadout = { level, build: { str: 0.45, vit: 0.35, agi: 0.2 }, gear: ["nightglass", "bastion_plate"], potions: 3, echoes: squadFor("S", level) };
@@ -114,7 +114,12 @@ export function playMasters(kinds: EnemyKind[], level: number, reaction: number,
   w.enemies = [];
   w.spawnQueue = [];
   w.rushPlan = [kinds];
-  kinds.forEach((k, i) => {
+  // Through the rush's own round start: shared rounds are weakened as in play, and the Twins come as a pair.
+  if (viaRush) {
+    w.rushIdx = -1;
+    w.towerRest = STEP;
+  }
+  if (!viaRush) kinds.forEach((k, i) => {
     const e = spawnEnemy(w, k, ROOM.w / 2 + (i - (kinds.length - 1) / 2) * 300, 220);
     e.t = 0.8;
     w.enemies.push(e);
@@ -129,7 +134,7 @@ export function playMasters(kinds: EnemyKind[], level: number, reaction: number,
     spendPoints(w, load.build);
     w.sounds.length = 0;
     w.notices.length = 0;
-    if (w.enemies.length === 0 && w.spawnQueue.length === 0) break;
+    if (w.enemies.length === 0 && w.spawnQueue.length === 0 && w.towerRest <= 0) break;
   }
   return { won: w.enemies.length === 0 && w.mode !== "dead", seconds: t, hpLeft: w.player.hp, potions: 3 - w.profile.potions };
 }

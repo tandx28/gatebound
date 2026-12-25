@@ -6,6 +6,7 @@ import { lodgeRecords } from "./records";
 import { settleDeath } from "./profile";
 import { fieldOf, masterGroups, masterName, masterShort, rosterLine, weekOf, weeklyRounds, weekStart } from "./rushWeek";
 import { hurtPlayer, type World } from "./state";
+import { parseSave, toSave } from "./save";
 import { createWorld, enterRush, step } from "./world";
 
 class FakeControls implements Controls {
@@ -168,5 +169,22 @@ describe("the weekly rush's names", () => {
     expect(w.mode).toBe("dead");
     settleDeath(w);
     expect(w.run.summary[0]).toContain(masterName(w.rushPlan[0][0]));
+  });
+});
+
+describe("the weekly rush's record in the save", () => {
+  it("survives a save and load, and an older save without it starts empty", () => {
+    const w = createWorld(seeded(4));
+    w.profile.rushWeek = { week: 2973, best: 412, paid: true };
+    const back = parseSave(JSON.parse(JSON.stringify(toSave(w))))!;
+    expect(back.profile.rushWeek).toEqual({ week: 2973, best: 412, paid: true });
+
+    const old = JSON.parse(JSON.stringify(toSave(createWorld(seeded(5)))));
+    delete old.profile.rushWeek;
+    expect(parseSave(old)!.profile.rushWeek).toEqual({ week: 0, best: 0, paid: false });
+
+    const bad = JSON.parse(JSON.stringify(toSave(createWorld(seeded(5)))));
+    bad.profile.rushWeek = { week: -4, best: "fast", paid: "yes" };
+    expect(parseSave(bad)!.profile.rushWeek).toEqual({ week: 0, best: 0, paid: false });
   });
 });
